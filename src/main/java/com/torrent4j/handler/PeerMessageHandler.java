@@ -1,21 +1,17 @@
 package com.torrent4j.handler;
 
-import com.torrent4j.manager.PieceManager;
-import com.torrent4j.model.Metainfo;
 import io.netty.buffer.ByteBuf;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.SimpleChannelInboundHandler;
+import lombok.extern.slf4j.Slf4j;
 
 import java.nio.ByteBuffer;
-import java.util.List;
 
+@Slf4j
 public class PeerMessageHandler extends SimpleChannelInboundHandler<ByteBuf> {
-    private final Metainfo metainfo;
-    private final PieceManager pieceManager;
 
-    public PeerMessageHandler(Metainfo metainfo) {
-        this.metainfo = metainfo;
-        this.pieceManager = new PieceManager(metainfo);
+    public PeerMessageHandler() {
+
     }
 
     @Override
@@ -53,36 +49,36 @@ public class PeerMessageHandler extends SimpleChannelInboundHandler<ByteBuf> {
     private void handleMessage(ChannelHandlerContext ctx, byte messageType, byte[] payload) {
         switch (messageType) {
             case 0: // choke
-                System.out.println("收到Choke消息");
-                pieceManager.onChoked();
+                log.info("收到Choke消息");
+//                pieceManager.onChoked();
                 break;
 
             case 1: // unchoke
-                System.out.println("收到Unchoke消息");
-                pieceManager.onUnchoked();
+                log.info("收到Unchoke消息");
+//                pieceManager.onUnchoked();
                 requestPieces(ctx);
                 break;
 
             case 2: // interested
-                System.out.println("对方对我们感兴趣");
+                log.info("对方对我们感兴趣");
                 break;
 
             case 3: // not interested
-                System.out.println("对方对我们不感兴趣");
+                log.info("对方对我们不感兴趣");
                 break;
 
             case 4: // have
                 int pieceIndex = ByteBuffer.wrap(payload).getInt();
-                System.out.println("对方拥有分片: " + pieceIndex);
-                pieceManager.markPieceAvailable(pieceIndex);
+                log.info("对方拥有分片: " + pieceIndex);
+//                pieceManager.markPieceAvailable(pieceIndex);
                 break;
 
             case 5: // bitfield
-                boolean[] bitfield = parseBitfield(payload, metainfo.getPieceCount());
-                System.out.println("收到Bitfield，对方拥有 " +
-                        countAvailablePieces(bitfield) + " 个分片");
-                pieceManager.updateBitfield(bitfield);
-                sendInterested(ctx); // 如果有需要的分片，表示感兴趣
+//                boolean[] bitfield = parseBitfield(payload, metainfo.getPieceCount());
+//                log.info("收到Bitfield，对方拥有 " +
+//                        countAvailablePieces(bitfield) + " 个分片");
+//                pieceManager.updateBitfield(bitfield);
+//                sendInterested(ctx); // 如果有需要的分片，表示感兴趣
                 break;
 
             case 7: // piece
@@ -90,11 +86,13 @@ public class PeerMessageHandler extends SimpleChannelInboundHandler<ByteBuf> {
                 break;
 
             default:
-                System.out.println("未知消息类型: " + messageType);
+                log.info("未知消息类型: " + messageType);
         }
     }
+
     /**
      * 计算bitfield中可用的分片数量
+     *
      * @param bitfield 分片可用性数组，true表示可用
      * @return 可用分片数量
      */
@@ -111,12 +109,12 @@ public class PeerMessageHandler extends SimpleChannelInboundHandler<ByteBuf> {
 
     private void requestPieces(ChannelHandlerContext ctx) {
         // 请求需要的分片
-        List<Integer> neededPieces = pieceManager.getNeededPieces();
-        for (Integer pieceIndex : neededPieces) {
-            if (pieceManager.canRequestMore()) {
-                sendRequest(ctx, pieceIndex, 0, 16 * 1024); // 16KB块
-            }
-        }
+//        List<Integer> neededPieces = pieceManager.getNeededPieces();
+//        for (Integer pieceIndex : neededPieces) {
+//            if (pieceManager.canRequestMore()) {
+//                sendRequest(ctx, pieceIndex, 0, 16 * 1024); // 16KB块
+//            }
+//        }
     }
 
     private void sendInterested(ChannelHandlerContext ctx) {
@@ -137,7 +135,7 @@ public class PeerMessageHandler extends SimpleChannelInboundHandler<ByteBuf> {
         msg.writeInt(length);
 
         ctx.writeAndFlush(msg);
-        System.out.println("请求分片 " + pieceIndex + " 偏移 " + begin);
+        log.info("请求分片 " + pieceIndex + " 偏移 " + begin);
     }
 
     private void handlePieceMessage(byte[] payload) {
@@ -147,10 +145,10 @@ public class PeerMessageHandler extends SimpleChannelInboundHandler<ByteBuf> {
         byte[] blockData = new byte[payload.length - 8];
         buffer.get(blockData);
 
-        System.out.println("收到分片数据: " + pieceIndex + " 偏移 " + begin +
+        log.info("收到分片数据: " + pieceIndex + " 偏移 " + begin +
                 " 大小 " + blockData.length);
 
-        pieceManager.onBlockReceived(pieceIndex, begin, blockData);
+// TODO       pieceManager.onBlockReceived(pieceIndex, begin, blockData);
     }
 
     private boolean[] parseBitfield(byte[] bitfield, int totalPieces) {

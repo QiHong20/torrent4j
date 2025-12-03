@@ -5,7 +5,6 @@ import java.util.Random;
 
 public class TorrentConfig {
 
-    private static int port = 6883;
 
     private static byte[] peerId;
 
@@ -41,7 +40,4 @@ public class TorrentConfig {
         return peerId;
     }
 
-    public static int getPort() {
-        return port;
-    }
 }

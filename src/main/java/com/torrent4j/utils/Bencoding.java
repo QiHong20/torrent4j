@@ -1,5 +1,7 @@
 package com.torrent4j.utils;
 
+import lombok.extern.slf4j.Slf4j;
+
 import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -7,6 +9,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+@Slf4j
 public class Bencoding {
 
     //==============================
@@ -276,17 +279,17 @@ public class Bencoding {
         String indentStr = "  ".repeat(indent);
 
         if (obj instanceof String) {
-            System.out.println(indentStr + "\"" + obj + "\"");
+            log.info(indentStr + "\"" + obj + "\"");
         } else if (obj instanceof Long || obj instanceof Integer) {
-            System.out.println(indentStr + obj);
+            log.info(indentStr + obj);
         } else if (obj instanceof List) {
-            System.out.println(indentStr + "[");
+            log.info(indentStr + "[");
             for (Object item : (List<?>) obj) {
                 prettyPrint(item, indent + 1);
             }
-            System.out.println(indentStr + "]");
+            log.info(indentStr + "]");
         } else if (obj instanceof Map) {
-            System.out.println(indentStr + "{");
+            log.info(indentStr + "{");
             Map<?, ?> map = (Map<?, ?>) obj;
             for (Map.Entry<?, ?> entry : map.entrySet()) {
                 System.out.print(indentStr + "  " + entry.getKey() + ": ");
@@ -295,11 +298,11 @@ public class Bencoding {
                         entry.getValue() instanceof Integer) {
                     prettyPrint(entry.getValue(), 0);
                 } else {
-                    System.out.println();
+//                    log.info();
                     prettyPrint(entry.getValue(), indent + 2);
                 }
             }
-            System.out.println(indentStr + "}");
+            log.info(indentStr + "}");
         }
     }
 }

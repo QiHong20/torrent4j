@@ -2,6 +2,7 @@ package com.torrent4j.manager;
 
 import com.torrent4j.model.Metainfo;
 import com.torrent4j.model.Piece;
+import lombok.extern.slf4j.Slf4j;
 
 import java.util.ArrayList;
 import java.util.BitSet;
@@ -9,6 +10,10 @@ import java.util.List;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 
+/**
+ * 分片管理器
+ */
+@Slf4j
 public class PieceManager {
     private final Metainfo metainfo;
     private final BitSet havePieces;
@@ -72,7 +77,7 @@ public class PieceManager {
 
     public void markPieceAvailable(int pieceIndex) {
         // 当收到have消息时调用
-        System.out.println("标记分片 " + pieceIndex + " 为可用");
+        log.info("标记分片 " + pieceIndex + " 为可用");
     }
 
     public void updateBitfield(boolean[] bitfield) {
@@ -84,10 +89,10 @@ public class PieceManager {
     }
 
     public void onChoked() {
-        System.out.println("被对方阻塞，暂停请求");
+        log.info("被对方阻塞，暂停请求");
     }
 
     public void onUnchoked() {
-        System.out.println("对方取消阻塞，可以请求数据");
+        log.info("对方取消阻塞，可以请求数据");
     }
 }
