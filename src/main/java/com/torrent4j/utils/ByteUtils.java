@@ -1,0 +1,55 @@
+package com.torrent4j.utils;
+
+public class ByteUtils {
+    public static byte[] int2Bytes(int value, int byteCount) {
+        if (byteCount < 1 || byteCount > 4) {
+            throw new IllegalArgumentException("byteCount must be between 1 and 4");
+        }
+        byte[] bytes = new byte[byteCount];
+
+        // 从最高有效字节（Big-endian 大端序）开始填充
+        for (int i = 0; i < byteCount; i++) {
+            // 计算右移的位数： (byteCount - 1 - i) * 8
+            int shift = (byteCount - 1 - i) * 8;
+            bytes[i] = (byte) ((value >> shift) & 0xFF);
+        }
+        return bytes;
+    }
+
+    public static int bytes2Int(byte[] bytes) {
+        if (bytes.length == 1) {
+            return bytes[0];
+        } else if (bytes.length == 2) {
+            return (bytes[0] << 8) | bytes[1];
+        }
+        if (bytes.length == 3) {
+            return (bytes[0] << 16) | (bytes[1] << 8) | bytes[2];
+        } else {
+            return (bytes[0] << 24) | (bytes[1] << 16) | (bytes[2] << 8) | bytes[3];
+        }
+    }
+
+    public static String bytesToHexString(byte[] bytes) {
+        StringBuilder hexString = new StringBuilder();
+        for (byte b : bytes) {
+            String hex = Integer.toHexString(0xFF & b);
+            if (hex.length() == 1) {
+                hexString.append('0');
+            }
+            hexString.append(hex);
+        }
+        return hexString.toString();
+    }
+
+
+
+
+    public static byte[] xor(byte[] a, byte[] b) {
+
+        byte[] result = new byte[a.length];
+        for (int i = 0; i < a.length; i++) {
+            result[i] = (byte) (a[i] ^ b[i]);
+        }
+        return result;
+    }
+}

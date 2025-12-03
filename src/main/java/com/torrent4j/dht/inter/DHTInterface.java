@@ -1,0 +1,183 @@
+package com.torrent4j.dht.inter;
+
+import com.torrent4j.dht.config.DHTConfig;
+import com.torrent4j.dht.model.DhtNode;
+import com.torrent4j.dht.model.Peer;
+
+import java.util.List;
+import java.util.Set;
+
+public interface DHTInterface {
+
+    // ==================== 节点管理 ====================
+
+    /**
+     * 启动DHT节点
+     */
+    void start();
+
+    /**
+     * 停止DHT节点
+     */
+    void stop();
+
+
+// TODO   /**
+//     * 获取节点状态信息
+//     * @return 状态映射表
+//     */
+//    Map<String, Object> getStatus();
+
+
+    // ==================== 核心DHT操作 ====================
+
+    /**
+     * 查询指定infohash的peer列表
+     *
+     * @param infoHashHex 种子infohash的16进制字符串
+     * @return
+     */
+    Set<Peer> queryPeers(String infoHashHex);
+
+//    /**
+//     * 异步查询peer列表
+//     * @param infoHashHex infohash
+//     * @param callback 查询结果回调
+//     */
+//    void queryPeersAsync(String infoHashHex, DHTCallback<Set<Peers>> callback);
+
+    /**
+     * 宣布自己成为指定资源的peer
+     *
+     * @param infoHashHex 资源infohash
+     * @param port        本地端口
+     */
+    void announcePeer(String infoHashHex, int port);
+
+    /**
+     * 存储键值对到DHT网络
+     *
+     * @param key       键 (16进制字符串)
+     * @param value     值 (字符串)
+     * @param isMutable 是否可变数据
+     * @return 存储成功返回true
+     */
+    boolean store(String key, String value, boolean isMutable);
+
+    /**
+     * 从DHT网络查找值
+     *
+     * @param key 键
+     * @return 对应的值
+     */
+    String findValue(String key);
+
+    /**
+     * 开始查找最近的节点
+     */
+    void startFindNode(byte[] targetId);
+
+    // ==================== 路由表管理 ====================
+//TODO
+//    /**
+//     * 获取路由表统计信息
+//     * @return 统计信息
+//     */
+//    RoutingTableStats getRoutingTableStats();
+
+
+
+    /**
+     * 手动添加节点到路由表
+     *
+     */
+    void addNode(DhtNode node);
+
+    /**
+     * 刷新路由表
+     */
+    void refreshRoutingTable();
+
+    /**
+     * 获取桶(bucket)信息
+     *
+     * @param bucketIndex 桶索引
+     * @return 桶内节点列表
+     */
+    List<DhtNode> getBucketNodes(int bucketIndex);
+
+
+    // ==================== 数据管理 ====================
+
+    /**
+     * 获取本地存储的数据项数量
+     *
+     * @return 存储数量
+     */
+    int getLocalStorageSize();
+
+    /**
+     * 清理过期的存储数据
+     *
+     * @return 清理的数量
+     */
+    int cleanupStorage();
+
+//TODO    /**
+//     * 导出本地存储的数据
+//     * @return 数据映射表
+//     */
+//    Map<String, StoredValue> exportStorage();
+
+// TODO   /**
+//     * 导入存储数据
+//     * @param data 数据映射表
+//     */
+//    void importStorage(Map<String, StoredValue> data);
+
+
+    // ==================== 网络统计 ====================
+
+//TODO    /**
+//     * 获取网络统计信息
+//     * @return 统计信息
+//     */
+//    NetworkStats getNetworkStats();
+
+// TODO   /**
+//     * 重置统计信息
+//     */
+//    void resetStats();
+
+// TODO   /**
+//     * 获取最近的操作日志
+//     * @param limit 最多返回条数
+//     * @return 操作日志列表
+//     */
+//    List<OperationLog> getRecentLogs(int limit);
+
+
+    // ==================== 配置管理 ====================
+
+    /**
+     * 更新配置
+     *
+     * @param config 配置对象
+     */
+    void updateConfig(DHTConfig config);
+
+    /**
+     * 获取当前配置
+     *
+     * @return 配置对象
+     */
+    DHTConfig getConfig();
+
+    /**
+     * 设置自定义节点ID（主要用于测试）
+     *
+     * @param nodeIdHex 节点ID
+     */
+    void setCustomNodeId(String nodeIdHex);
+
+}
