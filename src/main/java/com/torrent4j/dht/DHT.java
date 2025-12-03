@@ -74,18 +74,17 @@ public class DHT implements DHTInterface {
 
     private final int port;
 
-    private final DhtReceiverHandler dhtReceiverHandler;
+    private final DHTReceiverHandler dhtReceiverHandler;
 
     public DHT(int port) {
         this.port = port;
         this.receiveThreadPool = Executors.newFixedThreadPool(4);
         this.sendThreadPool = Executors.newFixedThreadPool(4);
-        this.dhtReceiverHandler = new DhtReceiverHandler(this);
+        this.dhtReceiverHandler = new DHTReceiverHandler(this);
     }
 
 
     @Override
-
     public void start() {
         // 启动DHT
         try {
@@ -169,6 +168,19 @@ public class DHT implements DHTInterface {
         return "";
     }
 
+    @Override
+    public void findNode(DhtNode dhtNode,byte[] targetId) {
+        try {
+            Map<String, Object> findNodeQuery = DhtMessage.buildFindNodeQuery("aa",targetId, targetId);
+            byte[] data = Bencoding.encode(findNodeQuery);
+            InetAddress address = InetAddress.getByName(dhtNode.getIp());
+            DatagramPacket packet = new DatagramPacket(data, data.length, address, dhtNode.getPort());
+            this.socket.send(packet);
+        } catch (Exception e) {
+            log.error("error is {}", e.getMessage());
+        }
+
+    }
     @Override
     public void startFindNode(byte[] targetId) {
         Map<String, Object> findNodeQuery = DhtMessage.buildFindNodeQuery("aa", this.getNodeId(), targetId);
@@ -255,10 +267,11 @@ public class DHT implements DHTInterface {
     /**
      * 异步ping node 是否存活
      */
+    @Override
     public void asyncPing(DhtNode node) {
         sendThreadPool.submit(() -> {
             try {
-                Map<String, Object> findNodeQuery = DhtMessage.buildPingQuery("aa", node.getNodeId().getId());
+                Map<String, Object> findNodeQuery = DhtMessage.buildPingQuery("aa", this.getNodeId());
 
                 byte[] data = Bencoding.encode(findNodeQuery);
                 log.info("开始ping节点: {}", new String(data));
@@ -277,6 +290,7 @@ public class DHT implements DHTInterface {
 
     }
 
+    @Override
     public DhtNode getNode(byte[] nodeId) {
 
         NodeId target = new NodeId(nodeId);
@@ -288,6 +302,13 @@ public class DHT implements DHTInterface {
             return closestNodes.get(0).getNodeId().equals(target) ? closestNodes.get(0) : null;
         }
 
+
+    }
+
+    @Override
+    public int getNodeAmount() {
+
+        return routingTable.getNodeAmount();
 
     }
 }

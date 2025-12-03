@@ -23,7 +23,7 @@ public class DhtTests {
     @Test
     public void testFindNode() throws InterruptedException {
 
-        DHT dht = new DHT(5006);
+        DHT dht = new DHT(5001);
         dht.start();
 
         Thread.sleep(500000);

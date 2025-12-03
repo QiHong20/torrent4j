@@ -12,11 +12,11 @@ import java.util.Arrays;
 import java.util.Map;
 
 @Slf4j
-public class DhtReceiverHandler {
+public class DHTReceiverHandler {
 
     private final DHT dht;
 
-    public DhtReceiverHandler(DHT dht) {
+    public DHTReceiverHandler(DHT dht) {
         this.dht = dht;
     }
 
@@ -26,7 +26,7 @@ public class DhtReceiverHandler {
             InetSocketAddress sender = new InetSocketAddress(
                     packet.getAddress(), packet.getPort()
             );
-
+            log.info("收到响应: {}", new String(data, StandardCharsets.US_ASCII));
             // 解码Bencode消息
             Object decode = Bencoding.decode(data);
             if (decode instanceof Map message) {
@@ -39,7 +39,6 @@ public class DhtReceiverHandler {
                     //收到响应
                     this.handleResponse(message, sender);
                 } else if ("e".equals(type)) {
-                    log.info("收到错误: {}", message);
                     log.info("收到错误: {}", new String((byte[]) ((ArrayList) message.get("e")).get(1)));
                 }
             } else {
@@ -48,7 +47,7 @@ public class DhtReceiverHandler {
 
 
         } catch (Exception e) {
-            log.error("处理包错误: {}", e.getMessage());
+            log.error("处理包错误: {}", e.getMessage(), e);
         }
     }
 
@@ -97,23 +96,19 @@ public class DhtReceiverHandler {
             } else if (response.containsKey("nodes6")) {
                 //收到nodes
                 log.info("收到nodes6: {}", response.get("nodes6"));
-
                 byte[] nodes = (byte[]) response.get("nodes6");
-
                 if (nodes.length % 38 > 0) {
                     log.error("nodes6长度错误: {}", nodes.length);
                 }
-
                 for (int i = 0; i < nodes.length; i += 38) {
                     byte[] nodeData = new byte[38];
                     System.arraycopy(nodes, i, nodeData, 0, 38);
                     //前20字节为nodeid 后四字为ipv4 最后两个字节为端口号
-
                     DhtNode node = DhtNode.parse(nodeData);
                     log.info("收到节点: {}", node);
                     //添加到路由表中
                     dht.addNode(node);
-
+                    dht.asyncPing(node);
                 }
 
 
@@ -121,9 +116,12 @@ public class DhtReceiverHandler {
                 //ping response
                 log.info("收到pong: {}", response.get("id"));
                 DhtNode node = dht.getNode((byte[]) response.get("id"));
+                //添加或更新节点
                 dht.addNode(node);
-
-
+                //检测路由表大小是否需要find_node
+                if (dht.getNodeAmount() < 100) {
+                    dht.findNode(node, dht.getNodeId());
+                }
             }
 
         }

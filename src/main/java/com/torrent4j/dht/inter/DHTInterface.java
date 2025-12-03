@@ -12,7 +12,15 @@ public interface DHTInterface {
     // ==================== 节点管理 ====================
 
     /**
+     * <pre>
      * 启动DHT节点
+     *  开始建立路由表(find_node)
+     *   获取的node加入路由表
+     *   同时异步调用ping =>  收到响应后继续find_node
+     * </pre>
+     * <p>
+     * 参考资料<br>
+     * https://www.bittorrent.org/beps/bep_0005.html
      */
     void start();
 
@@ -72,6 +80,8 @@ public interface DHTInterface {
      */
     String findValue(String key);
 
+    void findNode(DhtNode dhtNode, byte[] targetId);
+
     /**
      * 开始查找最近的节点
      */
@@ -84,7 +94,6 @@ public interface DHTInterface {
 //     * @return 统计信息
 //     */
 //    RoutingTableStats getRoutingTableStats();
-
 
 
     /**
@@ -180,4 +189,9 @@ public interface DHTInterface {
      */
     void setCustomNodeId(String nodeIdHex);
 
+    void asyncPing(DhtNode node);
+
+    DhtNode getNode(byte[] nodeId);
+
+    int getNodeAmount();
 }

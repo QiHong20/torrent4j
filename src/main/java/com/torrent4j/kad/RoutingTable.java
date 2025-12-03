@@ -15,6 +15,10 @@ public class RoutingTable<T extends KadNode> {
 
     private final AtomicInteger nodeCount = new AtomicInteger(0);
 
+    public int getNodeAmount(){
+        return nodeCount.get();
+    }
+
     /**
      *
      * @param localNodeId 本地节点ID
