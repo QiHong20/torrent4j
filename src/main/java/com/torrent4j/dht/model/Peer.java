@@ -4,6 +4,9 @@ import lombok.Data;
 
 @Data
 public class Peer {
+    private byte[] fileNodeId;
+    private String infoHash;
+
     private String ip;
     private Integer port;
 

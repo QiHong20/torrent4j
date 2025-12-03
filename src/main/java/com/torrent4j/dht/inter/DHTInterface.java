@@ -3,6 +3,7 @@ package com.torrent4j.dht.inter;
 import com.torrent4j.dht.config.DHTConfig;
 import com.torrent4j.dht.model.DhtNode;
 import com.torrent4j.dht.model.Peer;
+import com.torrent4j.kad.NodeId;
 
 import java.util.List;
 import java.util.Set;
@@ -15,8 +16,8 @@ public interface DHTInterface {
      * <pre>
      * 启动DHT节点
      *  开始建立路由表(find_node)
-     *   获取的node加入路由表
-     *   同时异步调用ping =>  收到响应后继续find_node
+     *   获取的node加入路由表 => 异步调用ping =>  收到响应后继续find_node
+     *
      * </pre>
      * <p>
      * 参考资料<br>
@@ -41,11 +42,24 @@ public interface DHTInterface {
 
     /**
      * 查询指定infohash的peer列表
+     * <pre>
+     *  首先本地路由表中查找最接近的五个节点
+     *   对每个节点直接调用get_peers
+     *    获取的node则加入路由表
+     *      每个节点直接调用get_peers(重复执行
+     *      异步调用ping
+     *    获取的peer则加入peer列表（infoHash 的一个peer桶）
+     *     尝试连接每个peer
+     * </pre>
+     *
+     * <br>
+     * 参考资料<br>
+     * https://www.bittorrent.org/beps/bep_0005.html
      *
      * @param infoHashHex 种子infohash的16进制字符串
      * @return
      */
-    Set<Peer> queryPeers(String infoHashHex);
+    void queryPeers(String infoHashHex);
 
 //    /**
 //     * 异步查询peer列表
@@ -53,6 +67,8 @@ public interface DHTInterface {
 //     * @param callback 查询结果回调
 //     */
 //    void queryPeersAsync(String infoHashHex, DHTCallback<Set<Peers>> callback);
+
+    void queryPeers(DhtNode node, NodeId nodeId);
 
     /**
      * 宣布自己成为指定资源的peer

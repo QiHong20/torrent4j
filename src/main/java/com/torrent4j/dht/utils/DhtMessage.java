@@ -34,6 +34,20 @@ public class DhtMessage {
         );
 
     }
+    /**
+     * 构建get_peers查询消息
+     */
+    public static Map<String, Object> buildGetPeersQuery(String transactionId,byte[] nodeIdBytes,byte[] targetNodeIdBytes){
+        return Map.of(
+                "t", transactionId,
+                "y", "q",
+                "q", "get_peers",
+                "a", Map.of(
+                        "id", nodeIdBytes,      // 获取者节点ID
+                        "info_hash", targetNodeIdBytes // 获取的资源ID
+                )
+        );
+    }
 
     /**
      * 构建ping查询消息

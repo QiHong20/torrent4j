@@ -3,11 +3,11 @@ package com.torrent4j.dht;
 import com.torrent4j.dht.config.DHTConfig;
 import com.torrent4j.dht.inter.DHTInterface;
 import com.torrent4j.dht.model.DhtNode;
-import com.torrent4j.dht.model.Peer;
 import com.torrent4j.dht.utils.DhtMessage;
 import com.torrent4j.kad.NodeId;
 import com.torrent4j.kad.RoutingTable;
 import com.torrent4j.utils.Bencoding;
+import com.torrent4j.utils.ByteUtils;
 import lombok.extern.slf4j.Slf4j;
 
 import java.io.IOException;
@@ -15,7 +15,6 @@ import java.net.*;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -147,10 +146,29 @@ public class DHT implements DHTInterface {
 
 
     @Override
-    public Set<Peer> queryPeers(String infoHashHex) {
+    public void queryPeers(String infoHashHex) {
+        NodeId target = new NodeId(ByteUtils.hex2Bytes(infoHashHex));
+        List<DhtNode> closestNodes = this.routingTable.findClosestNodes(target, 5);
+
+        for (DhtNode closestNode : closestNodes) {
+            this.queryPeers(closestNode, target);
+        }
+    }
+
+    @Override
+    public void queryPeers(DhtNode node, NodeId targetNodeId) {
+
+        try {
+            Map<String, Object> query = DhtMessage.buildGetPeersQuery("aa", node.getNodeId().getId(), targetNodeId.getId());
+            byte[] data = Bencoding.encode(query);
+            InetAddress address = InetAddress.getByName(node.getIp());
+            DatagramPacket packet = new DatagramPacket(data, data.length, address, node.getPort());
+            this.socket.send(packet);
+        } catch (Exception e) {
+            log.error("error is {}", e.getMessage());
+        }
 
 
-        return null;
     }
 
     @Override
@@ -169,9 +187,9 @@ public class DHT implements DHTInterface {
     }
 
     @Override
-    public void findNode(DhtNode dhtNode,byte[] targetId) {
+    public void findNode(DhtNode dhtNode, byte[] targetId) {
         try {
-            Map<String, Object> findNodeQuery = DhtMessage.buildFindNodeQuery("aa",targetId, targetId);
+            Map<String, Object> findNodeQuery = DhtMessage.buildFindNodeQuery("aa", targetId, targetId);
             byte[] data = Bencoding.encode(findNodeQuery);
             InetAddress address = InetAddress.getByName(dhtNode.getIp());
             DatagramPacket packet = new DatagramPacket(data, data.length, address, dhtNode.getPort());
@@ -181,6 +199,7 @@ public class DHT implements DHTInterface {
         }
 
     }
+
     @Override
     public void startFindNode(byte[] targetId) {
         Map<String, Object> findNodeQuery = DhtMessage.buildFindNodeQuery("aa", this.getNodeId(), targetId);
@@ -244,25 +263,6 @@ public class DHT implements DHTInterface {
 
     }
 
-    public static void main(String[] args) {
-        try {
-            DHT queryClient = new DHT(5000);
-            // 查询Ubuntu的info_hash
-            Set<Peer> peers = queryClient.queryPeers("DFC8C54717DD81921B4211A55F466DE9D273043C");
-            System.out.println("\n找到的peer列表:");
-            for (Peer peer : peers) {
-                System.out.println("  " + peer);
-            }
-
-            System.out.println("\n✅ 查询完成，我已退出网络");
-            System.out.println("不会响应其他节点的查询");
-            System.out.println("不会维护路由表");
-            System.out.println("不会服务其他DHT节点");
-
-        } catch (Exception e) {
-            e.printStackTrace();
-        }
-    }
 
     /**
      * 异步ping node 是否存活

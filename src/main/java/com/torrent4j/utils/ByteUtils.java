@@ -1,5 +1,9 @@
 package com.torrent4j.utils;
 
+import java.util.Arrays;
+import java.util.HexFormat;
+import java.util.Random;
+
 public class ByteUtils {
     public static byte[] int2Bytes(int value, int byteCount) {
         if (byteCount < 1 || byteCount > 4) {
@@ -40,9 +44,10 @@ public class ByteUtils {
         }
         return hexString.toString();
     }
-
-
-
+    public static byte[] hex2Bytes(String infoHashHex) {
+        HexFormat hexFormat = HexFormat.of();
+        return hexFormat.parseHex(infoHashHex);
+    }
 
     public static byte[] xor(byte[] a, byte[] b) {
 
@@ -52,4 +57,6 @@ public class ByteUtils {
         }
         return result;
     }
+
+
 }

@@ -16,6 +16,7 @@ public class NodeId {
         this.id = id;
     }
 
+
     public static NodeId random() {
         byte[] bytes = new byte[20]; // 160位 = 20字节
         new Random().nextBytes(bytes);
