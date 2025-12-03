@@ -2,11 +2,9 @@ package com.torrent4j.dht.inter;
 
 import com.torrent4j.dht.config.DHTConfig;
 import com.torrent4j.dht.model.DhtNode;
-import com.torrent4j.dht.model.Peer;
 import com.torrent4j.kad.NodeId;
 
 import java.util.List;
-import java.util.Set;
 
 public interface DHTInterface {
 
@@ -87,14 +85,6 @@ public interface DHTInterface {
      * @return 存储成功返回true
      */
     boolean store(String key, String value, boolean isMutable);
-
-    /**
-     * 从DHT网络查找值
-     *
-     * @param key 键
-     * @return 对应的值
-     */
-    String findValue(String key);
 
     void findNode(DhtNode dhtNode, byte[] targetId);
 

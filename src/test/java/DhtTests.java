@@ -22,9 +22,17 @@ public class DhtTests {
 
     @Test
     public void testFindNode() throws InterruptedException {
-
         DHT dht = new DHT(5001);
         dht.start();
+        Thread.sleep(500000);
+    }
+
+    @Test
+    public void testGetPeers() throws InterruptedException {
+        DHT dht = new DHT(5001);
+        dht.start();
+
+        dht.queryPeers("e2467cbf021192c241367b892230dc1e05c0580e");
 
         Thread.sleep(500000);
     }

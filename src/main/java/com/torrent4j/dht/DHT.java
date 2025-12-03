@@ -70,6 +70,11 @@ public class DHT implements DHTInterface {
      * 发送线程池
      */
     private final ExecutorService sendThreadPool;
+    /**
+     * 寻找peers线程池
+     */
+    private final ExecutorService peerDiscoveryThreadPool;
+
 
     private final int port;
 
@@ -79,6 +84,7 @@ public class DHT implements DHTInterface {
         this.port = port;
         this.receiveThreadPool = Executors.newFixedThreadPool(4);
         this.sendThreadPool = Executors.newFixedThreadPool(4);
+        this.peerDiscoveryThreadPool = Executors.newFixedThreadPool(4);
         this.dhtReceiverHandler = new DHTReceiverHandler(this);
     }
 
@@ -157,7 +163,6 @@ public class DHT implements DHTInterface {
 
     @Override
     public void queryPeers(DhtNode node, NodeId targetNodeId) {
-
         try {
             Map<String, Object> query = DhtMessage.buildGetPeersQuery("aa", node.getNodeId().getId(), targetNodeId.getId());
             byte[] data = Bencoding.encode(query);
@@ -181,10 +186,7 @@ public class DHT implements DHTInterface {
         return false;
     }
 
-    @Override
-    public String findValue(String key) {
-        return "";
-    }
+
 
     @Override
     public void findNode(DhtNode dhtNode, byte[] targetId) {
