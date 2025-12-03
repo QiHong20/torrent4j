@@ -1,6 +1,7 @@
 package com.torrent4j.manager;
 
 import com.torrent4j.dht.model.Peer;
+import com.torrent4j.dht.model.PeerSessionManager;
 import com.torrent4j.handler.PeerHandshakeHandler;
 import com.torrent4j.handler.PeerMessageHandler;
 import io.netty.bootstrap.Bootstrap;
@@ -86,8 +87,8 @@ public class PeersConnectionManager {
                     @Override
                     protected void initChannel(SocketChannel ch) {
                         ch.pipeline().addLast(
-                                new PeerHandshakeHandler(peerId),
-                                new PeerMessageHandler()
+                                new PeerHandshakeHandler(peerId)
+//                                ,new PeerMessageHandler()
                         );
                     }
                 })
@@ -103,13 +104,15 @@ public class PeersConnectionManager {
      * @param peer
      */
     private void connectToPeer(Peer peer) {
-        connectBootstrap.connect(peer.getIp(), peer.getPort()).addListener((ChannelFuture future) -> {
-            if (future.isSuccess()) {
-                log.info("成功连接到peer: {}", peer);
-//                peerConnections.put(peer, future.channel());
-            } else {
-                log.info("连接peer失败: {}, 原因: {}", peer, future.cause().getMessage());
-            }
-        });
+        connectBootstrap.connect(peer.getIp(), peer.getPort())
+                .addListener((ChannelFuture future) -> {
+                    if (future.isSuccess()) {
+                        //初始化会话
+                        PeerSessionManager.initSession(future.channel(), peer);
+                        log.info("成功连接到peer: {}", peer);
+                    } else {
+                        log.info("连接peer失败: {}, 原因: {}", peer, future.cause().getMessage());
+                    }
+                });
     }
 }

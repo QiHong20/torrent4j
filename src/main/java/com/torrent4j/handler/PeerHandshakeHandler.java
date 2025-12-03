@@ -1,15 +1,19 @@
 package com.torrent4j.handler;
 
+import com.torrent4j.dht.model.PeerSessionManager;
+import com.torrent4j.utils.ByteUtils;
 import io.netty.buffer.ByteBuf;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.ChannelInboundHandlerAdapter;
 import lombok.extern.slf4j.Slf4j;
 
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 
 @Slf4j
 public class PeerHandshakeHandler extends ChannelInboundHandlerAdapter {
     private final byte[] peerId;
+    //是否已发送握手消息
     private boolean handshakeSent = false;
     private boolean handshakeCompleted = false;
 
@@ -31,55 +35,51 @@ public class PeerHandshakeHandler extends ChannelInboundHandlerAdapter {
     public void channelRead(ChannelHandlerContext ctx, Object msg) throws Exception {
         ByteBuf buf = (ByteBuf) msg;
 
-        try {
-            if (!handshakeCompleted && buf.readableBytes() >= 68) {
-                // 处理握手消息
-                handleHandshake(ctx, buf);
-            } else if (handshakeCompleted) {
-                // 握手已完成，将消息传递给下一个handler
-                ctx.fireChannelRead(msg);
-            } else {
-                // 数据不完整，等待更多数据
-                buf.resetReaderIndex();
-            }
-        } finally {
-            // 注意：这里不释放buf，因为可能需要传递给下一个handler
-            if (handshakeCompleted) {
-                // 握手完成后，移除自己从pipeline
-                ctx.pipeline().remove(this);
-            }
+        if (!handshakeCompleted && buf.readableBytes() >= 68) {
+            // 处理握手消息
+            this.handleHandshake(ctx, buf);
+            ctx.pipeline().addLast(new PeerMessageHandler());
+            // 握手完成后，移除自己从pipeline
+            ctx.pipeline().remove(this);
+        } else {
+            // 数据不完整，等待更多数据
+            buf.resetReaderIndex();
         }
+
     }
 
     private void sendHandshake(ChannelHandlerContext ctx) {
-        ByteBuf handshake = createHandshakeMessage(ctx);
+        ByteBuf handshake = this.createHandshakeMessage(ctx);
         ctx.writeAndFlush(handshake);
-        log.info("发送握手消息到: " + ctx.channel().remoteAddress());
+        log.info("发送握手消息到: {}", ctx.channel().remoteAddress());
     }
 
+    /**
+     * 创建握手消息
+     *
+     * @param ctx
+     * @return
+     */
     private ByteBuf createHandshakeMessage(ChannelHandlerContext ctx) {
         ByteBuf buf = ctx.alloc().buffer(68);
 
-        try {
-            // 协议长度 (1字节)
-            buf.writeByte(19);
+        // 协议长度 (1字节)
+        buf.writeByte(0x13);
 
-            // 协议字符串 (19字节)
-            buf.writeBytes("BitTorrent protocol".getBytes(StandardCharsets.US_ASCII));
+        // 协议字符串 (19字节)
+        buf.writeBytes("BitTorrent protocol".getBytes(StandardCharsets.US_ASCII));
 
-            // 保留字节 (8字节，全0)
-            buf.writeBytes(new byte[8]);
+        // 保留字节 (8字节，全0)
+        buf.writeBytes(new byte[8]);
 
-            // Info hash (20字节)
-//TODO            buf.writeBytes(metainfo.getInfoHash());
+        // Info hash (20字节)
+        buf.writeBytes(PeerSessionManager.getInfoHash(ctx.channel()));
 
-            // Peer ID (20字节)
-            buf.writeBytes(peerId);
+        // Peer ID (20字节)
+        buf.writeBytes(peerId);
 
-            return buf.retain(); // 保持引用，因为会被writeAndFlush释放
-        } finally {
-            buf.release(); // 释放原始引用
-        }
+        return buf;
+
     }
 
     private void handleHandshake(ChannelHandlerContext ctx, ByteBuf buf) {
@@ -89,7 +89,7 @@ public class PeerHandshakeHandler extends ChannelInboundHandlerAdapter {
         int protocolLength = buf.readByte() & 0xFF;
 
         if (protocolLength != 19) {
-            log.info("无效的协议长度: " + protocolLength);
+            log.info("无效的协议长度: {}", protocolLength);
             ctx.close();
             return;
         }
@@ -100,7 +100,7 @@ public class PeerHandshakeHandler extends ChannelInboundHandlerAdapter {
         String protocol = new String(protocolBytes, StandardCharsets.US_ASCII);
 
         if (!"BitTorrent protocol".equals(protocol)) {
-            log.info("不支持的协议: " + protocol);
+            log.info("不支持的协议: {}", protocol);
             ctx.close();
             return;
         }
@@ -117,16 +117,16 @@ public class PeerHandshakeHandler extends ChannelInboundHandlerAdapter {
         buf.readBytes(theirPeerId);
 
         // 验证info hash是否匹配
-//TODO        if (!Arrays.equals(metainfo.getInfoHash(), theirInfoHash)) {
-//            log.info("Info hash不匹配! 期望: " + bytesToHex(metainfo.getInfoHash()) +
-//                    ", 实际: " + bytesToHex(theirInfoHash));
-//            ctx.close();
-//            return;
-//        }
+        byte[] infoHash = PeerSessionManager.getInfoHash(ctx.channel());
+        if (!Arrays.equals(infoHash, theirInfoHash)) {
+            log.info("Info hash不匹配! 期望: {}, 实际: {}", ByteUtils.bytesToHexString(infoHash), ByteUtils.bytesToHexString(theirInfoHash));
+            ctx.close();
+            return;
+        }
 
-        log.info("握手成功! 协议: " + protocol);
-        log.info("对方Peer ID: " + new String(theirPeerId, StandardCharsets.US_ASCII));
-        log.info("对方地址: " + ctx.channel().remoteAddress());
+        log.info("握手成功! 协议: {}", protocol);
+        log.info("对方Peer ID: {}", ByteUtils.bytesToHexString(theirPeerId));
+        log.info("对方地址: {}", ctx.channel().remoteAddress());
 
         handshakeCompleted = true;
 
@@ -135,6 +135,9 @@ public class PeerHandshakeHandler extends ChannelInboundHandlerAdapter {
             sendHandshake(ctx);
             handshakeSent = true;
         }
+
+        //检测是否有torrentInfo的信息，没有则先请求metadata
+
 
         // 发送bitfield消息（告诉对方我们拥有哪些分片）
         sendBitfield(ctx);
@@ -166,15 +169,6 @@ public class PeerHandshakeHandler extends ChannelInboundHandlerAdapter {
         log.info("发送interested消息");
     }
 
-
-
-    private String bytesToHex(byte[] bytes) {
-        StringBuilder sb = new StringBuilder();
-        for (byte b : bytes) {
-            sb.append(String.format("%02x", b));
-        }
-        return sb.toString();
-    }
 
     @Override
     public void exceptionCaught(ChannelHandlerContext ctx, Throwable cause) throws Exception {

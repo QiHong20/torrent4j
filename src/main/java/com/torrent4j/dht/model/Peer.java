@@ -5,27 +5,28 @@ import lombok.Data;
 
 @Data
 public class Peer {
-    private byte[] fileNodeId;
-    private String infoHash;
+    private final byte[] fileNodeId;
 
-    private String ip;
-    private Integer port;
-    private String type; // "IPv4" 或 "IPv6"
+    private final String ip;
+    private final Integer port;
+    private final String type; // "IPv4" 或 "IPv6"
 
+    public Peer(byte[] fileNodeId, String ip, Integer port, String type) {
+        this.fileNodeId = fileNodeId;
+        this.ip = ip;
+        this.port = port;
+        this.type = type;
+    }
 
     public static Peer parse(byte[] nodeData, byte[] infoHashBytes) {
-        Peer peer = new Peer();
-        peer.setInfoHash(ByteUtils.bytesToHexString(infoHashBytes));
-
         //ipv4
         if (nodeData.length <= 6) {
             String ip = String.format("%d.%d.%d.%d",
                     nodeData[0] & 0xFF, nodeData[1] & 0xFF,
                     nodeData[2] & 0xFF, nodeData[3] & 0xFF);
             int port = ((nodeData[4] & 0xFF) << 8) | (nodeData[5] & 0xFF);
-            peer.setIp(ip);
-            peer.setPort(port);
-            peer.setType("IPv4");
+            return new Peer(infoHashBytes, ip, port, "IPv4");
+
 
         } else {
             String ip = String.format("%02x%02x:%02x%02x:%02x%02x:%02x%02x:%02x%02x:%02x%02x:%02x%02x:%02x%02x",
@@ -39,12 +40,9 @@ public class Peer {
                     nodeData[14] & 0xFF, nodeData[15] & 0xFF   // 第八组
             );
             int port = ((nodeData[16] & 0xFF) << 8) | (nodeData[17] & 0xFF);
-            peer.setIp(ip);
-            peer.setPort(port);
+            return new Peer(infoHashBytes, ip, port, "IPv6");
 
-            peer.setType("IPv6");
         }
-        return peer;
     }
 
     public int compareTo(Peer o) {
@@ -53,7 +51,7 @@ public class Peer {
     }
 
     public String toString() {
-        return String.format("%s:%s,infoHash:%s", ip, port, infoHash);
+        return String.format("%s:%s,infoHash:%s", ip, port, ByteUtils.bytesToHexString(fileNodeId));
     }
 
 }
