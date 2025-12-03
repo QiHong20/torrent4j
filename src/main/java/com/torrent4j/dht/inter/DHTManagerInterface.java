@@ -6,9 +6,11 @@ import com.torrent4j.kad.NodeId;
 
 import java.util.List;
 
-public interface DHTInterface {
+public interface DHTManagerInterface {
 
     // ==================== 节点管理 ====================
+
+    void addInfoHash(String infoHash);
 
     /**
      * <pre>
@@ -41,7 +43,7 @@ public interface DHTInterface {
     /**
      * 查询指定infohash的peer列表
      * <pre>
-     *  首先本地路由表中查找最接近的五个节点
+     *  首先本地路由表中查找最接近的count个节点
      *   对每个节点直接调用get_peers
      *    获取的node则加入路由表
      *      每个节点直接调用get_peers(重复执行
@@ -57,7 +59,8 @@ public interface DHTInterface {
      * @param infoHashHex 种子infohash的16进制字符串
      * @return
      */
-    void queryPeers(String infoHashHex);
+    void queryPeers(String infoHashHex, int count);
+
 
 //    /**
 //     * 异步查询peer列表
@@ -65,6 +68,7 @@ public interface DHTInterface {
 //     * @param callback 查询结果回调
 //     */
 //    void queryPeersAsync(String infoHashHex, DHTCallback<Set<Peers>> callback);
+
 
     void queryPeers(DhtNode node, NodeId nodeId);
 

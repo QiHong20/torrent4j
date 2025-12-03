@@ -1,7 +1,7 @@
 package com.torrent4j.dht;
 
 import com.torrent4j.dht.config.DHTConfig;
-import com.torrent4j.dht.inter.DHTInterface;
+import com.torrent4j.dht.inter.DHTManagerInterface;
 import com.torrent4j.dht.model.DhtNode;
 import com.torrent4j.dht.utils.DhtMessage;
 import com.torrent4j.kad.NodeId;
@@ -15,15 +15,22 @@ import java.net.*;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 @Slf4j
-public class DHT implements DHTInterface {
+public class DHTManager implements DHTManagerInterface {
     //本机nodeId
-    NodeId localId = NodeId.random();
-    RoutingTable<DhtNode> routingTable = new RoutingTable<>(localId, 20);
-    // 一些已知的DHT节点（我们只是用它们查询，不加入）
+    private final NodeId localId = NodeId.random();
+    //路由表
+    private final RoutingTable<DhtNode> routingTable = new RoutingTable<>(localId, 20);
+
+
+    //需要查找peer的infoHash
+    private final ConcurrentHashMap<String, NodeId> infoHashs = new ConcurrentHashMap<>();
+
+    // bootstrap dht node
     private static final String[] DHT_NODES = {
             // 1. Transmission项目维护（最稳定）
             "dht.transmissionbt.com:6881",
@@ -80,14 +87,42 @@ public class DHT implements DHTInterface {
 
     private final DHTReceiverHandler dhtReceiverHandler;
 
-    public DHT(int port) {
+    public DHTManager(int port) {
         this.port = port;
         this.receiveThreadPool = Executors.newFixedThreadPool(4);
         this.sendThreadPool = Executors.newFixedThreadPool(4);
-        this.peerDiscoveryThreadPool = Executors.newFixedThreadPool(4);
+        this.peerDiscoveryThreadPool = Executors.newFixedThreadPool(1);
         this.dhtReceiverHandler = new DHTReceiverHandler(this);
+
+        peerDiscoveryThreadPool.submit(new Runnable() {
+            @Override
+            public void run() {
+                while (true) {
+
+                    if (!running) {
+                        try {
+                            Thread.sleep(50);
+                        } catch (InterruptedException e) {
+                            throw new RuntimeException(e);
+                        }
+                    }
+                    for (String infoHash : infoHashs.keySet()) {
+                        queryPeers(infoHash,5);
+                    }
+                    try {
+                        Thread.sleep(50);
+                    } catch (InterruptedException e) {
+                        throw new RuntimeException(e);
+                    }
+                }
+            }
+        });
     }
 
+    @Override
+    public void addInfoHash(String infoHash) {
+        this.infoHashs.put(infoHash, new NodeId(ByteUtils.hex2Bytes(infoHash)));
+    }
 
     @Override
     public void start() {
@@ -152,9 +187,9 @@ public class DHT implements DHTInterface {
 
 
     @Override
-    public void queryPeers(String infoHashHex) {
+    public void queryPeers(String infoHashHex, int count) {
         NodeId target = new NodeId(ByteUtils.hex2Bytes(infoHashHex));
-        List<DhtNode> closestNodes = this.routingTable.findClosestNodes(target, 5);
+        List<DhtNode> closestNodes = this.routingTable.findClosestNodes(target, count);
 
         for (DhtNode closestNode : closestNodes) {
             this.queryPeers(closestNode, target);
@@ -185,7 +220,6 @@ public class DHT implements DHTInterface {
     public boolean store(String key, String value, boolean isMutable) {
         return false;
     }
-
 
 
     @Override
@@ -313,4 +347,6 @@ public class DHT implements DHTInterface {
         return routingTable.getNodeAmount();
 
     }
+
+
 }
