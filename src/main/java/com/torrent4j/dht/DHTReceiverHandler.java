@@ -113,7 +113,6 @@ public class DHTReceiverHandler {
         if (values instanceof ArrayList valuesList) {
             for (Object value : valuesList) {
                 byte[] nodeData = (byte[]) value;
-
                 Peer peer = Peer.parse(nodeData,infoHashBytes);
                 log.info("寻找到节点: {}", peer);
                 //保存到dhtManager

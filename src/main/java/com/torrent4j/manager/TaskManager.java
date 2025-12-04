@@ -8,20 +8,19 @@ import java.util.concurrent.ConcurrentHashMap;
 
 public class TaskManager {
     // 主任务映射: info_hash -> TorrentHandle
-    private   final ConcurrentHashMap<String, TorrentHandle> tasks = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<String, TorrentHandle> tasks = new ConcurrentHashMap<>();
+    // piece管理器映射: info_hash -> PieceManager
     private final ConcurrentHashMap<String, PieceManager> pieceManagers = new ConcurrentHashMap<>();
-    private final ConcurrentHashMap<String, MetadataPieceManager> metadataPieceManagerss = new ConcurrentHashMap<>();
+    // 元数据piece管理器映射: info_hash -> MetadataPieceManager
+    private final ConcurrentHashMap<String, MetadataPieceManager> metadataPieceManagers = new ConcurrentHashMap<>();
 
     /**
      * DHT实例
      */
     private final DHTManager dhtManager;
 
-    //任务列表
-
-
     public TaskManager(int port) {
-        this.dhtManager = new DHTManager(port,this);
+        this.dhtManager = new DHTManager(port, this);
         //启动dht网络
         dhtManager.start();
     }
@@ -39,12 +38,34 @@ public class TaskManager {
         String infoHash = getMagnetInfoHash(magnetUrl);
         TorrentHandle torrentHandle = new TorrentHandle(magnetUrl, TorrentStatus.DOWNLOADING_METADATA);
         this.tasks.put(infoHash, torrentHandle);
+//        this.pieceManagers.put(infoHash, new PieceManager(savePath));
+        this.metadataPieceManagers.put(infoHash, new MetadataPieceManager());
         this.dhtManager.addInfoHash(infoHash);
         return torrentHandle;
     }
 
+    /**
+     * 从本地文件中恢复任务
+     *
+     * @param resumeFilePath 恢复文件路径
+     */
+    public TorrentHandle resumeTask(String resumeFilePath) {
+        //TODO
+        return null;
+    }
+
+
+
     private static String getMagnetInfoHash(String magnetUrl) {
         return magnetUrl.substring(magnetUrl.indexOf("btih:") + 5, magnetUrl.indexOf("btih:") + 45);
+    }
+
+    public PieceManager getPieceManager(String infoHash) {
+        return this.pieceManagers.get(infoHash);
+    }
+
+    public MetadataPieceManager getMetadataPieceManager(String infoHash) {
+        return this.metadataPieceManagers.get(infoHash);
     }
 
 

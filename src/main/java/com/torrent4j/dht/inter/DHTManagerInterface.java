@@ -13,6 +13,8 @@ public interface DHTManagerInterface {
 
     void addInfoHash(String infoHash);
 
+    void removeInfoHash(String infoHash);
+
     /**
      * <pre>
      * 启动DHT节点
@@ -206,5 +208,9 @@ public interface DHTManagerInterface {
 
     int getNodeAmount();
 
+    /**
+     * 添加peer
+     * @param peer 传输节点
+     */
     void addPeer(Peer peer);
 }

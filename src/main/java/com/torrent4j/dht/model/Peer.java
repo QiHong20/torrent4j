@@ -15,12 +15,10 @@ public class Peer {
 
     /**
      * 外部传进来的一个pieceManager(每个任务一个块管理器
-     * TODO
      */
     private PieceManager pieceManager;
     /**
      * 外部传进来的一个metadataPieceManager(每个任务一个元数据块管理器)
-     * TODO
      */
     private MetadataPieceManager metadataPieceManager;
 

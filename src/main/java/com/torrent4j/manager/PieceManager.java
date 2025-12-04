@@ -2,6 +2,7 @@ package com.torrent4j.manager;
 
 import com.torrent4j.model.Metainfo;
 import com.torrent4j.model.Piece;
+import com.torrent4j.utils.ByteUtils;
 import lombok.extern.slf4j.Slf4j;
 
 import java.util.ArrayList;
@@ -15,20 +16,48 @@ import java.util.concurrent.atomic.AtomicInteger;
  */
 @Slf4j
 public class PieceManager {
-    private byte[] fileNodeId;
-    private final Metainfo metainfo;
-    private final BitSet havePieces;
-    private final BitSet requestedPieces;
-    private final AtomicInteger downloadedPieces;
-    private final ConcurrentHashMap<Integer, Piece> activePieces;
 
-    public PieceManager(Metainfo metainfo) {
+    /**
+     * 存储的元数据
+     */
+    private final Metainfo metainfo;
+    /**
+     * 已有的分片
+     */
+    private final BitSet havePieces;
+    /**
+     * 已有的分片
+     */
+    private final BitSet requestedPieces;
+    /**
+     * 已下载的分片数量
+     */
+    private final AtomicInteger downloadedPieces;
+    /**
+     * 正在请求的分片
+     */
+    private final ConcurrentHashMap<Integer, Piece> activePieces;
+    /**
+     * 保存资源的infoHash的字节数组
+     */
+    private byte[] infoHashBytes;
+    /**
+     *
+     * 文件保存位置
+     */
+    private final String savePath;
+
+    public PieceManager(Metainfo metainfo, String infoHash, String savePath) {
+        this.infoHashBytes = ByteUtils.hex2Bytes(infoHash);
+        this.savePath = savePath;
         this.metainfo = metainfo;
         this.havePieces = new BitSet(metainfo.getPieceCount());
         this.requestedPieces = new BitSet(metainfo.getPieceCount());
         this.downloadedPieces = new AtomicInteger(0);
         this.activePieces = new ConcurrentHashMap<>();
     }
+
+
 
     public synchronized int getNextPieceToDownload() {
         for (int i = 0; i < metainfo.getPieceCount(); i++) {

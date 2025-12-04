@@ -29,7 +29,7 @@ public class DHTManager implements DHTManagerInterface {
     private final RoutingTable<DhtNode> routingTable = new RoutingTable<>(localId, 20);
 
     //需要查找peer的infoHash
-    private final ConcurrentHashMap<String, NodeId> infoHashs = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<String, NodeId> needGetPeersInfoHashs = new ConcurrentHashMap<>();
     //peer 列表
     private final ConcurrentHashMap<String, Map<String, Peer>> infoHash2Ip2PeersMap = new ConcurrentHashMap<>();
 
@@ -113,7 +113,7 @@ public class DHTManager implements DHTManagerInterface {
                             throw new RuntimeException(e);
                         }
                     }
-                    for (String infoHash : infoHashs.keySet()) {
+                    for (String infoHash : needGetPeersInfoHashs.keySet()) {
                         queryPeers(infoHash, 5);
                     }
                     try {
@@ -128,7 +128,12 @@ public class DHTManager implements DHTManagerInterface {
 
     @Override
     public void addInfoHash(String infoHash) {
-        this.infoHashs.put(infoHash, new NodeId(ByteUtils.hex2Bytes(infoHash)));
+        this.needGetPeersInfoHashs.put(infoHash, new NodeId(ByteUtils.hex2Bytes(infoHash)));
+    }
+
+    @Override
+    public void removeInfoHash(String infoHash) {
+        this.needGetPeersInfoHashs.remove(infoHash);
     }
 
     @Override
@@ -350,15 +355,18 @@ public class DHTManager implements DHTManagerInterface {
 
     @Override
     public int getNodeAmount() {
-
         return routingTable.getNodeAmount();
-
     }
 
 
     @Override
     public void addPeer(Peer peer) {
+        // 注入pieceManager
+        peer.setPieceManager(taskManager.getPieceManager(ByteUtils.bytesToHexString(peer.getFileNodeId())));
+        // 注入metadataPieceManager
+        peer.setMetadataPieceManager(taskManager.getMetadataPieceManager(ByteUtils.bytesToHexString(peer.getFileNodeId())));
         Map<String, Peer> peerMap = infoHash2Ip2PeersMap.computeIfAbsent(ByteUtils.bytesToHexString(peer.getFileNodeId()), v -> new HashMap<>());
+        // 如果不存在则添加
         peerMap.putIfAbsent(peer.getIp(), peer);
     }
 }
