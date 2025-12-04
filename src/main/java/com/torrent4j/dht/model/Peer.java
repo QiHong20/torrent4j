@@ -27,6 +27,11 @@ public class Peer {
      */
     private MetadataPieceManager metadataPieceManager;
 
+    /**
+     * peer发来的metadata 扩展握手的子类型
+     */
+    private Integer utMetadata;
+
     public Metainfo getMetaInfo() {
         if (pieceManager != null) {
             return pieceManager.getMetainfo();

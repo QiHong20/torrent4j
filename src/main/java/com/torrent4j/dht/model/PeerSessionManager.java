@@ -1,12 +1,16 @@
 package com.torrent4j.dht.model;
 
+import com.torrent4j.manager.MetadataPieceManager;
+import com.torrent4j.utils.Bencoding;
 import io.netty.channel.Channel;
 import io.netty.util.AttributeKey;
+import lombok.extern.slf4j.Slf4j;
 
 import java.util.BitSet;
+import java.util.Map;
 
+@Slf4j
 public class PeerSessionManager {
-
 
 
 
@@ -51,6 +55,7 @@ public class PeerSessionManager {
 
     /**
      * 初始化支持的扩展
+     *
      * @param extensionsBytes 扩展字节
      */
     public static void initExtensionSupport(Channel channel, byte[] extensionsBytes) {
@@ -61,7 +66,7 @@ public class PeerSessionManager {
     /**
      * 是否支持metadata扩展 <br>
      * 参考资料 https://www.bittorrent.org/beps/bep_0010.html
-     * @param channel
+     *
      */
     public static boolean isSupportMetadataExtension(Channel channel) {
         PeerSession peerSession = channel.attr(Keys.SESSION).get();
@@ -69,6 +74,36 @@ public class PeerSessionManager {
             return false;
         }
         return peerSession.getPeerExtendedSupportInfo().getSupportMetadataExtension();
+    }
+    /**
+     * 处理Metadata握手消息
+     */
+    public static void handleMetadataHandShake(Channel channel, byte[] data) {
+        Object decode = Bencoding.decode(data);
+        log.info("收到Metadata消息: {}", decode);
+        PeerSession peerSession = getPeerSession(channel);
+
+        Peer peer = peerSession.getPeer();
+        //TODO peer的metadata信息保存
+
+        MetadataPieceManager metadataPieceManager = peer.getMetadataPieceManager();
+
+        if(decode instanceof Map map){
+            if (map.containsKey("metadata_size")) {
+                metadataPieceManager.setMetadataSize((long)((Map<?, ?>) decode).get("metadata_size"));
+            }
+            if (map.containsKey("m")) {
+
+                Object m = map.get("m");
+                if (m instanceof Map<?, ?>mMap) {
+                    if (mMap.containsKey("ut_metadata")) {
+                        peer.setUtMetadata( Integer.parseInt(mMap.get("ut_metadata").toString()));
+                    }
+                }
+
+            }
+
+        }
     }
 
     public static PeerSession getPeerSession(Channel channel) {
