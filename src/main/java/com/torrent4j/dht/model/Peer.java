@@ -11,6 +11,10 @@ public class Peer {
 
     private final String ip;
     private final Integer port;
+    /**
+     * TOOD get_peers 会返回一个token 做种时需要
+     */
+    private String token;
     private final String type; // "IPv4" 或 "IPv6"
 
     /**
