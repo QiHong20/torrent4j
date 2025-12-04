@@ -3,6 +3,7 @@ package com.torrent4j.manager;
 import com.torrent4j.model.Metainfo;
 import com.torrent4j.model.Piece;
 import com.torrent4j.utils.ByteUtils;
+import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
 
 import java.util.ArrayList;
@@ -20,6 +21,7 @@ public class PieceManager {
     /**
      * 存储的元数据
      */
+    @Getter
     private final Metainfo metainfo;
     /**
      * 已有的分片

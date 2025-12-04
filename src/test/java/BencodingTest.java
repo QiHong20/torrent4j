@@ -1,11 +1,25 @@
 
 import com.torrent4j.utils.Bencoding;
+import com.torrent4j.utils.ByteUtils;
+import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
 import java.util.List;
 import java.util.Map;
 
 public class BencodingTest {
+
+
+    @Test
+    public void test() {
+        String hex = "64313a65693165313a6d6431313a75745f6d65746164617461693365363a75745f7065786931656531333a6d657461646174615f73697a6569343730393965313a7069353134313365343a72657171693531326531313a75706c6f61645f6f6e6c79693065313a7631383a5472616e736d697373696f6e20342e302e36363a796f75726970343a7f00000165";
+
+        Object decode = Bencoding.decode(ByteUtils.hex2Bytes(hex));
+        System.out.println(decode);
+
+
+    }
+
     public static void main(String[] args) {
         try {
             // 测试解码

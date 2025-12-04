@@ -103,4 +103,8 @@ public class Metainfo {
         return String.format("Metainfo{name='%s', size=%d, pieces=%d, files=%d}",
                 name, totalLength, getPieceCount(), files.size());
     }
+
+    public long getMetadataSize() {
+        throw new RuntimeException("暂未实现");
+    }
 }

@@ -10,6 +10,10 @@ import lombok.extern.slf4j.Slf4j;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 
+/**
+ * 握手处理 <br>
+ * 参考资料 https://www.bittorrent.org/beps/bep_0003.html
+ */
 @Slf4j
 public class PeerHandshakeHandler extends ChannelInboundHandlerAdapter {
     private final byte[] peerId;
@@ -48,6 +52,12 @@ public class PeerHandshakeHandler extends ChannelInboundHandlerAdapter {
 
     }
 
+    /**
+     * 发送握手信息
+     * 参考资料 https://www.bittorrent.org/beps/bep_0003.html
+     *
+     * @param ctx
+     */
     private void sendHandshake(ChannelHandlerContext ctx) {
         ByteBuf handshake = this.createHandshakeMessage(ctx);
         ctx.writeAndFlush(handshake);

@@ -36,7 +36,7 @@ public class DHTManager implements DHTManagerInterface {
     //peer 列表
     private final ConcurrentHashMap<String, Map<String, Peer>> infoHash2Ip2PeersMap = new ConcurrentHashMap<>();
 
-    private PeersConnectionManager peersConnectionManager = new PeersConnectionManager();
+    private PeersConnectionManager peersConnectionManager;
 
     // bootstrap dht node
 
@@ -71,6 +71,7 @@ public class DHTManager implements DHTManagerInterface {
         this.sendThreadPool = Executors.newFixedThreadPool(4);
         this.peerDiscoveryThreadPool = Executors.newFixedThreadPool(1);
         this.dhtReceiverHandler = new DHTReceiverHandler(this);
+        this.peersConnectionManager = new PeersConnectionManager(localId.getId(), port);
 
         peerDiscoveryThreadPool.submit(new Runnable() {
             @Override

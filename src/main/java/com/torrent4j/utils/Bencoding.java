@@ -16,11 +16,15 @@ public class Bencoding {
     // 解码部分 (Decoding)
     //==============================
 
-    public static Object decode(byte[] data) throws IOException {
-        return decode(new ByteArrayInputStream(data));
+    public static Object decode(byte[] data) {
+        try {
+            return decode(new ByteArrayInputStream(data));
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+        }
     }
 
-    public static Object decode(String data) throws IOException {
+    public static Object decode(String data) {
         return decode(data.getBytes(StandardCharsets.US_ASCII));
     }
 

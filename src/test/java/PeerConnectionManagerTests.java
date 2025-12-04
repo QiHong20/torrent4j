@@ -1,6 +1,6 @@
 import com.torrent4j.dht.model.Peer;
+import com.torrent4j.manager.MetadataPieceManager;
 import com.torrent4j.manager.PeersConnectionManager;
-import com.torrent4j.manager.TaskManager;
 import com.torrent4j.utils.ByteUtils;
 import lombok.extern.slf4j.Slf4j;
 import org.junit.jupiter.api.Test;
@@ -12,7 +12,7 @@ public class PeerConnectionManagerTests {
 
 
     @Test
-    public void start() throws InterruptedException {
+    public void downloadOnePeerMetadata() throws InterruptedException {
 
         byte[] peerId = new byte[20];
         Random random = new Random();
@@ -21,6 +21,7 @@ public class PeerConnectionManagerTests {
         peersConnectionManager.start();
 
         Peer peer = new Peer(ByteUtils.hex2Bytes("e2467cbf021192c241367b892230dc1e05c0580e"), "127.0.0.1", 51413, "IPv4");
+        peer.setMetadataPieceManager(new MetadataPieceManager("D://testDownload.torrent"));
         peersConnectionManager.connectToPeer(peer);
         Thread.sleep(500000);
     }

@@ -9,6 +9,7 @@ public class PeerSessionManager {
 
 
 
+
     // 定义所有会话相关的AttributeKey
     public static class Keys {
         public static final AttributeKey<PeerSession> SESSION =
@@ -62,7 +63,7 @@ public class PeerSessionManager {
      * 参考资料 https://www.bittorrent.org/beps/bep_0010.html
      * @param channel
      */
-    public static boolean  isSupportMetadataExsion(Channel channel) {
+    public static boolean isSupportMetadataExtension(Channel channel) {
         PeerSession peerSession = channel.attr(Keys.SESSION).get();
         if (peerSession.getPeerExtendedSupportInfo() == null) {
             return false;
@@ -70,5 +71,8 @@ public class PeerSessionManager {
         return peerSession.getPeerExtendedSupportInfo().getSupportMetadataExtension();
     }
 
+    public static PeerSession getPeerSession(Channel channel) {
+        return channel.attr(Keys.SESSION).get();
+    }
 
 }

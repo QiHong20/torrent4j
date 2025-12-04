@@ -1,18 +1,47 @@
 package com.torrent4j.dht.model;
 
+import lombok.Data;
 import lombok.Getter;
 import lombok.Setter;
 
+/**
+ * 节点会话维护
+ */
 public class PeerSession {
     /**
      * 节点
      */
     @Getter
     private final Peer peer;
-
+    /**
+     * 对方节点扩展支持信息
+     */
     @Getter
     @Setter
     private PeerExtendedSupportInfo peerExtendedSupportInfo;
+    /**
+     * 对面的状态
+     */
+    @Getter
+    private final PeerSessionInfo peerSessionInfo = new PeerSessionInfo();
+    /**
+     * 本机的状态
+     */
+    @Getter
+    private final PeerSessionInfo mySessionInfo = new PeerSessionInfo();
+
+
+    @Data
+    public static class PeerSessionInfo {
+        /**
+         * 是否被阻塞
+         */
+        private Boolean isChoked = true;
+        /**
+         * 是否感兴趣
+         */
+        private Boolean isInterested;
+    }
 
 
     public static class PeerExtendedSupportInfo {

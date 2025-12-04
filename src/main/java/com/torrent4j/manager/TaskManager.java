@@ -4,6 +4,7 @@ import com.torrent4j.dht.DHTManager;
 import com.torrent4j.enums.TorrentStatus;
 import com.torrent4j.model.TorrentHandle;
 
+import java.io.File;
 import java.util.concurrent.ConcurrentHashMap;
 
 public class TaskManager {
@@ -32,14 +33,14 @@ public class TaskManager {
      * @param magnetUrl 磁力链接
      * @param savePath  保存位置
      */
-    public TorrentHandle addMagnetUrl(String magnetUrl, String savePath) {
+    public TorrentHandle addMagnetUrl(String magnetUrl, File savePath) {
         //暂时忽略tracker相关
         //获取任务infoHash
         String infoHash = getMagnetInfoHash(magnetUrl);
         TorrentHandle torrentHandle = new TorrentHandle(magnetUrl, TorrentStatus.DOWNLOADING_METADATA);
         this.tasks.put(infoHash, torrentHandle);
 //        this.pieceManagers.put(infoHash, new PieceManager(savePath));
-        this.metadataPieceManagers.put(infoHash, new MetadataPieceManager());
+        this.metadataPieceManagers.put(infoHash, new MetadataPieceManager(new File(savePath, infoHash + ".torrent")));
         this.dhtManager.addInfoHash(infoHash);
         return torrentHandle;
     }
@@ -53,7 +54,6 @@ public class TaskManager {
         //TODO
         return null;
     }
-
 
 
     private static String getMagnetInfoHash(String magnetUrl) {

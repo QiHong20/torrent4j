@@ -2,6 +2,7 @@ package com.torrent4j.dht.model;
 
 import com.torrent4j.manager.MetadataPieceManager;
 import com.torrent4j.manager.PieceManager;
+import com.torrent4j.model.Metainfo;
 import com.torrent4j.utils.ByteUtils;
 import lombok.Data;
 
@@ -25,6 +26,13 @@ public class Peer {
      * 外部传进来的一个metadataPieceManager(每个任务一个元数据块管理器)
      */
     private MetadataPieceManager metadataPieceManager;
+
+    public Metainfo getMetaInfo() {
+        if (pieceManager != null) {
+            return pieceManager.getMetainfo();
+        }
+        return null;
+    }
 
     //TODO 尝试次数
     //TODO 是否已连接
