@@ -1,5 +1,6 @@
 package com.torrent4j.handler;
 
+import com.torrent4j.dht.model.PeerSessionManager;
 import io.netty.buffer.ByteBuf;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.SimpleChannelInboundHandler;
@@ -10,8 +11,36 @@ import java.nio.ByteBuffer;
 @Slf4j
 public class PeerMessageHandler extends SimpleChannelInboundHandler<ByteBuf> {
 
-    public PeerMessageHandler() {
 
+    @Override
+    public void handlerAdded(ChannelHandlerContext ctx) throws Exception {
+        // 首次添加
+        // 检查是否有metadata没有则先请求metadata数据
+
+        if(!checkHaveMataData()){
+            if(!PeerSessionManager.isSupportMetadataExsion(ctx.channel())){
+                log.info("对方不支持metadata扩展");
+                ctx.close();
+            }
+            //请求 metadata
+
+
+
+        }
+
+
+
+        super.handlerAdded(ctx);
+    }
+
+    private boolean checkHaveMataData() {
+        return false;
+    }
+
+
+    @Override
+    public void channelActive(ChannelHandlerContext ctx) throws Exception {
+        super.channelActive(ctx);
     }
 
     @Override

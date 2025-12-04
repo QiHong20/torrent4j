@@ -1,5 +1,7 @@
 package com.torrent4j.dht.model;
 
+import com.torrent4j.manager.MetadataPieceManager;
+import com.torrent4j.manager.PieceManager;
 import com.torrent4j.utils.ByteUtils;
 import lombok.Data;
 
@@ -10,6 +12,21 @@ public class Peer {
     private final String ip;
     private final Integer port;
     private final String type; // "IPv4" 或 "IPv6"
+
+    /**
+     * 外部传进来的一个pieceManager(每个任务一个块管理器
+     * TODO
+     */
+    private PieceManager pieceManager;
+    /**
+     * 外部传进来的一个metadataPieceManager(每个任务一个元数据块管理器)
+     * TODO
+     */
+    private MetadataPieceManager metadataPieceManager;
+
+    //TODO 尝试次数
+    //TODO 是否已连接
+
 
     public Peer(byte[] fileNodeId, String ip, Integer port, String type) {
         this.fileNodeId = fileNodeId;
@@ -26,8 +43,6 @@ public class Peer {
                     nodeData[2] & 0xFF, nodeData[3] & 0xFF);
             int port = ((nodeData[4] & 0xFF) << 8) | (nodeData[5] & 0xFF);
             return new Peer(infoHashBytes, ip, port, "IPv4");
-
-
         } else {
             String ip = String.format("%02x%02x:%02x%02x:%02x%02x:%02x%02x:%02x%02x:%02x%02x:%02x%02x:%02x%02x",
                     nodeData[0] & 0xFF, nodeData[1] & 0xFF,  // 第一组(16位)

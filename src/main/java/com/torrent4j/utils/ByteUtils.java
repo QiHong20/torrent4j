@@ -1,5 +1,7 @@
 package com.torrent4j.utils;
 
+import io.netty.buffer.ByteBuf;
+
 import java.util.Arrays;
 import java.util.HexFormat;
 import java.util.Random;
@@ -44,6 +46,7 @@ public class ByteUtils {
         }
         return hexString.toString();
     }
+
     public static byte[] hex2Bytes(String infoHashHex) {
         HexFormat hexFormat = HexFormat.of();
         return hexFormat.parseHex(infoHashHex);
@@ -59,4 +62,9 @@ public class ByteUtils {
     }
 
 
+    public static byte[] byteBuf2Bytes(ByteBuf buf) {
+        byte[] bytes = new byte[buf.readableBytes()];
+        buf.copy().readBytes(bytes);
+        return bytes;
+    }
 }

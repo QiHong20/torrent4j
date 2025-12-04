@@ -2,6 +2,7 @@ package com.torrent4j.dht.inter;
 
 import com.torrent4j.dht.config.DHTConfig;
 import com.torrent4j.dht.model.DhtNode;
+import com.torrent4j.dht.model.Peer;
 import com.torrent4j.kad.NodeId;
 
 import java.util.List;
@@ -204,4 +205,6 @@ public interface DHTManagerInterface {
     DhtNode getNode(byte[] nodeId);
 
     int getNodeAmount();
+
+    void addPeer(Peer peer);
 }

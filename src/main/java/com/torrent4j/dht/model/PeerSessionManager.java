@@ -4,9 +4,10 @@ import io.netty.channel.Channel;
 import io.netty.util.AttributeKey;
 
 import java.util.BitSet;
-import java.util.concurrent.ConcurrentLinkedQueue;
 
 public class PeerSessionManager {
+
+
 
     // 定义所有会话相关的AttributeKey
     public static class Keys {
@@ -43,9 +44,30 @@ public class PeerSessionManager {
     }
 
     public static byte[] getInfoHash(Channel channel) {
-
         PeerSession peerSession = channel.attr(Keys.SESSION).get();
         return peerSession.getPeer().getFileNodeId();
+    }
+
+    /**
+     * 初始化支持的扩展
+     * @param extensionsBytes 扩展字节
+     */
+    public static void initExtensionSupport(Channel channel, byte[] extensionsBytes) {
+        PeerSession peerSession = channel.attr(Keys.SESSION).get();
+        peerSession.setPeerExtendedSupportInfo(new PeerSession.PeerExtendedSupportInfo(extensionsBytes));
+    }
+
+    /**
+     * 是否支持metadata扩展 <br>
+     * 参考资料 https://www.bittorrent.org/beps/bep_0010.html
+     * @param channel
+     */
+    public static boolean  isSupportMetadataExsion(Channel channel) {
+        PeerSession peerSession = channel.attr(Keys.SESSION).get();
+        if (peerSession.getPeerExtendedSupportInfo() == null) {
+            return false;
+        }
+        return peerSession.getPeerExtendedSupportInfo().getSupportMetadataExtension();
     }
 
 

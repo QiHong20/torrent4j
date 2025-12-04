@@ -69,18 +69,46 @@ public class PeerHandshakeHandler extends ChannelInboundHandlerAdapter {
         // 协议字符串 (19字节)
         buf.writeBytes("BitTorrent protocol".getBytes(StandardCharsets.US_ASCII));
 
-        // 保留字节 (8字节，全0)
-        buf.writeBytes(new byte[8]);
+        // 保留字节
+
+        buf.writeBytes(this.createExtensionData(ctx));
 
         // Info hash (20字节)
         buf.writeBytes(PeerSessionManager.getInfoHash(ctx.channel()));
 
         // Peer ID (20字节)
         buf.writeBytes(peerId);
-
+        log.info("发送握手消息: {}", ByteUtils.bytesToHexString(ByteUtils.byteBuf2Bytes(buf)));
         return buf;
 
     }
+
+    /**
+     * 创建扩展数据
+     */
+    private ByteBuf createExtensionData(ChannelHandlerContext ctx) {
+
+        ByteBuf buf = ctx.alloc().buffer(8);
+        byte[] reservedBytes = new byte[8];
+
+        // 第5个字节（索引5）：设置第4位为1（0x10）表示支持扩展协议（BEP 10）
+        //参考资料 https://www.bittorrent.org/beps/bep_0010.html
+        // 这是Metadata交换的基础
+        reservedBytes[5] |= 0x10;  // 二进制：00010000
+
+        // 第7个字节（索引7）：设置第0位为1（0x01）表示支持DHT（BEP 5）
+        // 参考资料 https://www.bittorrent.org/beps/bep_0005.html
+        reservedBytes[7] |= 0x01;  // 二进制：00000001
+        // Fast Extension（快速扩展）的主要目的是优化新加入的下载者（Peer）的下载启动速度，解决传统协议中“最初几分钟下载缓慢”的问题。
+        // 参考资料 https://www.bittorrent.org/beps/bep_0006.html
+        reservedBytes[7] |= 0x04;  // 二进制：00010000
+
+        // 将字节数组写入ByteBuf
+        buf.writeBytes(reservedBytes);
+
+        return buf;
+    }
+
 
     private void handleHandshake(ChannelHandlerContext ctx, ByteBuf buf) {
         buf.markReaderIndex();
@@ -105,8 +133,12 @@ public class PeerHandshakeHandler extends ChannelInboundHandlerAdapter {
             return;
         }
 
-        // 跳过保留字节 (8字节)
-        buf.skipBytes(8);
+        // 读取保留字
+        byte[] extensionBytes = new byte[8];
+        buf.readBytes(extensionBytes);
+        log.info("对端的保留字节: {}", ByteUtils.bytesToHexString(extensionBytes));
+        PeerSessionManager.initExtensionSupport(ctx.channel(), extensionBytes);
+
 
         // 读取对方的info hash (20字节)
         byte[] theirInfoHash = new byte[20];
@@ -137,14 +169,15 @@ public class PeerHandshakeHandler extends ChannelInboundHandlerAdapter {
         }
 
         //检测是否有torrentInfo的信息，没有则先请求metadata
-
-
-        // 发送bitfield消息（告诉对方我们拥有哪些分片）
-        sendBitfield(ctx);
-
-        // 发送interested消息（表示我们对对方的数据感兴趣）
-        sendInterested(ctx);
+//
+//
+//        // 发送bitfield消息（告诉对方我们拥有哪些分片）
+//        sendBitfield(ctx);
+//
+//        // 发送interested消息（表示我们对对方的数据感兴趣）
+//        sendInterested(ctx);
     }
+
 
     private void sendBitfield(ChannelHandlerContext ctx) {
         // 简化：发送空的bitfield（表示我们还没有任何分片）

@@ -3,9 +3,11 @@ package com.torrent4j.dht;
 import com.torrent4j.dht.config.DHTConfig;
 import com.torrent4j.dht.inter.DHTManagerInterface;
 import com.torrent4j.dht.model.DhtNode;
+import com.torrent4j.dht.model.Peer;
 import com.torrent4j.dht.utils.DhtMessage;
 import com.torrent4j.kad.NodeId;
 import com.torrent4j.kad.RoutingTable;
+import com.torrent4j.manager.TaskManager;
 import com.torrent4j.utils.Bencoding;
 import com.torrent4j.utils.ByteUtils;
 import lombok.extern.slf4j.Slf4j;
@@ -26,9 +28,11 @@ public class DHTManager implements DHTManagerInterface {
     //路由表
     private final RoutingTable<DhtNode> routingTable = new RoutingTable<>(localId, 20);
 
-
     //需要查找peer的infoHash
     private final ConcurrentHashMap<String, NodeId> infoHashs = new ConcurrentHashMap<>();
+    //peer 列表
+    private final ConcurrentHashMap<String, Map<String, Peer>> infoHash2Ip2PeersMap = new ConcurrentHashMap<>();
+
 
     // bootstrap dht node
     private static final String[] DHT_NODES = {
@@ -86,9 +90,12 @@ public class DHTManager implements DHTManagerInterface {
     private final int port;
 
     private final DHTReceiverHandler dhtReceiverHandler;
+    //任务管理器
+    private final TaskManager taskManager;
 
-    public DHTManager(int port) {
+    public DHTManager(int port, TaskManager taskManager) {
         this.port = port;
+        this.taskManager = taskManager;
         this.receiveThreadPool = Executors.newFixedThreadPool(4);
         this.sendThreadPool = Executors.newFixedThreadPool(4);
         this.peerDiscoveryThreadPool = Executors.newFixedThreadPool(1);
@@ -107,7 +114,7 @@ public class DHTManager implements DHTManagerInterface {
                         }
                     }
                     for (String infoHash : infoHashs.keySet()) {
-                        queryPeers(infoHash,5);
+                        queryPeers(infoHash, 5);
                     }
                     try {
                         Thread.sleep(50);
@@ -349,4 +356,9 @@ public class DHTManager implements DHTManagerInterface {
     }
 
 
+    @Override
+    public void addPeer(Peer peer) {
+        Map<String, Peer> peerMap = infoHash2Ip2PeersMap.computeIfAbsent(ByteUtils.bytesToHexString(peer.getFileNodeId()), v -> new HashMap<>());
+        peerMap.putIfAbsent(peer.getIp(), peer);
+    }
 }

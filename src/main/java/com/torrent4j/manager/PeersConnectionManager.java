@@ -30,7 +30,11 @@ public class PeersConnectionManager {
     private final int port;
     private final Bootstrap connectBootstrap = new Bootstrap();
 
-
+    /**
+     *
+     * @param peerId 自身端口
+     * @param port   当前节点的PeerID（自身
+     */
     public PeersConnectionManager(byte[] peerId, int port) {
         this.peerId = peerId;
         this.port = port;
@@ -103,7 +107,7 @@ public class PeersConnectionManager {
      *
      * @param peer
      */
-    private void connectToPeer(Peer peer) {
+    public void connectToPeer(Peer peer) {
         connectBootstrap.connect(peer.getIp(), peer.getPort())
                 .addListener((ChannelFuture future) -> {
                     if (future.isSuccess()) {

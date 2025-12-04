@@ -116,8 +116,8 @@ public class DHTReceiverHandler {
 
                 Peer peer = Peer.parse(nodeData,infoHashBytes);
                 log.info("寻找到节点: {}", peer);
-
-                //TODO 尝试连接
+                //保存到dhtManager
+                dhtManager.addPeer(peer);
             }
         } else {
             log.error("values类型错误: {}", values);

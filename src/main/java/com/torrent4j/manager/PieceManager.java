@@ -15,6 +15,7 @@ import java.util.concurrent.atomic.AtomicInteger;
  */
 @Slf4j
 public class PieceManager {
+    private byte[] fileNodeId;
     private final Metainfo metainfo;
     private final BitSet havePieces;
     private final BitSet requestedPieces;

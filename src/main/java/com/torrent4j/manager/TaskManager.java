@@ -8,7 +8,10 @@ import java.util.concurrent.ConcurrentHashMap;
 
 public class TaskManager {
     // 主任务映射: info_hash -> TorrentHandle
-    private final ConcurrentHashMap<String, TorrentHandle> tasks= new ConcurrentHashMap<>();
+    private   final ConcurrentHashMap<String, TorrentHandle> tasks = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<String, PieceManager> pieceManagers = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<String, MetadataPieceManager> metadataPieceManagerss = new ConcurrentHashMap<>();
+
     /**
      * DHT实例
      */
@@ -18,7 +21,7 @@ public class TaskManager {
 
 
     public TaskManager(int port) {
-        this.dhtManager = new DHTManager(port);
+        this.dhtManager = new DHTManager(port,this);
         //启动dht网络
         dhtManager.start();
     }
@@ -36,17 +39,13 @@ public class TaskManager {
         String infoHash = getMagnetInfoHash(magnetUrl);
         TorrentHandle torrentHandle = new TorrentHandle(magnetUrl, TorrentStatus.DOWNLOADING_METADATA);
         this.tasks.put(infoHash, torrentHandle);
-
         this.dhtManager.addInfoHash(infoHash);
-
         return torrentHandle;
     }
 
     private static String getMagnetInfoHash(String magnetUrl) {
         return magnetUrl.substring(magnetUrl.indexOf("btih:") + 5, magnetUrl.indexOf("btih:") + 45);
     }
-
-
 
 
 //    public void removeTorrent(TorrentHandle handle);
