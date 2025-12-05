@@ -13,7 +13,6 @@ import java.util.Map;
 public class PeerSessionManager {
 
 
-
     // 定义所有会话相关的AttributeKey
     public static class Keys {
         public static final AttributeKey<PeerSession> SESSION =
@@ -75,6 +74,7 @@ public class PeerSessionManager {
         }
         return peerSession.getPeerExtendedSupportInfo().getSupportMetadataExtension();
     }
+
     /**
      * 处理Metadata握手消息
      */
@@ -88,19 +88,20 @@ public class PeerSessionManager {
 
         MetadataPieceManager metadataPieceManager = peer.getMetadataPieceManager();
 
-        if(decode instanceof Map map){
+        if (decode instanceof Map map) {
             if (map.containsKey("metadata_size")) {
-                metadataPieceManager.setMetadataSize((long)((Map<?, ?>) decode).get("metadata_size"));
+                metadataPieceManager.setMetadataSize((long) ((Map<?, ?>) decode).get("metadata_size"));
+            }
+            if (map.containsKey("reqq")) {
+                peer.setReqq(Integer.parseInt(((Map<?, ?>) decode).get("reqq").toString()));
             }
             if (map.containsKey("m")) {
-
                 Object m = map.get("m");
-                if (m instanceof Map<?, ?>mMap) {
+                if (m instanceof Map<?, ?> mMap) {
                     if (mMap.containsKey("ut_metadata")) {
-                        peer.setUtMetadata( Integer.parseInt(mMap.get("ut_metadata").toString()));
+                        peer.setUtMetadata((byte) Integer.parseInt(mMap.get("ut_metadata").toString()));
                     }
                 }
-
             }
 
         }

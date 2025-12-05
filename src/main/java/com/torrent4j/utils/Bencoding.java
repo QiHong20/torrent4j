@@ -18,7 +18,17 @@ public class Bencoding {
 
     public static Object decode(byte[] data) {
         try {
-            return decode(new ByteArrayInputStream(data));
+            ByteArrayInputStream input = new ByteArrayInputStream(data);
+            Object decode = decode(input);
+            //剩余的字节添加至map
+            if (decode instanceof Map map) {
+                byte[] restBytes = new byte[input.available()];
+                input.read(restBytes);
+                map.put("restBytes", restBytes);
+            }
+
+
+            return decode;
         } catch (Exception e) {
             throw new RuntimeException(e);
         }

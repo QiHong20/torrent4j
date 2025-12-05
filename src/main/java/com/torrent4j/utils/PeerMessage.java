@@ -15,8 +15,6 @@ import java.util.Map;
 public class PeerMessage {
     /**
      * 创建metadata扩展信息握手请求
-     *
-     * @return
      */
     public static ByteBuf createMetadataHandshakeMessage(ChannelHandlerContext ctx) {
         // -------------------------- 1. 定义扩展握手的核心参数 --------------------------
@@ -69,12 +67,50 @@ public class PeerMessage {
         }
     }
 
+    /**
+     * 创建 Metadata 分片请求
+     */
+    public static ByteBuf createMetadataPieceRequestMessage(byte utMetadata, int pieceIndex) {
+
+        // -------------------------- 1. 构建请求的 Bencode 数据（BEP-9 规范） --------------------------
+        //组装请求数据 参考资料 https://www.bittorrent.org/beps/bep_0009.html
+
+        Map<String, Object> requestData = new HashMap<>();
+        // 0 request 1 data  2 reject
+        requestData.put("msg_type", 0);
+        requestData.put("piece", pieceIndex);
+        byte[] requestBody = Bencoding.encode(requestData);
+
+        // -------------------------- 2. 封装 BEP-3+BEP-10 消息结构 --------------------------
+        // 结构：4字节长度前缀（大端） + 1字节 Type=20（扩展消息） + 1字节 子类型ID + Bencode 负载
+        int totalLength = 1 + 1 + requestBody.length; // Type(1) + 子类型(1) + 负载长度
+
+        // 创建 Netty ByteBuf（避免内存泄漏）
+        ByteBuf buf = Unpooled.buffer();
+        try {
+            buf.writeInt(totalLength); // 4字节大端序长度前缀（BEP-3 规则）
+            buf.writeByte(20);         // Type=20（BEP-10 扩展消息固定ID）
+            buf.writeByte(utMetadata); // 协商好的 ut_metadata 子类型ID（如3）
+            buf.writeBytes(requestBody); // Bencode 请求体
+
+            // 发送请求
+            log.info("创建 Metadata 分片{}请求 | 子类型ID={} | Bencode={}",
+                    pieceIndex, utMetadata, ByteUtils.bytesToHexString(requestBody));
+            return buf;
+        } catch (Exception e) {
+            buf.release(); // 异常时释放 ByteBuf
+            log.error("发送 Metadata 分片{}请求失败", pieceIndex, e);
+            throw new RuntimeException("Failed to create  metadata piece  request", e);
+
+        }
+    }
+
 
     /**
-     *  创建 interested 请求
+     * 创建 interested 请求
      *
      */
-    public static ByteBuf createInterestedMessage(ChannelHandlerContext ctx) {
+    public static ByteBuf createInterestedMessage() {
 
         ByteBuf buf = Unpooled.buffer(5);
         try {
@@ -90,10 +126,10 @@ public class PeerMessage {
 
 
     /**
-     *  创建 not interested 请求
+     * 创建 not interested 请求
      *
      */
-    public static ByteBuf createNotInterestedMessage(ChannelHandlerContext ctx) {
+    public static ByteBuf createNotInterestedMessage() {
 
         ByteBuf buf = Unpooled.buffer(5);
         try {
@@ -108,10 +144,10 @@ public class PeerMessage {
     }
 
     /**
-     *  创建 choke 请求
+     * 创建 choke 请求
      *
      */
-    public static ByteBuf createChokeMessage(ChannelHandlerContext ctx) {
+    public static ByteBuf createChokeMessage() {
 
         ByteBuf buf = Unpooled.buffer(5);
         try {
@@ -126,10 +162,10 @@ public class PeerMessage {
     }
 
     /**
-     *  创建 Unchoke 请求
+     * 创建 Unchoke 请求
      *
      */
-    public static ByteBuf createUnchokeMessage(ChannelHandlerContext ctx) {
+    public static ByteBuf createUnchokeMessage() {
 
         ByteBuf buf = Unpooled.buffer(5);
         try {
@@ -142,10 +178,6 @@ public class PeerMessage {
             throw new RuntimeException("Failed to create Unchoke request", e);
         }
     }
-
-
-
-
 
 
 }

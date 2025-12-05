@@ -8,7 +8,14 @@ import lombok.Data;
 
 @Data
 public class Peer {
+    /**
+     * 传输的torrent 的fileid
+     */
     private final byte[] fileNodeId;
+    /**
+     * 连接的节点的id
+     */
+    private byte[] peerId;
 
     private final String ip;
     private final Integer port;
@@ -26,11 +33,16 @@ public class Peer {
      * 外部传进来的一个metadataPieceManager(每个任务一个元数据块管理器)
      */
     private MetadataPieceManager metadataPieceManager;
-
+    /**
+     * 上一次接收时间
+     */
+    private Long lastReceiveTime;
     /**
      * peer发来的metadata 扩展握手的子类型
      */
-    private Integer utMetadata;
+    private byte utMetadata = 0;
+
+    private int reqq = 10;
 
     public Metainfo getMetaInfo() {
         if (pieceManager != null) {

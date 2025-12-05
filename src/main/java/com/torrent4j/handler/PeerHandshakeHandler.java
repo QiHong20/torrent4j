@@ -21,6 +21,7 @@ public class PeerHandshakeHandler extends ChannelInboundHandlerAdapter {
     private boolean handshakeSent = false;
     private boolean handshakeCompleted = false;
 
+
     public PeerHandshakeHandler(byte[] peerId) {
         this.peerId = peerId;
     }
@@ -29,7 +30,7 @@ public class PeerHandshakeHandler extends ChannelInboundHandlerAdapter {
     public void channelActive(ChannelHandlerContext ctx) throws Exception {
         // 当作为客户端主动连接peer时，发送握手消息
         if (!handshakeSent) {
-            sendHandshake(ctx);
+            this.sendHandshake(ctx);
             handshakeSent = true;
         }
         super.channelActive(ctx);
@@ -38,10 +39,13 @@ public class PeerHandshakeHandler extends ChannelInboundHandlerAdapter {
     @Override
     public void channelRead(ChannelHandlerContext ctx, Object msg) throws Exception {
         ByteBuf buf = (ByteBuf) msg;
-
         if (!handshakeCompleted && buf.readableBytes() >= 68) {
             // 处理握手消息
             this.handleHandshake(ctx, buf);
+            ctx.pipeline().addLast(new PeerMessageHandler());
+            // 握手完成后，移除自己从pipeline
+            ctx.pipeline().remove(this);
+        } else if (handshakeCompleted) {
             ctx.pipeline().addLast(new PeerMessageHandler());
             // 握手完成后，移除自己从pipeline
             ctx.pipeline().remove(this);
@@ -157,6 +161,8 @@ public class PeerHandshakeHandler extends ChannelInboundHandlerAdapter {
         // 读取对方的peer id (20字节)
         byte[] theirPeerId = new byte[20];
         buf.readBytes(theirPeerId);
+        //保存对方的peerId
+        PeerSessionManager.getPeerSession(ctx.channel()).getPeer().setPeerId(theirPeerId);
 
         // 验证info hash是否匹配
         byte[] infoHash = PeerSessionManager.getInfoHash(ctx.channel());
@@ -215,14 +221,14 @@ public class PeerHandshakeHandler extends ChannelInboundHandlerAdapter {
 
     @Override
     public void exceptionCaught(ChannelHandlerContext ctx, Throwable cause) throws Exception {
-        log.info("握手处理器异常: " + cause.getMessage());
+        log.info("握手处理器异常: {}", cause.getMessage());
         cause.printStackTrace();
         ctx.close();
     }
 
     @Override
     public void channelInactive(ChannelHandlerContext ctx) throws Exception {
-        log.info("连接关闭: " + ctx.channel().remoteAddress());
+        log.info("连接关闭: {}", ctx.channel().remoteAddress());
         super.channelInactive(ctx);
     }
 }

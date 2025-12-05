@@ -1,5 +1,7 @@
 package com.torrent4j.handler;
 
+import com.torrent4j.dht.model.Peer;
+import com.torrent4j.dht.model.PeerSession;
 import com.torrent4j.dht.model.PeerSessionManager;
 import com.torrent4j.utils.PeerMessage;
 import io.netty.buffer.ByteBuf;
@@ -8,6 +10,8 @@ import io.netty.channel.SimpleChannelInboundHandler;
 import lombok.extern.slf4j.Slf4j;
 
 import java.nio.ByteBuffer;
+import java.util.List;
+import java.util.Objects;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
@@ -41,9 +45,6 @@ public class PeerMessageHandler extends SimpleChannelInboundHandler<ByteBuf> {
             }
         }
 
-        //发送Interested消息
-        ctx.writeAndFlush(PeerMessage.createInterestedMessage(ctx));
-        PeerSessionManager.getPeerSession(ctx.channel()).getMySessionInfo().setIsInterested(true);
 
         super.handlerAdded(ctx);
     }
@@ -53,6 +54,10 @@ public class PeerMessageHandler extends SimpleChannelInboundHandler<ByteBuf> {
      */
     private void checkGetMetadata(ChannelHandlerContext ctx) {
         PeerSessionManager.getPeerSession(ctx.channel()).checkGetMetadata();
+        //发送Interested消息
+        ctx.writeAndFlush(PeerMessage.createInterestedMessage());
+        PeerSessionManager.getPeerSession(ctx.channel()).getMySessionInfo().setIsInterested(true);
+
     }
 
 
@@ -103,71 +108,94 @@ public class PeerMessageHandler extends SimpleChannelInboundHandler<ByteBuf> {
 
     private void handleMessage(ChannelHandlerContext ctx, byte messageType, byte[] payload) {
         switch (messageType) {
-            case 0: // choke
+            case 0 -> { // choke
                 log.info("收到Choke消息");
 //                pieceManager.onChoked();
                 PeerSessionManager.getPeerSession(ctx.channel()).getPeerSessionInfo().setIsChoked(true);
-                break;
+            }
 
-            case 1: // unchoke
+            case 1 -> { // unchoke
                 log.info("收到Unchoke消息");
 //                pieceManager.onUnchoked();
-                PeerSessionManager.getPeerSession(ctx.channel()).getPeerSessionInfo().setIsChoked(false);
-                requestPieces(ctx);
-                break;
+                PeerSession peerSession = PeerSessionManager.getPeerSession(ctx.channel());
+                peerSession.getPeerSessionInfo().setIsChoked(false);
+                Peer peer = peerSession.getPeer();
+                List<ByteBuf> requestMetadataPieceMessages =
+                        peer.getMetadataPieceManager().getRequestMetadataPieceMessages(peer);
+                for (ByteBuf requestMetadataPieceMessage : requestMetadataPieceMessages) {
+                    ctx.writeAndFlush(requestMetadataPieceMessage);
+                }
 
-            case 2: // interested
+
+// TODO               requestPieces(ctx);
+            }
+
+            case 2 -> { // interested
                 log.info("对方对我们感兴趣");
                 PeerSessionManager.getPeerSession(ctx.channel()).getPeerSessionInfo().setIsInterested(true);
-                break;
-            case 3: // not interested
+            }
+            case 3 -> { // not interested
                 log.info("对方对我们不感兴趣");
                 PeerSessionManager.getPeerSession(ctx.channel()).getPeerSessionInfo().setIsInterested(false);
-                break;
+            }
 
-            case 4: // have
+            case 4 -> { // have
                 int pieceIndex = ByteBuffer.wrap(payload).getInt();
                 log.info("对方拥有分片: {}", pieceIndex);
 //                pieceManager.markPieceAvailable(pieceIndex);
-                break;
+            }
 
-            case 5: // bitfield
+            case 5 -> { // bitfield
 //                boolean[] bitfield = parseBitfield(payload, metainfo.getPieceCount());
 //                log.info("收到Bitfield，对方拥有 " +
 //                        countAvailablePieces(bitfield) + " 个分片");
 //                pieceManager.updateBitfield(bitfield);
 //                sendInterested(ctx); // 如果有需要的分片，表示感兴趣
-                break;
+            }
+// piece
+            case 7 -> handlePieceMessage(payload);
 
-            case 7: // piece
-                handlePieceMessage(payload);
-                break;
-
-            case 20:
+            case 20 -> {
                 //扩展协议 metadata
                 //参考资料https://www.bittorrent.org/beps/bep_0010.html
                 byte subType = payload[0];
+                byte[] data = new byte[payload.length - 1];
+                System.arraycopy(payload, 1, data, 0, data.length);
                 switch (subType) {
                     // 0 = 扩展握手
                     case 0:
-                        byte[] data = new byte[payload.length - 1];
-                        System.arraycopy(payload, 1, data, 0, data.length);
                         // 保存metadata握手信息
                         PeerSessionManager.handleMetadataHandShake(ctx.channel(), data);
                         if (metadataHandshakeCount.incrementAndGet() >= 2) {
                             this.checkGetMetadata(ctx);
                         }
                         break;
+
                     default:
-                        log.info("未知消息类型: {}", messageType);
+                        Peer peer = PeerSessionManager.getPeerSession(ctx.channel()).getPeer();
+                        if (Objects.equals(subType, peer.getUtMetadata())) {
+
+                            ByteBuf buf = peer.getMetadataPieceManager().handleReceivedMetadataMessage(peer, data);
+                            if (buf != null) {
+                                ctx.writeAndFlush(buf);
+                            }
+
+
+                        } else {
+                            log.info("未知消息类型: {}", subType);
+                        }
+
+                        break;
+
 
                 }
 
 
-                break;
+            }
 
-            default:
+            default -> {
                 log.info("未知消息类型: {}", messageType);
+            }
         }
     }
 

@@ -2,90 +2,177 @@ package com.torrent4j.manager;
 
 import com.torrent4j.dht.model.Peer;
 import com.torrent4j.utils.Bencoding;
-import com.torrent4j.utils.ByteUtils;
+import com.torrent4j.utils.PeerMessage;
 import io.netty.buffer.ByteBuf;
-import io.netty.buffer.Unpooled;
-import io.netty.channel.ChannelHandlerContext;
+import lombok.Data;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
 
 import java.io.File;
-import java.nio.charset.StandardCharsets;
-import java.util.HashMap;
-import java.util.Map;
+import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /**
- * 描述metainfo的分片管理
+ * 描述metainfo的分片管理（下载上传
  */
 @Slf4j
 public class MetadataPieceManager {
-
+    /**
+     * metadata文件保存位置
+     */
     private final File savePath;
     /**
      * metainfo大小
      */
     @Getter
-    private long metadataSize;
+    private long metadataSize = -1;
+    /**
+     * piece大小 规定只有16KB，最后一片可能小于
+     */
+    @Getter
+    private final int pieceSize = 16 * 1024;
+
+//    /**
+//     * piece索引和peerId => 尝试次数
+//     */
+//    @Getter
+//    private ConcurrentHashMap<Integer, Map<String, Integer>> pieceIndex2PeerIdTryCount = new ConcurrentHashMap<>();
+    /**
+     * piece索引和peerId => 尝试次数
+     */
+    @Getter
+    private ConcurrentHashMap<Integer, MetadataPieceInfo> pieceIndex2Info = new ConcurrentHashMap<>();
+
+    @Data
+    public static class MetadataPieceInfo {
+        private final int pieceIndex;
+        private byte[] pieceData;
+        //        private List<String> downloadPeers;
+//        private List<String> uploadPeers;
+        private ConcurrentHashMap<String, Integer> downloadPeers = new ConcurrentHashMap<>();
+        //总请求下载次数
+        private AtomicInteger downloadCount = new AtomicInteger(0);
+        //总上传次数
+        private AtomicInteger uploadCount = new AtomicInteger(0);
+        private ConcurrentHashMap<String, Integer> uploadPeers = new ConcurrentHashMap<>();
+        private boolean isComplete = false;
+
+        public MetadataPieceInfo(int pieceIndex) {
+            this.pieceIndex = pieceIndex;
+        }
+    }
+
+    /**
+     * 当前已经有的piece
+     */
+    @Getter
+    @Setter
+    private BitSet havePieces;
 
     public MetadataPieceManager(File savePath) {
         this.savePath = savePath;
+        //判断是否已存在。有的话则调用setMetadataSize 方法初始化
+
     }
 
     public MetadataPieceManager(String savePath) {
-        this.savePath = new File(savePath);
+        this(new File(savePath));
     }
 
-    public void setMetadataSize(long metadataSize) {
+
+    public synchronized void setMetadataSize(long metadataSize) {
+        if (metadataSize > 0) {
+            // 已初始化
+            return;
+        }
         this.metadataSize = metadataSize;
-    }
 
+        //初始化pieces bitset
+        int pieceAmount = ((int) (metadataSize / pieceSize)) + (metadataSize % pieceSize == 0 ? 0 : 1);
+        havePieces = new BitSet(pieceAmount);
+
+        for (int i = 0; i < pieceAmount; i++) {
+            pieceIndex2Info.put(i, new MetadataPieceInfo(i));
+        }
+
+    }
 
     /**
-     * 发送 Metadata 分片请求
+     * 获取几个（按照metadata扩展握手协商reqq来确定）请求metadata piece 分片数组 <br>
+     * 内部维护缺少哪些piece 没有则返回空数组，表示已经全部获取
      *
-     * @param ctx        ChannelHandlerContext
-     * @param pieceIndex 分片索引（从0开始）
+     * @param peer 当前需要获取的peer
      */
-    private void sendMetadataPieceRequest(ChannelHandlerContext ctx, Peer peer, int pieceIndex) {
-        // 校验前提条件
-        if (peer.getUtMetadata() < 0) {
-            log.error("ut_metadata 子类型 ID 未协商，无法发送请求");
-            return;
+    public List<ByteBuf> getRequestMetadataPieceMessages(Peer peer) {
+
+        //TODO 维护一个动态的请求队列，避免重复请求
+        //目前先简单的顺序获取
+        List<MetadataPieceInfo> list = new java.util.ArrayList<>(pieceIndex2Info.values().stream().filter(v -> !v.isComplete).toList());
+        list.sort(Comparator.comparingInt(a -> a.getDownloadCount().intValue()));
+        List<ByteBuf> byteBufList = new ArrayList<>();
+        if (peer.getUtMetadata() <= 0) {
+            return byteBufList;
         }
-        if (pieceIndex < 0) {
-            log.error("分片索引非法：{}", pieceIndex);
-            return;
+        for (int i = 0; i < peer.getReqq(); i++) {
+            MetadataPieceInfo metadataPieceInfo = list.get(i);
+            metadataPieceInfo.getDownloadCount().incrementAndGet();
+            ByteBuf metadataPieceRequestMessage = PeerMessage.createMetadataPieceRequestMessage(peer.getUtMetadata(), metadataPieceInfo.getPieceIndex());
+            byteBufList.add(metadataPieceRequestMessage);
         }
-
-        // -------------------------- 1. 构建请求的 Bencode 数据（BEP-9 规范） --------------------------
-        //组装请求数据 参考资料 https://www.bittorrent.org/beps/bep_0009.html
-
-        Map<String, Object> requestData = new HashMap<>();
-        // 0 request 1 data  3 reject
-        requestData.put("msg_type", 0);
-        requestData.put("piece", pieceIndex);
-        byte[] requestBody = Bencoding.encode(requestData);
-
-        // -------------------------- 2. 封装 BEP-3+BEP-10 消息结构 --------------------------
-        // 结构：4字节长度前缀（大端） + 1字节 Type=20（扩展消息） + 1字节 子类型ID + Bencode 负载
-        int totalLength = 1 + 1 + requestBody.length; // Type(1) + 子类型(1) + 负载长度
-
-        // 创建 Netty ByteBuf（避免内存泄漏）
-        ByteBuf buf = Unpooled.buffer();
-        try {
-            buf.writeInt(totalLength); // 4字节大端序长度前缀（BEP-3 规则）
-            buf.writeByte(20);         // Type=20（BEP-10 扩展消息固定ID）
-            buf.writeByte(peer.getUtMetadata()); // 协商好的 ut_metadata 子类型ID（如3）
-            buf.writeBytes(requestBody); // Bencode 请求体
-
-            // 发送请求
-            ctx.writeAndFlush(buf);
-            log.info("发送 Metadata 分片{}请求 | 子类型ID={} | Bencode={}",
-                    pieceIndex, peer.getUtMetadata(), ByteUtils.bytesToHexString(requestBody));
-        } catch (Exception e) {
-            buf.release(); // 异常时释放 ByteBuf
-            log.error("发送 Metadata 分片{}请求失败", pieceIndex, e);
-        }
+        return byteBufList.isEmpty() ? null : byteBufList;
     }
+
+//    /**
+//     * 获取count个未获取的piece索引（最小尝试次数，防止堆在同一个pieceIndex中）
+//     * TODO 优化
+//     *
+//     * @param count
+//     */
+//    private List<Integer> getNotHavePiecesIndex(Peer peer, int count) {
+////        pieceIndex2PeerIdTryCount
+//        this.getHavePieces().nextClearBit(0)
+//
+//
+//    }
+
+    /**
+     * 处理接受到的 Metadata 请求（请求、数据、reject)
+     *
+     * @param peer 发来数据的peer
+     * @param data 数据Bencode包
+     */
+    public ByteBuf handleReceivedMetadataMessage(Peer peer, byte[] data) {
+        Object decode = Bencoding.decode(data);
+        if (decode instanceof Map map) {
+            if (map.containsKey("msg_type")) {
+                if (map.get("msg_type").equals(0)) {
+                    //TODO 请求 request
+                    //判断是否要返回数据，不返回在返回空，或者reject数据包
+                    return null;
+                } else if (map.get("msg_type").equals(1)) {
+                    //数据 data
+                    Object piece = map.get("piece");
+                    Object totalSize = map.get("total_size");
+                    Object restBytes = map.get("restBytes");
+
+                    return null;
+
+                } else if (map.get("msg_type").equals(2)) {
+                    //TODO 拒绝 reject
+                    return null;
+                } else {
+                    log.info("收到未知的 Metadata请求: {}", decode);
+                }
+            } else {
+                log.info("收到未知的 Metadata请求: {}", decode);
+            }
+        } else {
+            log.info("收到未知的 Metadata请求: {}", decode);
+        }
+        return null;
+    }
+
+
 }
