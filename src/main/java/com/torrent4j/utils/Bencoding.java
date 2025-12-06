@@ -329,4 +329,11 @@ public class Bencoding {
         }
         return Integer.parseInt(o.toString());
     }
+    public static byte[] getMapBytes(Map map, String property) {
+        Object o = map.get(property);
+        if (o == null) {
+            return null;
+        }
+        return (byte[]) o;
+    }
 }

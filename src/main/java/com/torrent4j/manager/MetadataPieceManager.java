@@ -159,6 +159,7 @@ public class MetadataPieceManager {
                         return null;
                     }
                     case 1 -> {
+                        log.info("收到 Metadata piece: piece: {}，bencode :{}", piece, new String(data));
                         //数据 data
                         Object totalSize = map.get("total_size");
                         Object restBytes = map.get("restBytes");

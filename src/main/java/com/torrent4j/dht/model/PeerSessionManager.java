@@ -95,6 +95,15 @@ public class PeerSessionManager {
                 Integer e = Bencoding.getMapInt(map, "e");
                 log.info("peer 加密类型={}", e);
             }
+
+
+            if (map.containsKey("v")) {
+
+                byte[] v = Bencoding.getMapBytes(map, "v");
+                if (v != null) {
+                    log.info("peer v is ={}", new String(v));
+                }
+            }
             if (map.containsKey("metadata_size")) {
                 metadataPieceManager.setMetadataSize((long) ((Map<?, ?>) decode).get("metadata_size"));
             }

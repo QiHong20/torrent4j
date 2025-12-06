@@ -5,6 +5,7 @@ import com.torrent4j.utils.ByteUtils;
 import io.netty.buffer.ByteBuf;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.ChannelInboundHandlerAdapter;
+import io.netty.handler.codec.LengthFieldBasedFrameDecoder;
 import lombok.extern.slf4j.Slf4j;
 
 import java.nio.charset.StandardCharsets;
@@ -42,18 +43,22 @@ public class PeerHandshakeHandler extends ChannelInboundHandlerAdapter {
         if (!handshakeCompleted && buf.readableBytes() >= 68) {
             // 处理握手消息
             this.handleHandshake(ctx, buf);
-            ctx.pipeline().addLast(new PeerMessageHandler());
-            // 握手完成后，移除自己从pipeline
-            ctx.pipeline().remove(this);
+           this. toMessageHandler(ctx);
         } else if (handshakeCompleted) {
-            ctx.pipeline().addLast(new PeerMessageHandler());
-            // 握手完成后，移除自己从pipeline
-            ctx.pipeline().remove(this);
+            this.   toMessageHandler(ctx);
         } else {
             // 数据不完整，等待更多数据
             buf.resetReaderIndex();
         }
 
+    }
+
+    private void toMessageHandler(ChannelHandlerContext ctx) {
+        ctx.pipeline().addLast(
+                new LengthFieldBasedFrameDecoder(Integer.MAX_VALUE, 0, 4, 0, 0, true),
+                new PeerMessageHandler());
+        // 握手完成后，移除自己从pipeline
+        ctx.pipeline().remove(this);
     }
 
     /**
@@ -195,28 +200,6 @@ public class PeerHandshakeHandler extends ChannelInboundHandlerAdapter {
     }
 
 
-    private void sendBitfield(ChannelHandlerContext ctx) {
-        // 简化：发送空的bitfield（表示我们还没有任何分片）
-// TODO       int pieceCount = metainfo.getPieceCount();
-//        int byteCount = (pieceCount + 7) / 8;
-//        byte[] bitfield = new byte[byteCount]; // 全0，表示没有分片
-//
-//        ByteBuf msg = ctx.alloc().buffer(5 + byteCount);
-//        msg.writeInt(1 + byteCount); // 消息长度 (1 + bitfield长度)
-//        msg.writeByte(5);            // bitfield消息类型
-//        msg.writeBytes(bitfield);    // bitfield数据
-//
-//        ctx.writeAndFlush(msg);
-//        log.info("发送bitfield消息");
-    }
-
-    private void sendInterested(ChannelHandlerContext ctx) {
-        ByteBuf msg = ctx.alloc().buffer(5);
-        msg.writeInt(1);  // 消息长度
-        msg.writeByte(2); // interested消息类型
-        ctx.writeAndFlush(msg);
-        log.info("发送interested消息");
-    }
 
 
     @Override

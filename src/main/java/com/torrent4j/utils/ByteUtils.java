@@ -35,6 +35,19 @@ public class ByteUtils {
         }
     }
 
+//    public static int bytes2Int(byte[] bytes) {
+//        if (bytes.length == 1) {
+//            return (bytes[0]&0xff);
+//        } else if (bytes.length == 2) {
+//            return ((bytes[0]&0xff) << 8) | (bytes[1]&0xff);
+//        }
+//        if (bytes.length == 3) {
+//            return ((bytes[0]&0xff) << 16) | ((bytes[1]&0xff) << 8) | (bytes[2]&0xff);
+//        } else {
+//            return ((bytes[0]&0xff )<< 24) | ((bytes[1]&0xff) << 16) | ((bytes[2] &0xff)<< 8) | (bytes[3]&0xff);
+//        }
+//    }
+
     public static String bytesToHexString(byte[] bytes) {
         StringBuilder hexString = new StringBuilder();
         for (byte b : bytes) {
