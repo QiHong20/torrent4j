@@ -131,7 +131,7 @@ public class PeerHandshakeHandler extends ChannelInboundHandlerAdapter {
         int protocolLength = buf.readByte() & 0xFF;
 
         if (protocolLength != 19) {
-            log.info("无效的协议长度: {}", protocolLength);
+            log.info("无效的协议长度: {},,关闭连接", protocolLength);
             ctx.close();
             return;
         }
@@ -142,7 +142,7 @@ public class PeerHandshakeHandler extends ChannelInboundHandlerAdapter {
         String protocol = new String(protocolBytes, StandardCharsets.US_ASCII);
 
         if (!"BitTorrent protocol".equals(protocol)) {
-            log.info("不支持的协议: {}", protocol);
+            log.info("不支持的协议: {},,关闭连接", protocol);
             ctx.close();
             return;
         }

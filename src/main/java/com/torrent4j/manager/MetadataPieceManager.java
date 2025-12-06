@@ -83,7 +83,7 @@ public class MetadataPieceManager {
 
 
     public synchronized void setMetadataSize(long metadataSize) {
-        if (metadataSize > 0) {
+        if (this.metadataSize > 0) {
             // 已初始化
             return;
         }
@@ -115,13 +115,15 @@ public class MetadataPieceManager {
         if (peer.getUtMetadata() <= 0) {
             return byteBufList;
         }
-        for (int i = 0; i < peer.getReqq(); i++) {
+        for (int i = 0; i < Math.min(peer.getReqq(), list.size()); i++) {
+//        for (int i = 0; i < Math.min(peer.getReqq(), 1); i++) {
             MetadataPieceInfo metadataPieceInfo = list.get(i);
             metadataPieceInfo.getDownloadCount().incrementAndGet();
             ByteBuf metadataPieceRequestMessage = PeerMessage.createMetadataPieceRequestMessage(peer.getUtMetadata(), metadataPieceInfo.getPieceIndex());
             byteBufList.add(metadataPieceRequestMessage);
         }
-        return byteBufList.isEmpty() ? null : byteBufList;
+        log.info("请求 Metadata piece: {}", byteBufList.size());
+        return byteBufList;
     }
 
 //    /**
@@ -147,23 +149,27 @@ public class MetadataPieceManager {
         Object decode = Bencoding.decode(data);
         if (decode instanceof Map map) {
             if (map.containsKey("msg_type")) {
-                if (map.get("msg_type").equals(0)) {
-                    //TODO 请求 request
-                    //判断是否要返回数据，不返回在返回空，或者reject数据包
-                    return null;
-                } else if (map.get("msg_type").equals(1)) {
-                    //数据 data
-                    Object piece = map.get("piece");
-                    Object totalSize = map.get("total_size");
-                    Object restBytes = map.get("restBytes");
-
-                    return null;
-
-                } else if (map.get("msg_type").equals(2)) {
-                    //TODO 拒绝 reject
-                    return null;
-                } else {
-                    log.info("收到未知的 Metadata请求: {}", decode);
+                Integer msgType = Bencoding.getMapInt(map, "msg_type");
+                Integer piece = Bencoding.getMapInt(map, "piece");
+                //参考资料https://www.bittorrent.org/beps/bep_0009.html
+                switch (msgType) {
+                    case 0 -> {
+                        //TODO 请求 request
+                        //判断是否要返回数据，不返回在返回空，或者reject数据包
+                        return null;
+                    }
+                    case 1 -> {
+                        //数据 data
+                        Object totalSize = map.get("total_size");
+                        Object restBytes = map.get("restBytes");
+                        return null;
+                    }
+                    case 2 -> {
+                        //TODO 拒绝 reject
+                        log.info("收到拒绝 Metadata请求: piece: {}，bencode :{}", piece, new String(data));
+                        return null;
+                    }
+                    default -> log.info("收到未知的 Metadata请求: {}", decode);
                 }
             } else {
                 log.info("收到未知的 Metadata请求: {}", decode);

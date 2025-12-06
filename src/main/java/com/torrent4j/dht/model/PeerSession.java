@@ -30,14 +30,7 @@ public class PeerSession {
     @Getter
     private final PeerSessionInfo mySessionInfo = new PeerSessionInfo();
 
-    /**
-     * 检测是否需要获取metadata数据
-     */
-    public void checkGetMetadata() {
-        if (!peerSessionInfo.isChoked && peerSessionInfo.isInterested) {
 
-        }
-    }
 
 
     @Data
@@ -49,7 +42,7 @@ public class PeerSession {
         /**
          * 是否感兴趣
          */
-        private Boolean isInterested;
+        private Boolean isInterested = false;
     }
 
 

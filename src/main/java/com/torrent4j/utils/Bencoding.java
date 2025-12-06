@@ -22,9 +22,11 @@ public class Bencoding {
             Object decode = decode(input);
             //剩余的字节添加至map
             if (decode instanceof Map map) {
-                byte[] restBytes = new byte[input.available()];
-                input.read(restBytes);
-                map.put("restBytes", restBytes);
+                if (input.available() > 0) {
+                    byte[] restBytes = new byte[input.available()];
+                    input.read(restBytes);
+                    map.put("restBytes", restBytes);
+                }
             }
 
 
@@ -318,5 +320,13 @@ public class Bencoding {
             }
             log.info(indentStr + "}");
         }
+    }
+
+    public static Integer getMapInt(Map map, String property) {
+        Object o = map.get(property);
+        if (o == null) {
+            return null;
+        }
+        return Integer.parseInt(o.toString());
     }
 }

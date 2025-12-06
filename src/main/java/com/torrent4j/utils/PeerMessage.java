@@ -8,6 +8,7 @@ import io.netty.buffer.Unpooled;
 import io.netty.channel.ChannelHandlerContext;
 import lombok.extern.slf4j.Slf4j;
 
+import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -28,12 +29,14 @@ public class PeerMessage {
         Map<String, Object> handshakeDict = new HashMap<>();
         Map<String, Integer> extMap = new HashMap<>();
         extMap.put("ut_metadata", utMetadataSubId); // 核心：声明支持 ut_metadata 扩展
+//        extMap.put("ut_pex", 1); // 核心：声明支持 ut_pex 扩展
         handshakeDict.put("m", extMap);
+//        handshakeDict.put("e", 0);
         //最多10个分片请求
-        handshakeDict.put("reqq", 10);
+        handshakeDict.put("reqq", 250);
         //是否纯做种
         handshakeDict.put("upload_only", 0);
-        handshakeDict.put("v", clientVersion);
+        handshakeDict.put("v", clientVersion.getBytes(StandardCharsets.UTF_8));
 
         // 如果有metadata，则添加metadataSize
         PeerSession peerSession = PeerSessionManager.getPeerSession((ctx.channel()));
@@ -41,6 +44,7 @@ public class PeerMessage {
         if (metaInfo != null) {
             handshakeDict.put("metadata_size", metaInfo.getMetadataSize());
         }
+//        handshakeDict.put("metadata_size",600000);
         byte[] handshakeBody = Bencoding.encode(handshakeDict);
         // -------------------------- 4. 封装 BEP-3 标准消息结构 --------------------------
         // BEP-3 结构：4字节长度前缀（大端） + 1字节 Type(20) + 1字节 子类型(0) + Bencode 负载
@@ -57,8 +61,7 @@ public class PeerMessage {
             // 4.4 写入 Bencode 编码的扩展握手负载
             buf.writeBytes(handshakeBody);
 
-            log.info("Metadata 扩展握手请求构建完成 | ut_metadata子类型={} | Bencode={}",
-                    utMetadataSubId, ByteUtils.bytesToHexString(handshakeBody));
+            log.info("Metadata 扩展握手消息发送 | ut_metadata子类型={} | Bencode={}", utMetadataSubId, new String(handshakeBody));
             return buf;
         } catch (Exception e) {
             log.error("构建 Metadata 扩展握手请求失败", e);
@@ -94,8 +97,10 @@ public class PeerMessage {
             buf.writeBytes(requestBody); // Bencode 请求体
 
             // 发送请求
-            log.info("创建 Metadata 分片{}请求 | 子类型ID={} | Bencode={}",
-                    pieceIndex, utMetadata, ByteUtils.bytesToHexString(requestBody));
+            log.info("创建 Metadata 分片{}请求 | utMetadata={} | pieceIndex={} | Bencode={} | hex ={}", pieceIndex, utMetadata, pieceIndex, new String(requestBody),
+                    ByteUtils.bytesToHexString(ByteUtils.byteBuf2Bytes(buf))
+
+            );
             return buf;
         } catch (Exception e) {
             buf.release(); // 异常时释放 ByteBuf
@@ -121,6 +126,42 @@ public class PeerMessage {
             log.error("构建 Interested 请求失败", e);
             buf.release(); // 异常时释放 ByteBuf，避免内存泄漏
             throw new RuntimeException("Failed to create Interested request", e);
+        }
+    }
+
+    /**
+     * 创建 haveAll 请求
+     *
+     */
+    public static ByteBuf createHaveAllMessage() {
+
+        ByteBuf buf = Unpooled.buffer(5);
+        try {
+            buf.writeInt(1);
+            buf.writeByte(15);
+            return buf;
+        } catch (Exception e) {
+            log.error("构建 haveAll 请求失败", e);
+            buf.release(); // 异常时释放 ByteBuf，避免内存泄漏
+            throw new RuntimeException("Failed to create haveAll request", e);
+        }
+    }
+
+    /**
+     * 创建 HaveNone 请求
+     *
+     */
+    public static ByteBuf createHaveNoneMessage() {
+
+        ByteBuf buf = Unpooled.buffer(5);
+        try {
+            buf.writeInt(1);
+            buf.writeByte(15);
+            return buf;
+        } catch (Exception e) {
+            log.error("构建 HaveNone 请求失败", e);
+            buf.release(); // 异常时释放 ByteBuf，避免内存泄漏
+            throw new RuntimeException("Failed to create HaveNone request", e);
         }
     }
 

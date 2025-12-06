@@ -89,6 +89,12 @@ public class PeerSessionManager {
         MetadataPieceManager metadataPieceManager = peer.getMetadataPieceManager();
 
         if (decode instanceof Map map) {
+
+            if (map.containsKey("e")) {
+
+                Integer e = Bencoding.getMapInt(map, "e");
+                log.info("peer 加密类型={}", e);
+            }
             if (map.containsKey("metadata_size")) {
                 metadataPieceManager.setMetadataSize((long) ((Map<?, ?>) decode).get("metadata_size"));
             }
