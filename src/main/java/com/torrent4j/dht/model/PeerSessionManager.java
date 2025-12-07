@@ -15,7 +15,7 @@ public class PeerSessionManager {
 
     // 定义所有会话相关的AttributeKey
     public static class Keys {
-        public static final AttributeKey<PeerSession> SESSION =
+        public static final AttributeKey<Peer> SESSION =
                 AttributeKey.valueOf("BT_SESSION");
         //        public static final AttributeKey<ConnectionStats> STATS =
 //                AttributeKey.valueOf("CONNECTION_STATS");
@@ -33,9 +33,7 @@ public class PeerSessionManager {
 
     // 初始化新连接
     public static void initSession(Channel channel, Peer peer) {
-        PeerSession session = new PeerSession(peer);
-        channel.attr(Keys.SESSION).set(session);
-
+        channel.attr(Keys.SESSION).set(peer);
 //        ConnectionStats stats = new ConnectionStats();
 //        stats.setConnectTime(System.currentTimeMillis());
 //        channel.attr(Keys.STATS).set(stats);
@@ -48,8 +46,8 @@ public class PeerSessionManager {
     }
 
     public static byte[] getInfoHash(Channel channel) {
-        PeerSession peerSession = channel.attr(Keys.SESSION).get();
-        return peerSession.getPeer().getFileNodeId();
+        Peer peer = channel.attr(Keys.SESSION).get();
+        return peer.getFileNodeId();
     }
 
     /**
@@ -58,8 +56,8 @@ public class PeerSessionManager {
      * @param extensionsBytes 扩展字节
      */
     public static void initExtensionSupport(Channel channel, byte[] extensionsBytes) {
-        PeerSession peerSession = channel.attr(Keys.SESSION).get();
-        peerSession.setPeerExtendedSupportInfo(new PeerSession.PeerExtendedSupportInfo(extensionsBytes));
+        Peer peer = channel.attr(Keys.SESSION).get();
+        peer.setPeerExtendedSupportInfo(new Peer.PeerExtendedSupportInfo(extensionsBytes));
     }
 
     /**
@@ -68,11 +66,11 @@ public class PeerSessionManager {
      *
      */
     public static boolean isSupportMetadataExtension(Channel channel) {
-        PeerSession peerSession = channel.attr(Keys.SESSION).get();
-        if (peerSession.getPeerExtendedSupportInfo() == null) {
+        Peer peer = channel.attr(Keys.SESSION).get();
+        if (peer.getPeerExtendedSupportInfo() == null) {
             return false;
         }
-        return peerSession.getPeerExtendedSupportInfo().getSupportMetadataExtension();
+        return peer.getPeerExtendedSupportInfo().getSupportMetadataExtension();
     }
 
     /**
@@ -81,9 +79,8 @@ public class PeerSessionManager {
     public static void handleMetadataHandShake(Channel channel, byte[] data) {
         Object decode = Bencoding.decode(data);
         log.info("收到Metadata消息: {}", decode);
-        PeerSession peerSession = getPeerSession(channel);
+        Peer peer = getPeer(channel);
 
-        Peer peer = peerSession.getPeer();
         //TODO peer的metadata信息保存
 
         MetadataPieceManager metadataPieceManager = peer.getMetadataPieceManager();
@@ -123,7 +120,7 @@ public class PeerSessionManager {
         }
     }
 
-    public static PeerSession getPeerSession(Channel channel) {
+    public static Peer getPeer(Channel channel) {
         return channel.attr(Keys.SESSION).get();
     }
 

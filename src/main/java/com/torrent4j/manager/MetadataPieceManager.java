@@ -192,7 +192,7 @@ public class MetadataPieceManager {
      * @param peer 发来数据的peer
      * @param data 数据Bencode包
      */
-    public ByteBuf handleReceivedMetadataDataMessage(Peer peer, byte[] data) {
+    public List<ByteBuf> handleReceivedMetadataDataMessage(Peer peer, byte[] data) {
         Object decode = Bencoding.decode(data);
         if (decode instanceof Map map) {
             if (map.containsKey("msg_type")) {
@@ -215,7 +215,7 @@ public class MetadataPieceManager {
                         this.savePieceData(pieceIndex, pieceBytes, peer);
                         if (this.metadataInfo != null) {
                             //发送请求piece消息
-
+                            return peer.getPieceManager().getRequestPieceMessages(peer);
                         } else {
                             return null;
                         }

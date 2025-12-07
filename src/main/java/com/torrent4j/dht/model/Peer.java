@@ -5,6 +5,8 @@ import com.torrent4j.manager.PieceManager;
 import com.torrent4j.model.MetadataInfo;
 import com.torrent4j.utils.ByteUtils;
 import lombok.Data;
+import lombok.Getter;
+import lombok.Setter;
 
 @Data
 public class Peer {
@@ -47,6 +49,83 @@ public class Peer {
     private byte utPex = 0;
 
     private int reqq = 10;
+
+    /**
+     * 是否支持快速扩展
+     * 参考资料 https://www.bittorrent.org/beps/bep_0006.html
+     */
+    private FastExtendedInfo fastExtendedInfo=new FastExtendedInfo();
+
+    /**
+     * 对方节点扩展支持信息
+     */
+    @Getter
+    @Setter
+    private PeerExtendedSupportInfo peerExtendedSupportInfo;
+    /**
+     * 对面的状态
+     */
+    @Getter
+    private final PeerSessionInfo peerSessionInfo = new PeerSessionInfo();
+    /**
+     * 本机的状态
+     */
+    @Getter
+    private final PeerSessionInfo mySessionInfo = new PeerSessionInfo();
+
+    /**
+     * 快速扩展信息
+     */
+    @Data
+    public static class FastExtendedInfo {
+        /**
+         * 是否有全部
+         */
+        private Boolean haveAll;
+        /**
+         * 是否没有 任何数据块
+         */
+        private Boolean haveNone;
+
+    }
+
+
+    @Data
+    public static class PeerSessionInfo {
+        /**
+         * 是否被阻塞
+         */
+        private Boolean isChoked = true;
+        /**
+         * 是否感兴趣
+         */
+        private Boolean isInterested = false;
+    }
+
+
+    public static class PeerExtendedSupportInfo {
+
+        /**
+         * 原始8个备用字节（BT握手包的reserved字段，核心存储）
+         * 初始值全0（无任何扩展能力）
+         */
+        @Getter
+        private final byte[] reservedBytes;
+        @Getter
+        private final Boolean supportFastExtension;
+        @Getter
+        private final Boolean supportDHT;
+        @Getter
+        private final Boolean supportMetadataExtension;
+
+        public PeerExtendedSupportInfo(byte[] reservedBytes) {
+            this.reservedBytes = reservedBytes;
+            this.supportFastExtension = (reservedBytes[7] & 0x04) != 0;
+            this.supportDHT = (reservedBytes[7] & 0x01) != 0;
+            this.supportMetadataExtension = (reservedBytes[5] & 0x10) != 0;
+        }
+    }
+
 
     public MetadataInfo getMetaInfo() {
         if (pieceManager != null) {

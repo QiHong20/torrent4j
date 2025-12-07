@@ -167,7 +167,7 @@ public class PeerHandshakeHandler extends ChannelInboundHandlerAdapter {
         byte[] theirPeerId = new byte[20];
         buf.readBytes(theirPeerId);
         //保存对方的peerId
-        PeerSessionManager.getPeerSession(ctx.channel()).getPeer().setPeerId(theirPeerId);
+        PeerSessionManager.getPeer(ctx.channel()).setPeerId(theirPeerId);
 
         // 验证info hash是否匹配
         byte[] infoHash = PeerSessionManager.getInfoHash(ctx.channel());

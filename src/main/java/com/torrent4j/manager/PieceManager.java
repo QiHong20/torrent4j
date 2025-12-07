@@ -1,9 +1,11 @@
 package com.torrent4j.manager;
 
+import com.torrent4j.dht.model.Peer;
 import com.torrent4j.model.MetadataInfo;
 import com.torrent4j.model.Piece;
 import com.torrent4j.model.Task;
 import com.torrent4j.utils.ByteUtils;
+import io.netty.buffer.ByteBuf;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
@@ -141,13 +143,24 @@ public class PieceManager {
         }
     }
 
-    public void onChoked() {
-        log.info("被对方阻塞，暂停请求");
+
+    /**
+     * 获取几个 piece  请求分片数组 <br>
+     * 内部维护缺少哪些piece 没有则返回空数组，表示已经全部获取
+     * TODO 待优化
+     *
+     * @param peer 当前需要获取的peer
+     */
+    public List<ByteBuf> getRequestPieceMessages(Peer peer) {
+
+        // 判断是否被阻塞
+        if (peer.getPeerSessionInfo().getIsChoked()) {
+            return null;
+        }
+
+//TODO
+
+
+        return null;
     }
-
-    public void onUnchoked() {
-        log.info("对方取消阻塞，可以请求数据");
-    }
-
-
 }
