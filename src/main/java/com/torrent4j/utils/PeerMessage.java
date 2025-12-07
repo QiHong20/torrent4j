@@ -2,7 +2,7 @@ package com.torrent4j.utils;
 
 import com.torrent4j.dht.model.PeerSession;
 import com.torrent4j.dht.model.PeerSessionManager;
-import com.torrent4j.model.Metainfo;
+import com.torrent4j.model.MetadataInfo;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
 import io.netty.channel.ChannelHandlerContext;
@@ -48,7 +48,7 @@ public class PeerMessage {
 
         // 如果有metadata，则添加metadataSize
         PeerSession peerSession = PeerSessionManager.getPeerSession((ctx.channel()));
-        Metainfo metaInfo = peerSession.getPeer().getMetaInfo();
+        MetadataInfo metaInfo = peerSession.getPeer().getMetaInfo();
         if (metaInfo != null) {
             handshakeDict.put("metadata_size", metaInfo.getMetadataSize());
         }

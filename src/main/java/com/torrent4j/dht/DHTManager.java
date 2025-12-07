@@ -7,7 +7,6 @@ import com.torrent4j.dht.model.Peer;
 import com.torrent4j.dht.utils.DhtMessage;
 import com.torrent4j.kad.NodeId;
 import com.torrent4j.kad.RoutingTable;
-import com.torrent4j.manager.PeersConnectionManager;
 import com.torrent4j.manager.TaskManager;
 import com.torrent4j.utils.Bencoding;
 import com.torrent4j.utils.ByteUtils;
@@ -36,7 +35,6 @@ public class DHTManager implements DHTManagerInterface {
     //peer 列表
     private final ConcurrentHashMap<String, Map<String, Peer>> infoHash2Ip2PeersMap = new ConcurrentHashMap<>();
 
-    private PeersConnectionManager peersConnectionManager;
 
     // bootstrap dht node
 
@@ -71,7 +69,6 @@ public class DHTManager implements DHTManagerInterface {
         this.sendThreadPool = Executors.newFixedThreadPool(4);
         this.peerDiscoveryThreadPool = Executors.newFixedThreadPool(1);
         this.dhtReceiverHandler = new DHTReceiverHandler(this);
-        this.peersConnectionManager = new PeersConnectionManager(localId.getId(), port);
 
         peerDiscoveryThreadPool.submit(new Runnable() {
             @Override
@@ -98,6 +95,10 @@ public class DHTManager implements DHTManagerInterface {
         });
     }
 
+    /**
+     * 添加一个需要获取peer的infoHash
+     * TODO 架构待优化
+     */
     @Override
     public void addInfoHash(String infoHash) {
         this.needGetPeersInfoHashs.put(infoHash, new NodeId(ByteUtils.hex2Bytes(infoHash)));

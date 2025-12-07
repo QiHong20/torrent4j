@@ -2,7 +2,7 @@ package com.torrent4j.dht.model;
 
 import com.torrent4j.manager.MetadataPieceManager;
 import com.torrent4j.manager.PieceManager;
-import com.torrent4j.model.Metainfo;
+import com.torrent4j.model.MetadataInfo;
 import com.torrent4j.utils.ByteUtils;
 import lombok.Data;
 
@@ -48,9 +48,9 @@ public class Peer {
 
     private int reqq = 10;
 
-    public Metainfo getMetaInfo() {
+    public MetadataInfo getMetaInfo() {
         if (pieceManager != null) {
-            return pieceManager.getMetainfo();
+            return pieceManager.getMetadataInfo();
         }
         return null;
     }

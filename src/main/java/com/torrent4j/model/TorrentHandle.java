@@ -7,6 +7,8 @@ public class TorrentHandle {
     private final String infoHash;      // 种子唯一标识
     private TorrentStatus status;   // 当前状态
 
+    private Task task;
+
     public TorrentHandle(String infoHash, TorrentStatus status) {
         this.infoHash = infoHash;
 

@@ -255,14 +255,10 @@ public class PeerMessageHandler extends SimpleChannelInboundHandler<ByteBuf> {
 
                         } else if (Objects.equals(subType, peer.getUtPex())) {
                             //处理utPex
-
                         } else {
                             log.info("未知metadata消息类型: {}", subType);
                         }
-
                         break;
-
-
                 }
 
 

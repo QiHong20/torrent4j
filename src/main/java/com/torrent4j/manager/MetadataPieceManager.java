@@ -2,10 +2,14 @@ package com.torrent4j.manager;
 
 import com.torrent4j.dht.model.MetadataPieceInfo;
 import com.torrent4j.dht.model.Peer;
+import com.torrent4j.model.MetadataInfo;
+import com.torrent4j.model.Task;
 import com.torrent4j.utils.Bencoding;
+import com.torrent4j.utils.ByteUtils;
 import com.torrent4j.utils.PeerMessage;
 import com.torrent4j.utils.TorrentUtils;
 import io.netty.buffer.ByteBuf;
+import io.netty.buffer.Unpooled;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
@@ -34,6 +38,8 @@ public class MetadataPieceManager {
      */
     @Getter
     private final int pieceSize = 16 * 1024;
+    @Setter
+    private Task task;
 
 //    /**
 //     * piece索引和peerId => 尝试次数
@@ -60,11 +66,15 @@ public class MetadataPieceManager {
     @Getter
     private final String infoHash;
 
+
+    @Getter
+    @Setter
+    private MetadataInfo metadataInfo;
+
     public MetadataPieceManager(String infoHash, File savePath) {
         this.infoHash = infoHash;
         this.savePath = savePath;
         //判断是否已存在。有的话则调用setMetadataSize 方法初始化
-
     }
 
     public MetadataPieceManager(String infoHash, String savePath) {
@@ -133,7 +143,7 @@ public class MetadataPieceManager {
      * 保存piece 数据
      */
 
-    private synchronized void savePieceData(Integer pieceIndex, byte[] pieceData) {
+    private synchronized void savePieceData(Integer pieceIndex, byte[] pieceData, Peer peer) {
         if (this.haveMetadata.get()) {
             return;
         }
@@ -152,6 +162,20 @@ public class MetadataPieceManager {
                 //保存数据
                 this.haveMetadata.set(true);
 
+                ByteBuf buf = Unpooled.buffer(5);
+                values.forEach(v -> buf.writeBytes(v.getPieceData()));
+
+                byte[] bytes = ByteUtils.byteBuf2Bytes(buf);
+
+                this.metadataInfo = new MetadataInfo(bytes);
+                if (this.task != null) {
+                    this.task.getPieceManager().init(this.metadataInfo);
+                } else if (peer.getPieceManager() != null) {
+                    peer.getPieceManager().init(this.metadataInfo);
+                } else {
+                    log.error("task is null");
+                }
+
             } else {
                 log.error("Metadata data 校验失败");
             }
@@ -162,7 +186,8 @@ public class MetadataPieceManager {
     }
 
     /**
-     * 处理接受到的 Metadata 请求（请求、数据、reject)
+     * 处理接受到的 Metadata 请求（请求、数据、reject) <br>
+     * metadata 获取到后 metadatainfo !=null
      *
      * @param peer 发来数据的peer
      * @param data 数据Bencode包
@@ -187,9 +212,15 @@ public class MetadataPieceManager {
                         Object restBytes = map.get("restBytes");
                         byte[] pieceBytes = Bencoding.getMapBytes(map, "restBytes");
                         //缓存分片数据
-                        this.savePieceData(pieceIndex, pieceBytes);
+                        this.savePieceData(pieceIndex, pieceBytes, peer);
+                        if (this.metadataInfo != null) {
+                            //发送请求piece消息
 
-                        return null;
+                        } else {
+                            return null;
+                        }
+
+
                     }
                     case 2 -> {
                         // 拒绝 reject

@@ -2,18 +2,25 @@ package com.torrent4j.manager;
 
 import com.torrent4j.dht.DHTManager;
 import com.torrent4j.enums.TorrentStatus;
+import com.torrent4j.model.Task;
 import com.torrent4j.model.TorrentHandle;
+import lombok.Getter;
 
 import java.io.File;
 import java.util.concurrent.ConcurrentHashMap;
 
 public class TaskManager {
-    // 主任务映射: info_hash -> TorrentHandle
-    private final ConcurrentHashMap<String, TorrentHandle> tasks = new ConcurrentHashMap<>();
+    // 主任务映射: info_hash -> Task
+    private final ConcurrentHashMap<String, Task> tasks = new ConcurrentHashMap<>();
     // piece管理器映射: info_hash -> PieceManager
     private final ConcurrentHashMap<String, PieceManager> pieceManagers = new ConcurrentHashMap<>();
     // 元数据piece管理器映射: info_hash -> MetadataPieceManager
     private final ConcurrentHashMap<String, MetadataPieceManager> metadataPieceManagers = new ConcurrentHashMap<>();
+
+
+    @Getter
+    private final TcpConnectionManager tcpConnectionManager;
+    private final int port;
 
     /**
      * DHT实例
@@ -21,7 +28,11 @@ public class TaskManager {
     private final DHTManager dhtManager;
 
     public TaskManager(int port) {
+        this.port = port;
         this.dhtManager = new DHTManager(port, this);
+        this.tcpConnectionManager = new TcpConnectionManager(dhtManager.getNodeId(), port);
+        this.tcpConnectionManager.start();
+
         //启动dht网络
         dhtManager.start();
     }
@@ -38,9 +49,13 @@ public class TaskManager {
         //获取任务infoHash
         String infoHash = getMagnetInfoHash(magnetUrl);
         TorrentHandle torrentHandle = new TorrentHandle(magnetUrl, TorrentStatus.DOWNLOADING_METADATA);
-        this.tasks.put(infoHash, torrentHandle);
-//        this.pieceManagers.put(infoHash, new PieceManager(savePath));
-        this.metadataPieceManagers.put(infoHash, new MetadataPieceManager(infoHash,new File(savePath, infoHash + ".torrent")));
+        MetadataPieceManager metadataPieceManager = new MetadataPieceManager( infoHash, new File(savePath, infoHash + ".torrent"));
+        PieceManager value = new PieceManager(infoHash, savePath);
+        PeersConnectionManager peersConnectionManager = new PeersConnectionManager(dhtManager.getNodeId(), this.port, this.tcpConnectionManager);
+        Task task = new Task(infoHash, value, metadataPieceManager, peersConnectionManager);
+        this.tasks.put(infoHash, task);
+        this.pieceManagers.put(infoHash, value);
+        this.metadataPieceManagers.put(infoHash, metadataPieceManager);
         this.dhtManager.addInfoHash(infoHash);
         return torrentHandle;
     }

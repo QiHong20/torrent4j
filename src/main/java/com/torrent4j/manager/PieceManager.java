@@ -1,11 +1,14 @@
 package com.torrent4j.manager;
 
-import com.torrent4j.model.Metainfo;
+import com.torrent4j.model.MetadataInfo;
 import com.torrent4j.model.Piece;
+import com.torrent4j.model.Task;
 import com.torrent4j.utils.ByteUtils;
 import lombok.Getter;
+import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
 
+import java.io.File;
 import java.util.ArrayList;
 import java.util.BitSet;
 import java.util.List;
@@ -22,19 +25,20 @@ public class PieceManager {
      * 存储的元数据
      */
     @Getter
-    private final Metainfo metainfo;
+    @Setter
+    private MetadataInfo metadataInfo;
     /**
      * 已有的分片
      */
-    private final BitSet havePieces;
+    private BitSet havePieces;
     /**
      * 已有的分片
      */
-    private final BitSet requestedPieces;
+    private BitSet requestedPieces;
     /**
      * 已下载的分片数量
      */
-    private final AtomicInteger downloadedPieces;
+    private AtomicInteger downloadedPieces;
     /**
      * 正在请求的分片
      */
@@ -47,22 +51,39 @@ public class PieceManager {
      *
      * 文件保存位置
      */
-    private final String savePath;
+    private final File savePath;
 
-    public PieceManager(Metainfo metainfo, String infoHash, String savePath) {
+
+    @Getter
+    @Setter
+    private Task task;
+
+    public PieceManager(String infoHash, File savePathFile) {
         this.infoHashBytes = ByteUtils.hex2Bytes(infoHash);
-        this.savePath = savePath;
-        this.metainfo = metainfo;
-        this.havePieces = new BitSet(metainfo.getPieceCount());
-        this.requestedPieces = new BitSet(metainfo.getPieceCount());
-        this.downloadedPieces = new AtomicInteger(0);
+        this.savePath = savePathFile;
+
         this.activePieces = new ConcurrentHashMap<>();
     }
 
+    public PieceManager(String infoHash, String savePath) {
+        this(infoHash, new File(savePath));
+    }
+
+    /**
+     * 初始化
+     *
+     * @param metadataInfo 元数据
+     */
+    public void init(MetadataInfo metadataInfo) {
+        this.metadataInfo = metadataInfo;
+        this.havePieces = new BitSet(metadataInfo.getPieceCount());
+        this.requestedPieces = new BitSet(metadataInfo.getPieceCount());
+        this.downloadedPieces = new AtomicInteger(0);
+    }
 
 
     public synchronized int getNextPieceToDownload() {
-        for (int i = 0; i < metainfo.getPieceCount(); i++) {
+        for (int i = 0; i < metadataInfo.getPieceCount(); i++) {
             if (!havePieces.get(i) && !requestedPieces.get(i)) {
                 requestedPieces.set(i);
                 return i;
@@ -78,8 +99,8 @@ public class PieceManager {
         downloadedPieces.incrementAndGet();
 
         System.out.printf("分片 %d/%d 下载完成! (%d%%)\n",
-                downloadedPieces.get(), metainfo.getPieceCount(),
-                (downloadedPieces.get() * 100) / metainfo.getPieceCount());
+                downloadedPieces.get(), metadataInfo.getPieceCount(),
+                (downloadedPieces.get() * 100) / metadataInfo.getPieceCount());
     }
 
     public void onBlockReceived(int pieceIndex, int begin, byte[] data) {
@@ -94,12 +115,12 @@ public class PieceManager {
     }
 
     public boolean canRequestMore() {
-        return downloadedPieces.get() < metainfo.getPieceCount();
+        return downloadedPieces.get() < metadataInfo.getPieceCount();
     }
 
     public List<Integer> getNeededPieces() {
         List<Integer> needed = new ArrayList<>();
-        for (int i = 0; i < metainfo.getPieceCount(); i++) {
+        for (int i = 0; i < metadataInfo.getPieceCount(); i++) {
             if (!havePieces.get(i)) {
                 needed.add(i);
             }
@@ -113,7 +134,7 @@ public class PieceManager {
     }
 
     public void updateBitfield(boolean[] bitfield) {
-        for (int i = 0; i < Math.min(bitfield.length, metainfo.getPieceCount()); i++) {
+        for (int i = 0; i < Math.min(bitfield.length, metadataInfo.getPieceCount()); i++) {
             if (bitfield[i]) {
                 markPieceAvailable(i);
             }
@@ -127,4 +148,6 @@ public class PieceManager {
     public void onUnchoked() {
         log.info("对方取消阻塞，可以请求数据");
     }
+
+
 }
