@@ -244,13 +244,17 @@ public class PeerMessageHandler extends SimpleChannelInboundHandler<ByteBuf> {
 
                     default:
                         Peer peer = PeerSessionManager.getPeerSession(ctx.channel()).getPeer();
+                        //对方的metadata消息类型
                         if (Objects.equals(subType, peer.getUtMetadata())) {
 
-                            ByteBuf buf = peer.getMetadataPieceManager().handleReceivedMetadataMessage(peer, data);
+                            ByteBuf buf = peer.getMetadataPieceManager().handleReceivedMetadataDataMessage(peer, data);
                             if (buf != null) {
                                 ctx.write(buf);
                             }
 
+
+                        } else if (Objects.equals(subType, peer.getUtPex())) {
+                            //处理utPex
 
                         } else {
                             log.info("未知metadata消息类型: {}", subType);

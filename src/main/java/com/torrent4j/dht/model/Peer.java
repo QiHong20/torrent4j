@@ -41,6 +41,10 @@ public class Peer {
      * peer发来的metadata 扩展握手的子类型
      */
     private byte utMetadata = 0;
+    /**
+     * peer发来的pex扩展握手的子类型
+     */
+    private byte utPex = 0;
 
     private int reqq = 10;
 

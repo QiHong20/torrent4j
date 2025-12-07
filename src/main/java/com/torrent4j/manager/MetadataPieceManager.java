@@ -140,17 +140,27 @@ public class MetadataPieceManager {
 //    }
 
     /**
+     * 保存piece 数据
+     */
+
+    private void savePieceData(Integer pieceIndex, byte[] pieceData) {
+        MetadataPieceInfo value = new MetadataPieceInfo(pieceIndex);
+        value.setPieceData(pieceData);
+        pieceIndex2Info.putIfAbsent(pieceIndex, value);
+    }
+
+    /**
      * 处理接受到的 Metadata 请求（请求、数据、reject)
      *
      * @param peer 发来数据的peer
      * @param data 数据Bencode包
      */
-    public ByteBuf handleReceivedMetadataMessage(Peer peer, byte[] data) {
+    public ByteBuf handleReceivedMetadataDataMessage(Peer peer, byte[] data) {
         Object decode = Bencoding.decode(data);
         if (decode instanceof Map map) {
             if (map.containsKey("msg_type")) {
                 Integer msgType = Bencoding.getMapInt(map, "msg_type");
-                Integer piece = Bencoding.getMapInt(map, "piece");
+                Integer pieceIndex = Bencoding.getMapInt(map, "piece");
                 //参考资料https://www.bittorrent.org/beps/bep_0009.html
                 switch (msgType) {
                     case 0 -> {
@@ -159,15 +169,21 @@ public class MetadataPieceManager {
                         return null;
                     }
                     case 1 -> {
-                        log.info("收到 Metadata piece: piece: {}，bencode :{}", piece, new String(data));
+                        log.info("收到 Metadata piece: piece Index: {}", pieceIndex);
                         //数据 data
                         Object totalSize = map.get("total_size");
                         Object restBytes = map.get("restBytes");
+                        byte[] pieceBytes = Bencoding.getMapBytes(map, "restBytes");
+
+                        //缓存分片数据
+
+                        this.savePieceData(pieceIndex, pieceBytes);
+
                         return null;
                     }
                     case 2 -> {
                         //TODO 拒绝 reject
-                        log.info("收到拒绝 Metadata请求: piece: {}，bencode :{}", piece, new String(data));
+                        log.info("收到拒绝 Metadata请求: piece: {}，bencode :{}", pieceIndex, new String(data));
                         return null;
                     }
                     default -> log.info("收到未知的 Metadata请求: {}", decode);
