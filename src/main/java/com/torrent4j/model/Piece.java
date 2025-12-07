@@ -1,22 +1,99 @@
 package com.torrent4j.model;
 
-import java.util.Arrays;
-import java.util.BitSet;
+import lombok.Getter;
+import lombok.Setter;
 
+import java.util.*;
+
+/**
+ * piece对象
+ *
+ */
 public class Piece {
+    /**
+     * piece索引
+     */
+    @Getter
     private final int index;
-    private final byte[] data;
+    /**
+     * piece 数据
+     */
+    @Getter
+    private byte[] data;
+
+    /**
+     * 优先级
+     */
+    @Getter
+    @Setter
+    private int priority = 5;
+    /**
+     * 已接收的block
+     */
     private final BitSet receivedBlocks;
+
+    /**
+     * block 已经请求的map
+     */
+    private final Map<Integer, Integer> blockRequestedMap = new HashMap<>();
+
+    /**
+     * 获取一个下载的块索引
+     *
+     * @return
+     */
+    public Integer getNextDownloadBlockIndex() {
+        if (this.isComplete()) {
+            return null;
+        }
+
+        for (int i = 0; i < getBlockAmount(data.length); i++) {
+            if (receivedBlocks.get(i)) {
+                continue;
+            }
+            if (!blockRequestedMap.containsKey(i)) {
+                blockRequestedMap.put(i, 0);
+                return i;
+            }
+        }
+        if (this.isComplete()) {
+            return null;
+        }
+        //未找到没有的则从blockRequestedMap 中获取最小获取次数的块索引
+        return Collections.min(blockRequestedMap.entrySet(), Comparator.comparingInt(Map.Entry::getValue)).getKey();
+
+    }
+
+    /**
+     * 返回完成度
+     */
+    public double getCompletedRate() {
+        return receivedBlocks.cardinality() * 1.0 / getBlockAmount(data.length);
+    }
 
     public Piece(int index, int length) {
         this.index = index;
         this.data = new byte[length];
-        this.receivedBlocks = new BitSet();
+        this.receivedBlocks = new BitSet(getBlockAmount(length));
     }
 
-    public void storeBlock(int begin, byte[] blockData) {
-        System.arraycopy(blockData, 0, data, begin, blockData.length);
-        receivedBlocks.set(begin / (16 * 1024)); // 标记16KB块为已接收
+    /**
+     * 存储块数据
+     *
+     * @param offset    偏移量
+     * @param blockData 块数据
+     */
+    public void storeBlock(int offset, byte[] blockData) {
+        System.arraycopy(blockData, 0, data, offset, blockData.length);
+        // 标记16KB块为已接收
+        receivedBlocks.set(offset / (16 * 1024));
+        // 移除已接收的块的请求记录
+        blockRequestedMap.remove(offset / (16 * 1024));
+
+    }
+
+    public int getBlockAmount(int pieceLength) {
+        return (pieceLength) / (16 * 1024) + (pieceLength % (16 * 1024) == 0 ? 0 : 1);
     }
 
     public boolean isComplete() {
@@ -24,6 +101,9 @@ public class Piece {
         return receivedBlocks.cardinality() == (data.length + 16 * 1024 - 1) / (16 * 1024);
     }
 
+    /**
+     * 验证piece的hash
+     */
     public boolean verifyHash(byte[] expectedHash) {
         try {
             java.security.MessageDigest digest = java.security.MessageDigest.getInstance("SHA-1");
@@ -33,4 +113,5 @@ public class Piece {
             return false;
         }
     }
+
 }

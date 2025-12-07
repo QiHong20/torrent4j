@@ -27,6 +27,8 @@ public class PeerMessageHandler extends SimpleChannelInboundHandler<ByteBuf> {
 
     private boolean metadataHandshakeCompleted = false;
 
+    private long lastLifeTime = System.currentTimeMillis();
+
     @Override
     public void handlerAdded(ChannelHandlerContext ctx) throws Exception {
         // 首次添加
@@ -36,7 +38,7 @@ public class PeerMessageHandler extends SimpleChannelInboundHandler<ByteBuf> {
 //            ctx.write(PeerMessage.createMetadataHandshakeMessage(ctx));
 //            this.checkAndSetStatus(ctx);
 //        }
-
+        lastLifeTime = System.currentTimeMillis();
         // 检查是否有metadata没有则先请求metadata数据
         if (!checkHaveMataData()) {
             if (!PeerSessionManager.isSupportMetadataExtension(ctx.channel())) {
@@ -47,14 +49,29 @@ public class PeerMessageHandler extends SimpleChannelInboundHandler<ByteBuf> {
 
         //添加定时任务。心跳及检测peer补充
         ctx.channel().eventLoop().scheduleAtFixedRate(() -> {
-            if (ctx.channel().isActive()) {
-                ctx.writeAndFlush(PeerMessage.createKeepAliveMessage());
-
-                //检测是否需要获取。或者上报have
-
+            if (!ctx.channel().isActive()) {
+                return;
 
             }
-        }, 60, 60, TimeUnit.SECONDS);
+            boolean isWrite = false;
+            if ((System.currentTimeMillis() - lastLifeTime) > 60 * 1000) {
+                ctx.write(PeerMessage.createKeepAliveMessage());
+                isWrite = true;
+            }
+
+            //检测是否需要获取。或者上报have
+            Peer peer = PeerSessionManager.getPeer(ctx.channel());
+            List<ByteBuf> requestPieceMessages = peer.getPieceManager().getRequestPieceMessages(peer);
+            if (requestPieceMessages != null) {
+                for (ByteBuf requestPieceMessage : requestPieceMessages) {
+                    ctx.write(requestPieceMessage);
+                    isWrite = true;
+                }
+            }
+            if (isWrite) {
+                ctx.flush();
+            }
+        }, 15, 15, TimeUnit.SECONDS);
 
         super.handlerAdded(ctx);
     }
@@ -156,6 +173,15 @@ public class PeerMessageHandler extends SimpleChannelInboundHandler<ByteBuf> {
      * @param payload
      */
     private void handleMessage(ChannelHandlerContext ctx, byte messageType, byte[] payload) {
+        //0 - choke 0 - 阻塞
+        //1 - unchoke 1-不累
+        //2 - interested 2 - 感兴趣
+        //3 - not interested 3 - 不感兴趣
+        //4 - have 有
+        //5 - bitfield 5 - 位域
+        //6 - request 请求
+        //7 - piece 块
+        //8 - cancel 8 - 取消
         switch (messageType) {
             case 0 -> { // choke
                 log.info("收到Choke消息,节点阻塞");
@@ -165,20 +191,10 @@ public class PeerMessageHandler extends SimpleChannelInboundHandler<ByteBuf> {
 
             case 1 -> { // unchoke
                 log.info("收到Unchoke消息, 节点非阻塞");
+                PeerSessionManager.getPeer(ctx.channel()).getPeerSessionInfo().setIsChoked(false);
                 if (!this.metadataHandshakeCompleted) {
                     ctx.write(PeerMessage.createMetadataHandshakeMessage(ctx));
                 }
-
-
-//                PeerSession peerSession = PeerSessionManager.getPeer(ctx.channel());
-//                peerSession.getPeerSessionInfo().setIsChoked(false);
-//
-//                Peer peer = peerSession.getPeer();
-//                List<ByteBuf> requestMetadataPieceMessages = peer.getMetadataPieceManager().getRequestMetadataPieceMessages(peer);
-//                for (ByteBuf requestMetadataPieceMessage : requestMetadataPieceMessages) {
-//                    ctx.write(requestMetadataPieceMessage);
-//                }
-
 // TODO               requestPieces(ctx);
             }
 
@@ -208,7 +224,7 @@ public class PeerMessageHandler extends SimpleChannelInboundHandler<ByteBuf> {
             case 6 -> {
 
             }
-// piece 7
+            // piece 7
             case 7 -> handlePieceMessage(payload);
             //cancel 8
             case 8 -> {

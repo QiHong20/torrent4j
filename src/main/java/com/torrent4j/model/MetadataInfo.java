@@ -18,7 +18,7 @@ public class MetadataInfo {
     /**
      * 每个piece的大小
      */
-    private final long pieceLength;
+    private final int pieceLength;
     /**
      * pieces
      */
@@ -51,7 +51,8 @@ public class MetadataInfo {
     public MetadataInfo(byte[] metadataBytes) {
         Map<String, Object> info = (Map<String, Object>) Bencoding.decode(metadataBytes);
         this.name = new String(Bencoding.getMapBytes(info, "name"), StandardCharsets.UTF_8);
-        this.pieceLength = (Long) info.get("piece length");
+
+        this.pieceLength = Bencoding.getMapInt(info, "piece length");
         this.pieces = Bencoding.getMapBytes(info, "pieces");
         this.infoHash = TorrentUtils.getInfoHash(metadataBytes);
         // 判断是单文件还是多文件
@@ -79,7 +80,7 @@ public class MetadataInfo {
 
             Map<String, Object> info = (Map<String, Object>) metadata.get("info");
             this.name = (String) info.get("name");
-            this.pieceLength = (Long) info.get("piece length");
+            this.pieceLength = Bencoding.getMapInt(info, "piece length");
             this.pieces = ((String) info.get("pieces")).getBytes(StandardCharsets.US_ASCII);
 
             // 判断是单文件还是多文件

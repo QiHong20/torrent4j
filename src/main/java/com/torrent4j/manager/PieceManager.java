@@ -5,6 +5,7 @@ import com.torrent4j.model.MetadataInfo;
 import com.torrent4j.model.Piece;
 import com.torrent4j.model.Task;
 import com.torrent4j.utils.ByteUtils;
+import com.torrent4j.utils.PeerMessage;
 import io.netty.buffer.ByteBuf;
 import lombok.Getter;
 import lombok.Setter;
@@ -19,6 +20,10 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * 分片管理器
+ * 优先级	策略	目的
+ * 最高	「进度优先（End Game）」	下载已完成 80%+ 的 Piece（仅剩少量 Block），快速凑齐完整 Piece；
+ * 次高	「稀缺优先（Rarest First）」	优先下载网络中副本最少的 Piece，避免因某个 Piece 稀缺导致最终卡壳；
+ * 保底	「随机补充」	若所有 Piece 稀缺度相近，随机选少量 Piece 避免过度聚焦；
  */
 @Slf4j
 public class PieceManager {
@@ -34,7 +39,7 @@ public class PieceManager {
      */
     private BitSet havePieces;
     /**
-     * 已有的分片
+     * 请求的分片
      */
     private BitSet requestedPieces;
     /**
@@ -55,6 +60,10 @@ public class PieceManager {
      */
     private final File savePath;
 
+    /**
+     * 最大同时请求的分片数量
+     */
+    private final int MAX_ACTIVE_PIECES = 16;
 
     @Getter
     @Setter
@@ -72,7 +81,7 @@ public class PieceManager {
     }
 
     /**
-     * 初始化
+     * 初始化 metadataInfo
      *
      * @param metadataInfo 元数据
      */
@@ -83,16 +92,36 @@ public class PieceManager {
         this.downloadedPieces = new AtomicInteger(0);
     }
 
+    /**
+     * 判断是否需要选择分片
+     *
+     * @return
+     */
+    public void checkSelectPieces() {
+        if (activePieces.values().size() >= MAX_ACTIVE_PIECES) {
+            return;
+        }
+        this.selectActivePieces();
+    }
 
-    public synchronized int getNextPieceToDownload() {
+    /**
+     * 选择需要下载的分片
+     */
+    public synchronized void selectActivePieces() {
         for (int i = 0; i < metadataInfo.getPieceCount(); i++) {
             if (!havePieces.get(i) && !requestedPieces.get(i)) {
                 requestedPieces.set(i);
-                return i;
+
+                Piece piece = new Piece(i, PeerMessage.calculatePieceActualLength(i, metadataInfo.getPieceLength(), metadataInfo.getTotalLength()));
+                activePieces.put(i, piece);
+                requestedPieces.set(i);
+            }
+            if (activePieces.keySet().size() >= MAX_ACTIVE_PIECES) {
+                return;
             }
         }
-        return -1; // 没有需要下载的分片
     }
+
 
     public void onPieceCompleted(int pieceIndex) {
         havePieces.set(pieceIndex);
@@ -100,41 +129,42 @@ public class PieceManager {
         activePieces.remove(pieceIndex);
         downloadedPieces.incrementAndGet();
 
-        System.out.printf("分片 %d/%d 下载完成! (%d%%)\n",
+        log.info("分片 {}/{} 下载完成! ({}%%)\n",
                 downloadedPieces.get(), metadataInfo.getPieceCount(),
                 (downloadedPieces.get() * 100) / metadataInfo.getPieceCount());
+
+        //TODO 校验piece 数据
     }
 
     public void onBlockReceived(int pieceIndex, int begin, byte[] data) {
         // 这里实现分片数据组装和验证
-        System.out.printf("收到分片 %d 的块数据, 偏移: %d, 大小: %d\n",
+        log.info("收到分片 {} 的块数据, 偏移: {}, 大小: {}\n",
                 pieceIndex, begin, data.length);
 
-        // 简化处理：直接标记为完成（实际应该验证哈希）
-        if (begin == 0) { // 假设收到第一个块就完成
+
+        Piece piece = activePieces.get(pieceIndex);
+        piece.storeBlock(begin, data);
+        if (piece.isComplete()) {
             onPieceCompleted(pieceIndex);
         }
+
     }
 
     public boolean canRequestMore() {
         return downloadedPieces.get() < metadataInfo.getPieceCount();
     }
 
-    public List<Integer> getNeededPieces() {
-        List<Integer> needed = new ArrayList<>();
-        for (int i = 0; i < metadataInfo.getPieceCount(); i++) {
-            if (!havePieces.get(i)) {
-                needed.add(i);
-            }
-        }
-        return needed;
-    }
 
     public void markPieceAvailable(int pieceIndex) {
         // 当收到have消息时调用
         log.info("标记分片 " + pieceIndex + " 为可用");
     }
 
+    /**
+     * 更新bitfield
+     *
+     * @param bitfield
+     */
     public void updateBitfield(boolean[] bitfield) {
         for (int i = 0; i < Math.min(bitfield.length, metadataInfo.getPieceCount()); i++) {
             if (bitfield[i]) {
@@ -157,10 +187,31 @@ public class PieceManager {
         if (peer.getPeerSessionInfo().getIsChoked()) {
             return null;
         }
+        // 判断元数据是否初始化
+        if (this.metadataInfo == null) {
+            return null;
+        }
 
-//TODO
+        this.checkSelectPieces();
 
+        if (activePieces.isEmpty()) {
+            return null;
+        }
+        List<ByteBuf> bufList = new ArrayList<>();
+        for (Piece piece : this.activePieces.values()) {
 
-        return null;
+            while (true) {
+                Integer nextDownloadBlockIndex = piece.getNextDownloadBlockIndex();
+                if (nextDownloadBlockIndex == null) break;
+                peer.requestPieceBlock(piece.getIndex(), nextDownloadBlockIndex);
+                log.info("请求分片块: pieceIndex: {}, blockIndex: {}", piece.getIndex(), nextDownloadBlockIndex);
+                bufList.add(PeerMessage.createRequestPieceMessage(piece.getIndex(), nextDownloadBlockIndex, peer.getMetaInfo().getTotalLength(), peer.getMetaInfo().getPieceLength()));
+                if (peer.getRestPieceBlockRequestCount() <= 0) {
+                    break;
+                }
+            }
+
+        }
+        return bufList;
     }
 }

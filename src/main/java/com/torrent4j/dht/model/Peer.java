@@ -8,6 +8,10 @@ import lombok.Data;
 import lombok.Getter;
 import lombok.Setter;
 
+import java.util.HashMap;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+
 @Data
 public class Peer {
     /**
@@ -25,6 +29,7 @@ public class Peer {
      * TOOD get_peers 会返回一个token 做种时需要
      */
     private String token;
+
     private final String type; // "IPv4" 或 "IPv6"
 
     /**
@@ -50,11 +55,23 @@ public class Peer {
 
     private int reqq = 10;
 
+
+    /**
+     * 当前正在请求的pieceIndex+blockIndex的请求时间
+     * 15秒则清除
+     */
+    private ConcurrentHashMap<Long, Long> pieceBlockRequestTimestampMap = new ConcurrentHashMap<>();
+
+//    /**
+//     * 当前正在请求的piece
+//     */
+//    private Piece currentPiece;
+
     /**
      * 是否支持快速扩展
      * 参考资料 https://www.bittorrent.org/beps/bep_0006.html
      */
-    private FastExtendedInfo fastExtendedInfo=new FastExtendedInfo();
+    private FastExtendedInfo fastExtendedInfo = new FastExtendedInfo();
 
     /**
      * 对方节点扩展支持信息
@@ -130,9 +147,33 @@ public class Peer {
         }
     }
 
+    public void requestPieceBlock(int pieceIndex, int blockIndex) {
+
+        pieceBlockRequestTimestampMap.put((long) pieceIndex << 32 | blockIndex, System.currentTimeMillis());
+    }
+
+    public void completePieceBlock(int pieceIndex, int blockIndex) {
+        pieceBlockRequestTimestampMap.remove((long) pieceIndex << 32 | blockIndex);
+    }
+    public void checkPieceBlockRequestTimeout() {
+        pieceBlockRequestTimestampMap.entrySet().removeIf(entry -> {
+            long timestamp = entry.getValue();
+            return System.currentTimeMillis() - timestamp > 15 * 1000;
+        });
+    }
+
+    public int getRestPieceBlockRequestCount() {
+
+        int size = 16-pieceBlockRequestTimestampMap.size();
+        return size > 0 ? size : 0;
+    }
 
     public MetadataInfo getMetaInfo() {
-        if (pieceManager != null) {
+        if (metadataPieceManager != null && metadataPieceManager.getMetadataInfo() != null) {
+            return metadataPieceManager.getMetadataInfo();
+        }
+
+        if (pieceManager != null&& pieceManager.getMetadataInfo() != null) {
             return pieceManager.getMetadataInfo();
         }
         return null;
