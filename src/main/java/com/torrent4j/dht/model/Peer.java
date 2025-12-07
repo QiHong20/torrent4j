@@ -68,6 +68,10 @@ public class Peer {
     @Getter
     private final PeerSessionInfo peerSessionInfo = new PeerSessionInfo();
     /**
+     * 上一次交互的时间
+     */
+    private long lifeTime;
+    /**
      * 本机的状态
      */
     @Getter

@@ -12,6 +12,7 @@ import lombok.extern.slf4j.Slf4j;
 import java.nio.ByteBuffer;
 import java.util.List;
 import java.util.Objects;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
@@ -44,6 +45,16 @@ public class PeerMessageHandler extends SimpleChannelInboundHandler<ByteBuf> {
             }
         }
 
+        //添加定时任务。心跳及检测peer补充
+        ctx.channel().eventLoop().scheduleAtFixedRate(() -> {
+            if (ctx.channel().isActive()) {
+                ctx.writeAndFlush(PeerMessage.createKeepAliveMessage());
+
+                //检测是否需要获取。或者上报have
+
+
+            }
+        }, 60, 60, TimeUnit.SECONDS);
 
         super.handlerAdded(ctx);
     }
@@ -111,6 +122,8 @@ public class PeerMessageHandler extends SimpleChannelInboundHandler<ByteBuf> {
 
             if (length == 0) {
                 // Keep-alive消息，忽略
+                PeerSessionManager.getPeer(ctx.channel()).setLifeTime(System.currentTimeMillis());
+                log.info("收到keep-alive消息");
                 continue;
             }
 

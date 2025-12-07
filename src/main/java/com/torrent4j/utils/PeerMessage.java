@@ -229,4 +229,8 @@ public class PeerMessage {
     }
 
 
+    public static ByteBuf createKeepAliveMessage() {
+        return Unpooled.buffer(4).writeInt(0);
+
+    }
 }
