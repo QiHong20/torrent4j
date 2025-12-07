@@ -40,7 +40,7 @@ public class TaskManager {
         TorrentHandle torrentHandle = new TorrentHandle(magnetUrl, TorrentStatus.DOWNLOADING_METADATA);
         this.tasks.put(infoHash, torrentHandle);
 //        this.pieceManagers.put(infoHash, new PieceManager(savePath));
-        this.metadataPieceManagers.put(infoHash, new MetadataPieceManager(new File(savePath, infoHash + ".torrent")));
+        this.metadataPieceManagers.put(infoHash, new MetadataPieceManager(infoHash,new File(savePath, infoHash + ".torrent")));
         this.dhtManager.addInfoHash(infoHash);
         return torrentHandle;
     }

@@ -20,9 +20,10 @@ public class PeerConnectionManagerTests {
         PeersConnectionManager peersConnectionManager = new PeersConnectionManager(peerId, 5000);
         peersConnectionManager.start();
 
-//        Peer peer = new Peer(ByteUtils.hex2Bytes("e2467cbf021192c241367b892230dc1e05c0580e"), "192.168.3.32", 51413, "IPv4");
-        Peer peer = new Peer(ByteUtils.hex2Bytes("e2467cbf021192c241367b892230dc1e05c0580e"), "192.168.3.53", 52045, "IPv4");
-        peer.setMetadataPieceManager(new MetadataPieceManager("D://testDownload.torrent"));
+        String fileInfoHash = "e2467cbf021192c241367b892230dc1e05c0580e";
+//        Peer peer = new Peer(ByteUtils.hex2Bytes(fileInfoHash), "192.168.3.32", 51413, "IPv4");
+        Peer peer = new Peer(ByteUtils.hex2Bytes(fileInfoHash), "192.168.3.53", 52045, "IPv4");
+        peer.setMetadataPieceManager(new MetadataPieceManager(fileInfoHash,"D://testDownload.torrent"));
         peersConnectionManager.connectToPeer(peer);
         Thread.sleep(500000);
     }

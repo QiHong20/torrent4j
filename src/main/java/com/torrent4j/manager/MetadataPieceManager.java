@@ -1,10 +1,11 @@
 package com.torrent4j.manager;
 
+import com.torrent4j.dht.model.MetadataPieceInfo;
 import com.torrent4j.dht.model.Peer;
 import com.torrent4j.utils.Bencoding;
 import com.torrent4j.utils.PeerMessage;
+import com.torrent4j.utils.TorrentUtils;
 import io.netty.buffer.ByteBuf;
-import lombok.Data;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
@@ -12,7 +13,7 @@ import lombok.extern.slf4j.Slf4j;
 import java.io.File;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * 描述metainfo的分片管理（下载上传
@@ -27,7 +28,7 @@ public class MetadataPieceManager {
      * metainfo大小
      */
     @Getter
-    private long metadataSize = -1;
+    private int metadataSize = -1;
     /**
      * piece大小 规定只有16KB，最后一片可能小于
      */
@@ -45,25 +46,6 @@ public class MetadataPieceManager {
     @Getter
     private ConcurrentHashMap<Integer, MetadataPieceInfo> pieceIndex2Info = new ConcurrentHashMap<>();
 
-    @Data
-    public static class MetadataPieceInfo {
-        private final int pieceIndex;
-        private byte[] pieceData;
-        //        private List<String> downloadPeers;
-//        private List<String> uploadPeers;
-        private ConcurrentHashMap<String, Integer> downloadPeers = new ConcurrentHashMap<>();
-        //总请求下载次数
-        private AtomicInteger downloadCount = new AtomicInteger(0);
-        //总上传次数
-        private AtomicInteger uploadCount = new AtomicInteger(0);
-        private ConcurrentHashMap<String, Integer> uploadPeers = new ConcurrentHashMap<>();
-        private boolean isComplete = false;
-
-        public MetadataPieceInfo(int pieceIndex) {
-            this.pieceIndex = pieceIndex;
-        }
-    }
-
     /**
      * 当前已经有的piece
      */
@@ -71,18 +53,26 @@ public class MetadataPieceManager {
     @Setter
     private BitSet havePieces;
 
-    public MetadataPieceManager(File savePath) {
+
+    private AtomicBoolean haveMetadata = new AtomicBoolean(false);
+
+
+    @Getter
+    private final String infoHash;
+
+    public MetadataPieceManager(String infoHash, File savePath) {
+        this.infoHash = infoHash;
         this.savePath = savePath;
         //判断是否已存在。有的话则调用setMetadataSize 方法初始化
 
     }
 
-    public MetadataPieceManager(String savePath) {
-        this(new File(savePath));
+    public MetadataPieceManager(String infoHash, String savePath) {
+        this(infoHash, new File(savePath));
     }
 
 
-    public synchronized void setMetadataSize(long metadataSize) {
+    public synchronized void setMetadataSize(int metadataSize) {
         if (this.metadataSize > 0) {
             // 已初始化
             return;
@@ -109,7 +99,7 @@ public class MetadataPieceManager {
 
         //TODO 维护一个动态的请求队列，避免重复请求
         //目前先简单的顺序获取
-        List<MetadataPieceInfo> list = new java.util.ArrayList<>(pieceIndex2Info.values().stream().filter(v -> !v.isComplete).toList());
+        List<MetadataPieceInfo> list = new java.util.ArrayList<>(pieceIndex2Info.values().stream().filter(v -> !v.isComplete()).toList());
         list.sort(Comparator.comparingInt(a -> a.getDownloadCount().intValue()));
         List<ByteBuf> byteBufList = new ArrayList<>();
         if (peer.getUtMetadata() <= 0) {
@@ -143,10 +133,32 @@ public class MetadataPieceManager {
      * 保存piece 数据
      */
 
-    private void savePieceData(Integer pieceIndex, byte[] pieceData) {
-        MetadataPieceInfo value = new MetadataPieceInfo(pieceIndex);
-        value.setPieceData(pieceData);
-        pieceIndex2Info.putIfAbsent(pieceIndex, value);
+    private synchronized void savePieceData(Integer pieceIndex, byte[] pieceData) {
+        if (this.haveMetadata.get()) {
+            return;
+        }
+
+        MetadataPieceInfo metadataPieceInfo = pieceIndex2Info.get(pieceIndex);
+        metadataPieceInfo.setPieceData(pieceData);
+        metadataPieceInfo.setComplete(true);
+        Collection<MetadataPieceInfo> values = pieceIndex2Info.values();
+
+        //判断是否已经获取完毕
+        if (values.stream().allMatch(MetadataPieceInfo::isComplete)) {
+
+            //拼接数据，并且校验数据是否正确。不正确则丢弃重新获取
+
+            if (TorrentUtils.verify(values.stream().map(MetadataPieceInfo::getPieceData).toList(), this.getInfoHash())) {
+                //保存数据
+                this.haveMetadata.set(true);
+
+            } else {
+                log.error("Metadata data 校验失败");
+            }
+
+
+        }
+
     }
 
     /**
@@ -174,15 +186,13 @@ public class MetadataPieceManager {
                         Object totalSize = map.get("total_size");
                         Object restBytes = map.get("restBytes");
                         byte[] pieceBytes = Bencoding.getMapBytes(map, "restBytes");
-
                         //缓存分片数据
-
                         this.savePieceData(pieceIndex, pieceBytes);
 
                         return null;
                     }
                     case 2 -> {
-                        //TODO 拒绝 reject
+                        // 拒绝 reject
                         log.info("收到拒绝 Metadata请求: piece: {}，bencode :{}", pieceIndex, new String(data));
                         return null;
                     }

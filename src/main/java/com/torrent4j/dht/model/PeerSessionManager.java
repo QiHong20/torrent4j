@@ -105,7 +105,8 @@ public class PeerSessionManager {
                 }
             }
             if (map.containsKey("metadata_size")) {
-                metadataPieceManager.setMetadataSize((long) ((Map<?, ?>) decode).get("metadata_size"));
+
+                metadataPieceManager.setMetadataSize(Bencoding.getMapInt(map, "metadata_size"));
             }
             if (map.containsKey("reqq")) {
                 peer.setReqq(Integer.parseInt(((Map<?, ?>) decode).get("reqq").toString()));
