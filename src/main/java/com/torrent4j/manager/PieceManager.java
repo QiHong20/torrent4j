@@ -95,7 +95,6 @@ public class PieceManager {
     /**
      * 判断是否需要选择分片
      *
-     * @return
      */
     public void checkSelectPieces() {
         if (activePieces.values().size() >= MAX_ACTIVE_PIECES) {
@@ -123,29 +122,36 @@ public class PieceManager {
     }
 
 
-    public void onPieceCompleted(int pieceIndex) {
+    private void onPieceCompleted(int pieceIndex) {
+        //TODO 校验piece 数据
+        Piece piece = activePieces.get(pieceIndex);
+
+        if (!piece.verifyHash(metadataInfo.getPieceSha1(pieceIndex))) {
+            log.error("分片 {} 校验失败!", pieceIndex);
+            return;
+        }
+
+
         havePieces.set(pieceIndex);
         requestedPieces.clear(pieceIndex);
         activePieces.remove(pieceIndex);
         downloadedPieces.incrementAndGet();
 
+
         log.info("分片 {}/{} 下载完成! ({}%%)\n",
                 downloadedPieces.get(), metadataInfo.getPieceCount(),
                 (downloadedPieces.get() * 100) / metadataInfo.getPieceCount());
 
-        //TODO 校验piece 数据
     }
 
-    public void onBlockReceived(int pieceIndex, int begin, byte[] data) {
+    public void onBlockReceived(int pieceIndex, int offset, byte[] data) {
         // 这里实现分片数据组装和验证
-        log.info("收到分片 {} 的块数据, 偏移: {}, 大小: {}\n",
-                pieceIndex, begin, data.length);
-
 
         Piece piece = activePieces.get(pieceIndex);
-        piece.storeBlock(begin, data);
+        log.info("收到分片 {} 的块数据, 偏移: {}, 大小: {},第{}块,{}%", pieceIndex, offset, data.length, offset / (16 * 1024), piece.getCompletedRate() * 100);
+        piece.storeBlock(offset, data);
         if (piece.isComplete()) {
-            onPieceCompleted(pieceIndex);
+            this.onPieceCompleted(pieceIndex);
         }
 
     }
@@ -201,6 +207,9 @@ public class PieceManager {
         for (Piece piece : this.activePieces.values()) {
 
             while (true) {
+                if (peer.getRestPieceBlockRequestCount() <= 0) {
+                    break;
+                }
                 Integer nextDownloadBlockIndex = piece.getNextDownloadBlockIndex();
                 if (nextDownloadBlockIndex == null) break;
                 peer.requestPieceBlock(piece.getIndex(), nextDownloadBlockIndex);

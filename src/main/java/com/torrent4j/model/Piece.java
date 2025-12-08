@@ -39,10 +39,8 @@ public class Piece {
 
     /**
      * 获取一个下载的块索引
-     *
-     * @return
      */
-    public Integer getNextDownloadBlockIndex() {
+    public synchronized Integer getNextDownloadBlockIndex() {
         if (this.isComplete()) {
             return null;
         }
@@ -56,12 +54,20 @@ public class Piece {
                 return i;
             }
         }
+        return null;
+    }
+
+    /**
+     * 二次尝试，
+     */
+    public synchronized Integer getNextDownloadBlockIndexRetry() {
         if (this.isComplete()) {
             return null;
         }
         //未找到没有的则从blockRequestedMap 中获取最小获取次数的块索引
-        return Collections.min(blockRequestedMap.entrySet(), Comparator.comparingInt(Map.Entry::getValue)).getKey();
-
+        Integer key = Collections.min(blockRequestedMap.entrySet(), Comparator.comparingInt(Map.Entry::getValue)).getKey();
+        blockRequestedMap.put(key, blockRequestedMap.get(key) + 1);
+        return key;
     }
 
     /**
@@ -83,7 +89,7 @@ public class Piece {
      * @param offset    偏移量
      * @param blockData 块数据
      */
-    public void storeBlock(int offset, byte[] blockData) {
+    public synchronized void storeBlock(int offset, byte[] blockData) {
         System.arraycopy(blockData, 0, data, offset, blockData.length);
         // 标记16KB块为已接收
         receivedBlocks.set(offset / (16 * 1024));

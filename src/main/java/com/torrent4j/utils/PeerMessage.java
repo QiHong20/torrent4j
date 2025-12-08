@@ -316,7 +316,7 @@ public class PeerMessage {
     /**
      * 计算单个 Block 的长度（最后一个 Block 可能小于 16KB）
      */
-    private static int calculateBlockLength(int blockBeginOffset, int defaultBlockSize, long pieceActualLength) {
+    public static int calculateBlockLength(int blockBeginOffset, int defaultBlockSize, long pieceActualLength) {
         // 剩余未请求的字节数
         long remainingBytes = pieceActualLength - blockBeginOffset;
         // 剩余字节 < 默认 Block 大小 → 取剩余字节数，否则取默认大小

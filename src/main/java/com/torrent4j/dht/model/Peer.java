@@ -160,6 +160,9 @@ public class Peer {
         });
     }
 
+    /**
+     * 获取该peer剩余能获取的数量（目前设置了16个并发
+     */
     public int getRestPieceBlockRequestCount() {
 
         int size = 16-pieceBlockRequestTimestampMap.size();
