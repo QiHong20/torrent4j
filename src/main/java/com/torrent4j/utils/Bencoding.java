@@ -3,6 +3,7 @@ package com.torrent4j.utils;
 import lombok.extern.slf4j.Slf4j;
 
 import java.io.*;
+import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -329,11 +330,28 @@ public class Bencoding {
         }
         return Integer.parseInt(o.toString());
     }
+
+    public static Long getMapLong(Map map, String property) {
+        Object o = map.get(property);
+        if (o == null) {
+            return null;
+        }
+        return Long.parseLong(o.toString());
+    }
     public static byte[] getMapBytes(Map map, String property) {
         Object o = map.get(property);
         if (o == null) {
             return null;
         }
         return (byte[]) o;
+    }
+
+    public static String getMapString(Map map, String property, Charset charset) {
+        Object o = map.get(property);
+        if (o == null) {
+            return null;
+        }
+        byte[] o1 = (byte[]) o;
+        return new String(o1, charset);
     }
 }
