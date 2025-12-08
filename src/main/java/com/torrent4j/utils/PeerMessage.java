@@ -49,7 +49,6 @@ public class PeerMessage {
         if (metaInfo != null) {
             handshakeDict.put("metadata_size", metaInfo.getMetadataSize());
         }
-//        handshakeDict.put("metadata_size",600000);
         byte[] handshakeBody = Bencoding.encode(handshakeDict);
         // -------------------------- 4. 封装 BEP-3 标准消息结构 --------------------------
         // BEP-3 结构：4字节长度前缀（大端） + 1字节 Type(20) + 1字节 子类型(0) + Bencode 负载

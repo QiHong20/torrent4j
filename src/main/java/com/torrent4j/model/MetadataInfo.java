@@ -1,6 +1,5 @@
 package com.torrent4j.model;
 
-import com.torrent4j.utils.Bencoding;
 import com.torrent4j.utils.BencodingParser;
 import com.torrent4j.utils.TorrentUtils;
 import lombok.Data;
@@ -9,11 +8,16 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
 
 @Data
 public class MetadataInfo {
-    private Map<String, Object> metadata;
+    private BencodingParser.DictBEncodeElement torrentInfo;
+    private BencodingParser.DictBEncodeElement metadata;
+
     private final byte[] infoHash;
     private final String name;
     /**
@@ -50,23 +54,32 @@ public class MetadataInfo {
 
 
     public MetadataInfo(byte[] metadataBytes) {
-        Map<String, Object> info = (Map<String, Object>) Bencoding.decode(metadataBytes);
-        this.name = Bencoding.getMapString(info, "name", StandardCharsets.UTF_8);
 
-        this.pieceLength = Bencoding.getMapInt(info, "piece length");
-        this.pieces = Bencoding.getMapBytes(info, "pieces");
-        this.infoHash = TorrentUtils.getInfoHash(metadataBytes);
-        // 判断是单文件还是多文件
-        if (info.containsKey("length")) {
-            // 单文件模式
-            this.isSingleFile = true;
-            this.totalLength = (Long) info.get("length");
-            this.files = Collections.singletonList(new TorrentFile(name, totalLength));
+        BencodingParser.BEncodeElement decode = BencodingParser.decode(metadataBytes);
+        if (decode instanceof BencodingParser.DictBEncodeElement metadata) {
+            this.metadata = metadata;
+
+            this.name = BencodingParser.getString(this.metadata, "name", StandardCharsets.UTF_8);
+
+            this.pieceLength = BencodingParser.getInt(this.metadata, "piece length");
+
+            this.pieces = BencodingParser.getBytes(this.metadata, "pieces");
+
+            this.infoHash = TorrentUtils.getInfoHash(metadataBytes);
+            // 判断是单文件还是多文件
+            if (this.metadata.containsKey("length")) {
+                // 单文件模式
+                this.isSingleFile = true;
+                this.totalLength = BencodingParser.getLong(this.metadata, "length");
+                this.files = Collections.singletonList(new TorrentFile(this.name, this.totalLength));
+            } else {
+                // 多文件模式
+                this.isSingleFile = false;
+                this.files = parseFiles(this.metadata);
+                this.totalLength = calculateTotalLength();
+            }
         } else {
-            // 多文件模式
-            this.isSingleFile = false;
-            this.files = parseFiles(info);
-            this.totalLength = calculateTotalLength();
+            throw new RuntimeException("未解析出来");
         }
 
 
@@ -79,27 +92,37 @@ public class MetadataInfo {
     public MetadataInfo(File torrentFile) {
         try {
             byte[] data = Files.readAllBytes(torrentFile.toPath());
-            this.metadata = (Map<String, Object>) Bencoding.decode(data);
+            BencodingParser.BEncodeElement decode = BencodingParser.decode(data);
+            if (decode instanceof BencodingParser.DictBEncodeElement torrentInfo) {
+                this.torrentInfo = torrentInfo;
 
-            this.infoHash = calculateInfoHash(data);
-            this.announce = Bencoding.getMapString(metadata, "announce", StandardCharsets.UTF_8);
-            Map<String, Object> info = (Map<String, Object>) metadata.get("info");
-            this.name = Bencoding.getMapString(info, "name", StandardCharsets.UTF_8);
-            this.pieceLength = Bencoding.getMapInt(info, "piece length");
-            this.pieces = Bencoding.getMapBytes(info, "pieces");
+                if (this.torrentInfo.get("info") instanceof BencodingParser.DictBEncodeElement info) {
+                    this.metadata = info;
+                } else {
+                    throw new RuntimeException("未解析出metadata");
+                }
+                this.infoHash = calculateInfoHash(this.metadata.getData());
+                this.announce = BencodingParser.getString(this.metadata, "announce", StandardCharsets.UTF_8);
+                this.name = BencodingParser.getString(info, "name", StandardCharsets.UTF_8);
+                this.pieceLength = BencodingParser.getInt(info, "piece length");
+                this.pieces = BencodingParser.getBytes(info, "pieces");
 
-            // 判断是单文件还是多文件
-            if (info.containsKey("length")) {
-                // 单文件模式
-                this.isSingleFile = true;
-                this.totalLength = Bencoding.getMapLong(info, "length");
-                this.files = Collections.singletonList(new TorrentFile(name, totalLength));
+                // 判断是单文件还是多文件
+                if (info.containsKey("length")) {
+                    // 单文件模式
+                    this.isSingleFile = true;
+                    this.totalLength = BencodingParser.getLong(info, "length");
+                    this.files = Collections.singletonList(new TorrentFile(name, totalLength));
+                } else {
+                    // 多文件模式
+                    this.isSingleFile = false;
+                    this.files = parseFiles(info);
+                    this.totalLength = calculateTotalLength();
+                }
             } else {
-                // 多文件模式
-                this.isSingleFile = false;
-                this.files = parseFiles(info);
-                this.totalLength = calculateTotalLength();
+                throw new RuntimeException("未解析出来");
             }
+
 
         } catch (Exception e) {
             throw new RuntimeException(e);
@@ -107,34 +130,41 @@ public class MetadataInfo {
     }
 
     private byte[] calculateInfoHash(byte[] data) throws IOException {
-        BencodingParser.BEncodeElement decode = BencodingParser.decode(data);
-        if (decode instanceof BencodingParser.DictBEncodeElement dictBEncodeElement) {
-            BencodingParser.BEncodeElement infoElement = dictBEncodeElement.get("info");
-            byte[] infoDataBytes = infoElement.getData();
 
             // 计算SHA1哈希
             try {
                 java.security.MessageDigest digest = java.security.MessageDigest.getInstance("SHA-1");
-                return digest.digest(infoDataBytes);
+                return digest.digest(data);
             } catch (java.security.NoSuchAlgorithmException e) {
                 throw new IOException("SHA-1 algorithm not available", e);
             }
-        } else {
-            throw new RuntimeException("info element not found");
-        }
 
 
     }
 
-    private List<TorrentFile> parseFiles(Map<String, Object> info) {
+    private List<TorrentFile> parseFiles(BencodingParser.DictBEncodeElement info) {
         List<TorrentFile> fileList = new ArrayList<>();
-        List<Map<String, Object>> filesData = (List<Map<String, Object>>) info.get("files");
 
-        for (Map<String, Object> fileData : filesData) {
-            long length = (Long) fileData.get("length");
-            @SuppressWarnings("unchecked")
-            List<String> path = (List<String>) fileData.get("path");
-            fileList.add(new TorrentFile(path, length));
+        List<BencodingParser.BEncodeElement> filesData = BencodingParser.getList(info, "files");
+
+        for (BencodingParser.BEncodeElement fileData : filesData) {
+            if (fileData instanceof BencodingParser.DictBEncodeElement fileDataDict) {
+
+                long length = BencodingParser.getLong(fileDataDict, "length");
+
+
+                List<BencodingParser.BEncodeElement> path1 = BencodingParser.getList(fileDataDict, "path");
+                List<String> path2 = path1.stream().map(v -> {
+                    if (v instanceof BencodingParser.StringBEncodeElement stringBEncodeElement) {
+                        return stringBEncodeElement.getString(StandardCharsets.UTF_8);
+                    } else {
+                        throw new RuntimeException("未解析出来");
+                    }
+                }).toList();
+                fileList.add(new TorrentFile(path2, length));
+            }
+
+
         }
 
         return fileList;
@@ -168,6 +198,6 @@ public class MetadataInfo {
     }
 
     public long getMetadataSize() {
-        throw new RuntimeException("暂未实现");
+        return this.metadata.getData().length;
     }
 }

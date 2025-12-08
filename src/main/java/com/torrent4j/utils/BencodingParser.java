@@ -17,6 +17,7 @@ import java.util.*;
 public class BencodingParser {
 
 
+
     @Data
     public static class BEncodeElement {
 
@@ -42,7 +43,7 @@ public class BencodingParser {
                 }
             } else if (o instanceof Number number) {
                 if ((this instanceof NumberBEncodeElement numberBEncodeElement)) {
-                    return number.equals(numberBEncodeElement.getNumber());
+                    return number.equals(numberBEncodeElement.getLong());
                 } else {
                     return false;
                 }
@@ -97,6 +98,10 @@ public class BencodingParser {
             StringBEncodeElement stringBEncodeElement = keyMap.get(key);
             return map.get(stringBEncodeElement);
         }
+
+        public boolean containsKey(String key) {
+            return keyMap.containsKey(key);
+        }
     }
 
     /**
@@ -137,13 +142,20 @@ public class BencodingParser {
      * 数字
      */
     public static class NumberBEncodeElement extends BEncodeElement {
-        @Getter
         @Setter
         private long number;
 
         public NumberBEncodeElement(byte[] data, long number) {
             super(data);
             this.number = number;
+        }
+
+        public long getLong() {
+            return number;
+        }
+
+        public int getInt() {
+            return (int) number;
         }
     }
 
@@ -537,36 +549,44 @@ public class BencodingParser {
         }
     }
 
-    public static Integer getMapInt(Map map, String property) {
-        Object o = map.get(property);
-        if (o == null) {
-            return null;
+    public static Integer getInt(DictBEncodeElement bEncodeElement, String property) {
+        if (bEncodeElement.get(property) instanceof BencodingParser.NumberBEncodeElement numberBEncodeElement) {
+            return numberBEncodeElement.getInt();
+        } else {
+            return 0;
         }
-        return Integer.parseInt(o.toString());
     }
 
-    public static Long getMapLong(Map map, String property) {
-        Object o = map.get(property);
-        if (o == null) {
-            return null;
+    public static Long getLong(DictBEncodeElement bEncodeElement, String property) {
+        if (bEncodeElement.get(property) instanceof BencodingParser.NumberBEncodeElement numberBEncodeElement) {
+            return numberBEncodeElement.getLong();
+        } else {
+            return 0L;
         }
-        return Long.parseLong(o.toString());
     }
 
-    public static byte[] getMapBytes(Map map, String property) {
-        Object o = map.get(property);
-        if (o == null) {
-            return null;
+    public static List<BEncodeElement> getList(DictBEncodeElement bEncodeElement, String property) {
+        if (bEncodeElement.get(property) instanceof BencodingParser.ArrayBEncodeElement name) {
+            return name.getList();
+        } else {
+            return new ArrayList<>();
         }
-        return (byte[]) o;
     }
 
-    public static String getMapString(Map map, String property, Charset charset) {
-        Object o = map.get(property);
-        if (o == null) {
+
+    public static byte[] getBytes(DictBEncodeElement bEncodeElement, String property) {
+        if (bEncodeElement.get(property) instanceof BencodingParser.StringBEncodeElement name) {
+            return name.getStringBytes();
+        } else {
             return null;
         }
-        byte[] o1 = (byte[]) o;
-        return new String(o1, charset);
+    }
+
+    public static String getString(DictBEncodeElement bEncodeElement, String property, Charset charset) {
+        if (bEncodeElement.get(property) instanceof BencodingParser.StringBEncodeElement name) {
+            return name.getString(StandardCharsets.UTF_8);
+        } else {
+            return null;
+        }
     }
 }
