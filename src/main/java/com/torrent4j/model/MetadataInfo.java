@@ -1,6 +1,7 @@
 package com.torrent4j.model;
 
 import com.torrent4j.utils.Bencoding;
+import com.torrent4j.utils.BencodingParser;
 import com.torrent4j.utils.TorrentUtils;
 import lombok.Data;
 
@@ -50,7 +51,7 @@ public class MetadataInfo {
 
     public MetadataInfo(byte[] metadataBytes) {
         Map<String, Object> info = (Map<String, Object>) Bencoding.decode(metadataBytes);
-        this.name = new String(Bencoding.getMapBytes(info, "name"), StandardCharsets.UTF_8);
+        this.name = Bencoding.getMapString(info, "name", StandardCharsets.UTF_8);
 
         this.pieceLength = Bencoding.getMapInt(info, "piece length");
         this.pieces = Bencoding.getMapBytes(info, "pieces");
@@ -71,23 +72,27 @@ public class MetadataInfo {
 
     }
 
+    public MetadataInfo(String torrentFile) {
+        this(new File(torrentFile));
+    }
+
     public MetadataInfo(File torrentFile) {
         try {
             byte[] data = Files.readAllBytes(torrentFile.toPath());
             this.metadata = (Map<String, Object>) Bencoding.decode(data);
-            this.infoHash = calculateInfoHash();
-            this.announce = (String) metadata.get("announce");
 
+            this.infoHash = calculateInfoHash(data);
+            this.announce = Bencoding.getMapString(metadata, "announce", StandardCharsets.UTF_8);
             Map<String, Object> info = (Map<String, Object>) metadata.get("info");
-            this.name = (String) info.get("name");
+            this.name = Bencoding.getMapString(info, "name", StandardCharsets.UTF_8);
             this.pieceLength = Bencoding.getMapInt(info, "piece length");
-            this.pieces = ((String) info.get("pieces")).getBytes(StandardCharsets.US_ASCII);
+            this.pieces = Bencoding.getMapBytes(info, "pieces");
 
             // 判断是单文件还是多文件
             if (info.containsKey("length")) {
                 // 单文件模式
                 this.isSingleFile = true;
-                this.totalLength = (Long) info.get("length");
+                this.totalLength = Bencoding.getMapLong(info, "length");
                 this.files = Collections.singletonList(new TorrentFile(name, totalLength));
             } else {
                 // 多文件模式
@@ -101,22 +106,24 @@ public class MetadataInfo {
         }
     }
 
-    private byte[] calculateInfoHash() throws IOException {
-        Map<String, Object> info = (Map<String, Object>) metadata.get("info");
+    private byte[] calculateInfoHash(byte[] data) throws IOException {
+        BencodingParser.BEncodeElement decode = BencodingParser.decode(data);
+        if (decode instanceof BencodingParser.DictBEncodeElement dictBEncodeElement) {
+            BencodingParser.BEncodeElement infoElement = dictBEncodeElement.get("info");
+            byte[] infoDataBytes = infoElement.getData();
 
-        // 关键：必须使用原始编码数据，不能重新编码
-        // 在实际实现中，应该直接从torrent文件中提取info部分的原始字节
-
-        //TODO 修改Bencoding 实现，避免编码时丢失数据
-        byte[] encodedInfo = Bencoding.encode(info);
-
-        // 计算SHA1哈希
-        try {
-            java.security.MessageDigest digest = java.security.MessageDigest.getInstance("SHA-1");
-            return digest.digest(encodedInfo);
-        } catch (java.security.NoSuchAlgorithmException e) {
-            throw new IOException("SHA-1 algorithm not available", e);
+            // 计算SHA1哈希
+            try {
+                java.security.MessageDigest digest = java.security.MessageDigest.getInstance("SHA-1");
+                return digest.digest(infoDataBytes);
+            } catch (java.security.NoSuchAlgorithmException e) {
+                throw new IOException("SHA-1 algorithm not available", e);
+            }
+        } else {
+            throw new RuntimeException("info element not found");
         }
+
+
     }
 
     private List<TorrentFile> parseFiles(Map<String, Object> info) {
