@@ -66,7 +66,7 @@ public class DhtNode extends KadNode {
                 " ip='" + ip +
                 ", port=" + port +
                 ", type='" + type +
-                ", nodeId='0x" + ByteUtils.bytesToHexString(nodeId.getId())
+                ", nodeId='0x" + ByteUtils.bytes2HexString(nodeId.getId())
                 + "}";
     }
 }

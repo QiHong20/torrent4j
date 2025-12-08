@@ -335,10 +335,10 @@ public class DHTManager implements DHTManagerInterface {
     @Override
     public void addPeer(Peer peer) {
         // 注入pieceManager
-        peer.setPieceManager(taskManager.getPieceManager(ByteUtils.bytesToHexString(peer.getFileNodeId())));
+        peer.setPieceManager(taskManager.getPieceManager(ByteUtils.bytes2HexString(peer.getFileNodeId())));
         // 注入metadataPieceManager
-        peer.setMetadataPieceManager(taskManager.getMetadataPieceManager(ByteUtils.bytesToHexString(peer.getFileNodeId())));
-        Map<String, Peer> peerMap = infoHash2Ip2PeersMap.computeIfAbsent(ByteUtils.bytesToHexString(peer.getFileNodeId()), v -> new HashMap<>());
+        peer.setMetadataPieceManager(taskManager.getMetadataPieceManager(ByteUtils.bytes2HexString(peer.getFileNodeId())));
+        Map<String, Peer> peerMap = infoHash2Ip2PeersMap.computeIfAbsent(ByteUtils.bytes2HexString(peer.getFileNodeId()), v -> new HashMap<>());
         // 如果不存在则添加
         peerMap.putIfAbsent(peer.getIp(), peer);
     }

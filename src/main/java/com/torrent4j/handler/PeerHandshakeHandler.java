@@ -45,9 +45,7 @@ public class PeerHandshakeHandler extends ChannelInboundHandlerAdapter {
         if (!handshakeCompleted && buf.readableBytes() >= 68) {
             // 处理握手消息
             this.handleHandshake(ctx, buf);
-           this. toMessageHandler(ctx);
-        } else if (handshakeCompleted) {
-            this.toMessageHandler(ctx);
+            this.toMessageHandler(ctx, buf);
         } else {
             // 数据不完整，等待更多数据
             buf.resetReaderIndex();
@@ -55,10 +53,12 @@ public class PeerHandshakeHandler extends ChannelInboundHandlerAdapter {
 
     }
 
-    private void toMessageHandler(ChannelHandlerContext ctx) {
+    private void toMessageHandler(ChannelHandlerContext ctx, ByteBuf buf) {
+
         ctx.pipeline().addLast(
                 new LengthFieldBasedFrameDecoder(Integer.MAX_VALUE, 0, 4, 0, 0, true),
                 new PeerMessageHandler());
+        ctx.fireChannelRead(buf);
         // 握手完成后，移除自己从pipeline
         ctx.pipeline().remove(this);
     }
@@ -102,7 +102,7 @@ public class PeerHandshakeHandler extends ChannelInboundHandlerAdapter {
 
         // Peer ID (20字节)
         buf.writeBytes(peerId);
-        log.info("发送握手消息: {},保留字节:{}", ByteUtils.bytesToHexString(ByteUtils.byteBuf2Bytes(buf)), ByteUtils.bytesToHexString(bytes));
+        log.info("发送握手消息: {},保留字节:{}", ByteUtils.bytes2HexString(ByteUtils.byteBuf2Bytes(buf)), ByteUtils.bytes2HexString(bytes));
         return buf;
 
     }
@@ -139,6 +139,7 @@ public class PeerHandshakeHandler extends ChannelInboundHandlerAdapter {
 
     private void handleHandshake(ChannelHandlerContext ctx, ByteBuf buf) {
         buf.markReaderIndex();
+        log.info("收到握手消息: {}", ByteUtils.bytes2HexString(ByteUtils.byteBuf2Bytes(buf)));
 
         // 读取协议长度
         int protocolLength = buf.readByte() & 0xFF;
@@ -163,7 +164,7 @@ public class PeerHandshakeHandler extends ChannelInboundHandlerAdapter {
         // 读取保留字
         byte[] extensionBytes = new byte[8];
         buf.readBytes(extensionBytes);
-        log.info("对端的保留字节: {}", ByteUtils.bytesToHexString(extensionBytes));
+        log.info("对端的保留字节: {}", ByteUtils.bytes2HexString(extensionBytes));
         PeerSessionManager.initExtensionSupport(ctx.channel(), extensionBytes);
 
 
@@ -180,14 +181,14 @@ public class PeerHandshakeHandler extends ChannelInboundHandlerAdapter {
         // 验证info hash是否匹配
         byte[] infoHash = PeerSessionManager.getInfoHash(ctx.channel());
         if (!Arrays.equals(infoHash, theirInfoHash)) {
-            log.info("Info hash不匹配! 期望: {}, 实际: {}", ByteUtils.bytesToHexString(infoHash), ByteUtils.bytesToHexString(theirInfoHash));
+            log.info("Info hash不匹配! 期望: {}, 实际: {}", ByteUtils.bytes2HexString(infoHash), ByteUtils.bytes2HexString(theirInfoHash));
             ctx.close();
             return;
         }
 
         log.info("握手成功! 协议: {}", protocol);
-        log.info("对方文件infohash : {}", ByteUtils.bytesToHexString(theirInfoHash));
-        log.info("对方Peer ID: {}", ByteUtils.bytesToHexString(theirPeerId));
+        log.info("对方文件infohash : {}", ByteUtils.bytes2HexString(theirInfoHash));
+        log.info("对方Peer ID: {}", ByteUtils.bytes2HexString(theirPeerId));
         log.info("对方地址: {}", ctx.channel().remoteAddress());
 
         handshakeCompleted = true;

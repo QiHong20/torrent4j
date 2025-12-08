@@ -102,7 +102,7 @@ public class PeerMessageHandler extends SimpleChannelInboundHandler<ByteBuf> {
         log.info("发送Interested message");
         //发送Interested消息
         ctx.write(PeerMessage.createInterestedMessage());
-        PeerSessionManager.getPeer(ctx.channel()).getMySessionInfo().setIsInterested(true);
+        peer.getMySessionInfo().setIsInterested(true);
 ////
 ////
 //        log.info("发送Unchoke message");
@@ -116,14 +116,17 @@ public class PeerMessageHandler extends SimpleChannelInboundHandler<ByteBuf> {
             ctx.write(PeerMessage.createHaveNoneMessage());
         }
 
+        if (peer.getMetaInfo() == null) {
+            List<ByteBuf> requestMetadataPieceMessages = peer.getMetadataPieceManager().getRequestMetadataPieceMessages(peer);
 
-
-        List<ByteBuf> requestMetadataPieceMessages = peer.getMetadataPieceManager().getRequestMetadataPieceMessages(peer);
-
-        for (ByteBuf byteBuf : requestMetadataPieceMessages) {
-            ctx.write(byteBuf);
+            for (ByteBuf byteBuf : requestMetadataPieceMessages) {
+                ctx.write(byteBuf);
+            }
+            ctx.flush();
         }
-        ctx.flush();
+
+
+
 
     }
 
@@ -301,8 +304,8 @@ public class PeerMessageHandler extends SimpleChannelInboundHandler<ByteBuf> {
 
                     default:
                         Peer peer = PeerSessionManager.getPeer(ctx.channel());
-                        //对方的metadata消息类型
-                        if (Objects.equals(subType, peer.getUtMetadata())) {
+                        //我方的metadata消息类型
+                        if (Objects.equals(subType, (byte) 3)) {
 
                             List<ByteBuf> byteBufList = peer.getMetadataPieceManager().handleReceivedMetadataDataMessage(peer, data);
 

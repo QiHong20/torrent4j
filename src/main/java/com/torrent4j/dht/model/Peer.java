@@ -8,8 +8,6 @@ import lombok.Data;
 import lombok.Getter;
 import lombok.Setter;
 
-import java.util.HashMap;
-import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 @Data
@@ -221,7 +219,7 @@ public class Peer {
     }
 
     public String toString() {
-        return String.format("%s:%s,infoHash:%s", ip, port, ByteUtils.bytesToHexString(fileNodeId));
+        return String.format("%s:%s,infoHash:%s", ip, port, ByteUtils.bytes2HexString(fileNodeId));
     }
 
 }

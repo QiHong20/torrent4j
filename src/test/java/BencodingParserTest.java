@@ -74,7 +74,7 @@ public class BencodingParserTest {
 
         byte[] bytes = bitTorrent.getBytes();
 
-        System.out.println(ByteUtils.bytesToHexString(bytes));
+        System.out.println(ByteUtils.bytes2HexString(bytes));
     }
 
     @Test

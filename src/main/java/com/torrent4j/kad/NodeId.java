@@ -52,7 +52,7 @@ public class NodeId {
 
     @Override
     public String toString() {
-        return "0x" + ByteUtils.bytesToHexString(id);
+        return "0x" + ByteUtils.bytes2HexString(id);
     }
 
     @Override

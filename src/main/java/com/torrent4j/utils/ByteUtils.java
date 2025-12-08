@@ -2,9 +2,7 @@ package com.torrent4j.utils;
 
 import io.netty.buffer.ByteBuf;
 
-import java.util.Arrays;
 import java.util.HexFormat;
-import java.util.Random;
 
 public class ByteUtils {
     public static byte[] int2Bytes(int value, int byteCount) {
@@ -48,7 +46,7 @@ public class ByteUtils {
 //        }
 //    }
 
-    public static String bytesToHexString(byte[] bytes) {
+    public static String bytes2HexString(byte[] bytes) {
         StringBuilder hexString = new StringBuilder();
         for (byte b : bytes) {
             String hex = Integer.toHexString(0xFF & b);
