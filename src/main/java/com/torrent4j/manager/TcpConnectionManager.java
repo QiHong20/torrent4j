@@ -1,7 +1,5 @@
 package com.torrent4j.manager;
 
-import com.torrent4j.dht.model.Peer;
-import com.torrent4j.dht.model.PeerSessionManager;
 import com.torrent4j.handler.PeerHandshakeHandler;
 import io.netty.bootstrap.Bootstrap;
 import io.netty.bootstrap.ServerBootstrap;
@@ -69,7 +67,7 @@ public class TcpConnectionManager {
                     @Override
                     protected void initChannel(SocketChannel ch) {
                         ch.pipeline().addLast(
-                                new PeerHandshakeHandler(peerId)
+                                new PeerHandshakeHandler(peerId, true)
                         );
 
                     }
@@ -93,7 +91,7 @@ public class TcpConnectionManager {
                     @Override
                     protected void initChannel(SocketChannel ch) {
                         ch.pipeline().addLast(
-                                new PeerHandshakeHandler(peerId)
+                                new PeerHandshakeHandler(peerId, false)
 //                                ,new PeerMessageHandler()
                         );
                     }

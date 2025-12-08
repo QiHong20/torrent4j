@@ -1,5 +1,8 @@
 import com.torrent4j.dht.model.Peer;
-import com.torrent4j.manager.*;
+import com.torrent4j.manager.MetadataPieceManager;
+import com.torrent4j.manager.PeersConnectionManager;
+import com.torrent4j.manager.PieceManager;
+import com.torrent4j.manager.TcpConnectionManager;
 import com.torrent4j.utils.ByteUtils;
 import lombok.extern.slf4j.Slf4j;
 import org.junit.jupiter.api.Test;
@@ -26,8 +29,8 @@ public class PeerConnectionManagerTests {
         PeersConnectionManager peersConnectionManager = new PeersConnectionManager(peerId, 5000, tcpConnectionManager);
 //        peersConnectionManager.start();
         String fileInfoHash = "e2467cbf021192c241367b892230dc1e05c0580e";
-//        Peer peer = new Peer(ByteUtils.hex2Bytes(fileInfoHash), "192.168.3.32", 51413, "IPv4");
-        Peer peer = new Peer(ByteUtils.hex2Bytes(fileInfoHash), "192.168.3.53", 52045, "IPv4");
+        Peer peer = new Peer(ByteUtils.hex2Bytes(fileInfoHash), "192.168.2.39", 14194, "IPv4");
+//        Peer peer = new Peer(ByteUtils.hex2Bytes(fileInfoHash), "192.168.3.53", 52045, "IPv4");
         MetadataPieceManager metadataPieceManager = new MetadataPieceManager(fileInfoHash, "D://testDownload.torrent");
         peer.setMetadataPieceManager(metadataPieceManager);
         peersConnectionManager.connectToPeer(peer);
@@ -52,8 +55,9 @@ public class PeerConnectionManagerTests {
 
 //        peersConnectionManager.start();
         String fileInfoHash = "e2467cbf021192c241367b892230dc1e05c0580e";
-//        Peer peer = new Peer(ByteUtils.hex2Bytes(fileInfoHash), "192.168.3.32", 51413, "IPv4");
-        Peer peer = new Peer(ByteUtils.hex2Bytes(fileInfoHash), "192.168.3.53", 52045, "IPv4");
+//        Peer peer = new Peer(ByteUtils.hex2Bytes(fileInfoHash), "192.168.2.39", 51413, "IPv4");
+        Peer peer = new Peer(ByteUtils.hex2Bytes(fileInfoHash), "192.168.2.39", 21083, "IPv4");
+//        Peer peer = new Peer(ByteUtils.hex2Bytes(fileInfoHash), "192.168.3.53", 52045, "IPv4");
         MetadataPieceManager metadataPieceManager = new MetadataPieceManager(fileInfoHash, "D://testDownload.torrent");
         PieceManager pieceManager = new PieceManager(fileInfoHash, "D://testDownload");
         peer.setMetadataPieceManager(metadataPieceManager);

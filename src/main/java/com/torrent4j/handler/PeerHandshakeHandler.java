@@ -18,19 +18,21 @@ import java.util.Arrays;
 @Slf4j
 public class PeerHandshakeHandler extends ChannelInboundHandlerAdapter {
     private final byte[] peerId;
+    private final boolean isServer;
     //是否已发送握手消息
     private boolean handshakeSent = false;
     private boolean handshakeCompleted = false;
 
 
-    public PeerHandshakeHandler(byte[] peerId) {
+    public PeerHandshakeHandler(byte[] peerId, boolean isServer) {
         this.peerId = peerId;
+        this.isServer = isServer;
     }
 
     @Override
     public void channelActive(ChannelHandlerContext ctx) throws Exception {
         // 当作为客户端主动连接peer时，发送握手消息
-        if (!handshakeSent) {
+        if (!isServer && !handshakeSent) {
             this.sendHandshake(ctx);
             handshakeSent = true;
         }
@@ -45,7 +47,7 @@ public class PeerHandshakeHandler extends ChannelInboundHandlerAdapter {
             this.handleHandshake(ctx, buf);
            this. toMessageHandler(ctx);
         } else if (handshakeCompleted) {
-            this.   toMessageHandler(ctx);
+            this.toMessageHandler(ctx);
         } else {
             // 数据不完整，等待更多数据
             buf.resetReaderIndex();
@@ -90,14 +92,17 @@ public class PeerHandshakeHandler extends ChannelInboundHandlerAdapter {
 
         // 保留字节
 
-        buf.writeBytes(this.createExtensionData(ctx));
+        ByteBuf extensionData = this.createExtensionData(ctx);
+        byte[] bytes = ByteUtils.byteBuf2Bytes(extensionData);
+        buf.writeBytes(extensionData);
+
 
         // Info hash (20字节)
         buf.writeBytes(PeerSessionManager.getInfoHash(ctx.channel()));
 
         // Peer ID (20字节)
         buf.writeBytes(peerId);
-        log.info("发送握手消息: {}", ByteUtils.bytesToHexString(ByteUtils.byteBuf2Bytes(buf)));
+        log.info("发送握手消息: {},保留字节:{}", ByteUtils.bytesToHexString(ByteUtils.byteBuf2Bytes(buf)), ByteUtils.bytesToHexString(bytes));
         return buf;
 
     }
@@ -108,22 +113,25 @@ public class PeerHandshakeHandler extends ChannelInboundHandlerAdapter {
     private ByteBuf createExtensionData(ChannelHandlerContext ctx) {
 
         ByteBuf buf = ctx.alloc().buffer(8);
-        byte[] reservedBytes = new byte[8];
+        byte[] reserved = new byte[8];
 
         // 第5个字节（索引5）：设置第4位为1（0x10）表示支持扩展协议（BEP 10）
         //参考资料 https://www.bittorrent.org/beps/bep_0010.html
         // 这是Metadata交换的基础
-        reservedBytes[5] |= 0x10;  // 二进制：00010000
+        reserved[5] |= 0x10;  // 二进制：00010000
 
         // 第7个字节（索引7）：设置第0位为1（0x01）表示支持DHT（BEP 5）
         // 参考资料 https://www.bittorrent.org/beps/bep_0005.html
-        reservedBytes[7] |= 0x01;  // 二进制：00000001
+        reserved[7] |= 0x01;  // 二进制：00000001
         // Fast Extension（快速扩展）的主要目的是优化新加入的下载者（Peer）的下载启动速度，解决传统协议中“最初几分钟下载缓慢”的问题。
         // 参考资料 https://www.bittorrent.org/beps/bep_0006.html
-        reservedBytes[7] |= 0x04;  // 二进制：00010000
+        reserved[7] |= 0x04;  // 二进制：00010000
+
+
 
         // 将字节数组写入ByteBuf
-        buf.writeBytes(reservedBytes);
+        buf.writeBytes(reserved);
+
 
         return buf;
     }
@@ -178,6 +186,7 @@ public class PeerHandshakeHandler extends ChannelInboundHandlerAdapter {
         }
 
         log.info("握手成功! 协议: {}", protocol);
+        log.info("对方文件infohash : {}", ByteUtils.bytesToHexString(theirInfoHash));
         log.info("对方Peer ID: {}", ByteUtils.bytesToHexString(theirPeerId));
         log.info("对方地址: {}", ctx.channel().remoteAddress());
 

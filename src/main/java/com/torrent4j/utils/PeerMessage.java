@@ -8,7 +8,6 @@ import io.netty.buffer.Unpooled;
 import io.netty.channel.ChannelHandlerContext;
 import lombok.extern.slf4j.Slf4j;
 
-import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.Map;
@@ -23,8 +22,8 @@ public class PeerMessage {
         // 1.1 自定义 ut_metadata 子类型 ID（建议用 1/2/3，和主流客户端对齐）
         int utMetadataSubId = 3; // 适配 Transmission 常用的 3，也可动态协商
         // 1.2 客户端版本标识（可选，便于对方识别）
-//        String clientVersion = "Transmission 4.0.6";
-        String clientVersion = "123123";
+        String clientVersion = "Transmission 4.0.6";
+//        String clientVersion = "123123";
 
         // -------------------------- 2. 构建 BEP-10 扩展握手的 Bencode 字典 --------------------------
         // 遵循 BEP-10 规范：{"m": {"ut_metadata": 子类型ID}, "v": 客户端版本}
@@ -32,9 +31,6 @@ public class PeerMessage {
         Map<String, Integer> extMap = new HashMap<>();
         extMap.put("ut_metadata", utMetadataSubId); // 核心：声明支持 ut_metadata 扩展
 //        extMap.put("ut_pex", 1); // 核心：声明支持 ut_pex 扩展
-
-
-
 
         handshakeDict.put("e", 0);
         handshakeDict.put("m", extMap);
@@ -45,7 +41,7 @@ public class PeerMessage {
         handshakeDict.put("upload_only", 0);
         handshakeDict.put("v", clientVersion.getBytes(StandardCharsets.UTF_8));
         //TODO 端口
-        handshakeDict.put("yourip", new byte[]{(byte) 192, (byte) 168,3,53});
+//        handshakeDict.put("yourip", new byte[]{(byte) 192, (byte) 168,3,53});
 
         // 如果有metadata，则添加metadataSize
         Peer peer = PeerSessionManager.getPeer((ctx.channel()));
