@@ -3,6 +3,7 @@ import com.torrent4j.utils.ByteUtils;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 
@@ -87,6 +88,9 @@ public class BencodingParserTest {
             testEncoding();
             System.out.println("=== 编码测试通过 ===");
 
+            testEncodingAndDecoding();
+            System.out.println("=== 编解码测试通过 ===");
+
             // 测试完整流程
             testRoundTrip();
             System.out.println("=== 完整流程测试通过 ===");
@@ -94,6 +98,38 @@ public class BencodingParserTest {
         } catch (Exception e) {
             e.printStackTrace();
         }
+    }
+
+    @Test
+    public void testEncodingAndDecoding() {
+        assert Arrays.equals(BencodingParser.decode("4:spam".getBytes()).getData(), "4:spam".getBytes());
+        assert Arrays.equals(BencodingParser.decode("12:spamspamspam".getBytes()).getData(), "12:spamspamspam".getBytes());
+        assert Arrays.equals(BencodingParser.decode("0:".getBytes()).getData(), "0:".getBytes());
+
+
+        assert Arrays.equals(BencodingParser.decode("i42e".getBytes()).getData(), "i42e".getBytes());
+        assert Arrays.equals(BencodingParser.decode("i-123e".getBytes()).getData(), "i-123e".getBytes());
+        assert Arrays.equals(BencodingParser.decode("i0e".getBytes()).getData(), "i0e".getBytes());
+
+
+        BencodingParser.BEncodeElement decode = BencodingParser.decode("l4:spam4:eggse".getBytes());
+        assert Arrays.equals(decode.getData(), "l4:spam4:eggse".getBytes());
+
+
+        BencodingParser.BEncodeElement decode1 = BencodingParser.decode("li1ei2ee".getBytes());
+        assert Arrays.equals(decode1.getData(), "li1ei2ee".getBytes());
+
+
+        // 测试字典
+        BencodingParser.BEncodeElement decode2 = BencodingParser.decode("d3:cow3:moo4:spam4:eggse".getBytes());
+
+        assert Arrays.equals(decode2.getData(), "d3:cow3:moo4:spam4:eggse".getBytes());
+
+
+        // 测试嵌套结构
+        BencodingParser.BEncodeElement decode3 = BencodingParser.decode("d4:listli1ei2ee6:numberi42e4:text4:teste".getBytes());
+        assert Arrays.equals(decode3.getData(), "d4:listli1ei2ee6:numberi42e4:text4:teste".getBytes());
+
     }
 
     @Test

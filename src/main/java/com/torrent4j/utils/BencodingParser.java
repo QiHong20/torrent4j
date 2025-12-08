@@ -252,13 +252,17 @@ public class BencodingParser {
 
     private static ArrayBEncodeElement decodeList(InputStream input) throws IOException {
         List<BEncodeElement> list = new ArrayList<>();
+        ByteArrayOutputStream byteArrayOutputStream = new ByteArrayOutputStream();
+
         int firstByte = input.read();
         if (firstByte != 'l') {
             throw new IOException("Invalid bencoded data, expected 'l' but got: " + (char) firstByte);
         }
+        byteArrayOutputStream.write(firstByte);
+        int nextByte;
         while (true) {
             input.mark(1);
-            int nextByte = input.read();
+            nextByte = input.read();
             if (nextByte == -1) {
                 throw new EOFException("Unexpected end of list");
             }
@@ -268,7 +272,6 @@ public class BencodingParser {
             input.reset();
             list.add(decodeNext(input));
         }
-        ByteArrayOutputStream byteArrayOutputStream = new ByteArrayOutputStream();
 
         list.forEach(v -> {
             try {
@@ -277,21 +280,24 @@ public class BencodingParser {
                 throw new RuntimeException(e);
             }
         });
+        byteArrayOutputStream.write(nextByte);
         return new ArrayBEncodeElement(byteArrayOutputStream.toByteArray(), list);
 
     }
 
     private static DictBEncodeElement decodeDictionary(InputStream input) throws IOException {
+        ByteArrayOutputStream byteArrayOutputStream = new ByteArrayOutputStream();
 
         int firstByte = input.read();
         if (firstByte != 'd') {
             throw new IOException("Invalid bencoded data, expected 'd' but got: " + (char) firstByte);
         }
         Map<StringBEncodeElement, BEncodeElement> dict = new LinkedHashMap<>();
-
+        byteArrayOutputStream.write(firstByte);
+        int nextByte;
         while (true) {
             input.mark(1);
-            int nextByte = input.read();
+            nextByte = input.read();
             if (nextByte == -1) {
                 throw new EOFException("Unexpected end of dictionary");
             }
@@ -312,7 +318,6 @@ public class BencodingParser {
             }
 
         }
-        ByteArrayOutputStream byteArrayOutputStream = new ByteArrayOutputStream();
         dict.forEach((k, v) -> {
             try {
                 byteArrayOutputStream.write(k.getData());
@@ -323,6 +328,7 @@ public class BencodingParser {
         });
 
 
+        byteArrayOutputStream.write(nextByte);
         return new DictBEncodeElement(
                 byteArrayOutputStream.toByteArray(),
                 dict);
