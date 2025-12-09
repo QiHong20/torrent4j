@@ -48,7 +48,6 @@ public class MetadataInfo {
      * @param pieceIndex piece索引
      */
     public byte[] getPieceSha1(int pieceIndex) {
-        //TODO 待确认
         return Arrays.copyOfRange(pieces, pieceIndex * 20, (pieceIndex + 1) * 20);
     }
 

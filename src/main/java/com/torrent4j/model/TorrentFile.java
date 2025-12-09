@@ -126,10 +126,10 @@ public class TorrentFile {
 
         // 定位
 
-        long fileSeek = this.begin > pieceBeginInTotal ? 0 : (int) (pieceBeginInTotal - this.begin);
+        long fileSeek = this.begin > pieceBeginInTotal ? 0 :  (pieceBeginInTotal - this.begin);
 
         //可能一部分是该文件。另一部分是下一个文件
-        int pieceOffset = this.begin > pieceBeginInTotal ? (int) (this.begin - pieceBeginInTotal) : 0;
+        int pieceOffset = Math.toIntExact(this.begin > pieceBeginInTotal ? (this.begin - pieceBeginInTotal) : 0);
         int len = (int) (Math.min(this.end, pieceEndInTotal) - Math.max(pieceBeginInTotal, this.begin));
         raf.seek(fileSeek);
         raf.write(piece.getData(), pieceOffset, len);

@@ -182,7 +182,6 @@ public class PeerMessageHandler extends SimpleChannelInboundHandler<ByteBuf> {
                 log.info("复位后 buf 引用计数: {}", buf.refCnt()); // 打印计数
                 break;
             }
-            log.info("收到一条peer消息--------------------------------------------------");
 
             // 读取消息类型
             byte messageType = buf.readByte();
@@ -425,8 +424,8 @@ public class PeerMessageHandler extends SimpleChannelInboundHandler<ByteBuf> {
         if (requestPieceMessages != null) {
             this.cachedRequestDataList.addAll(requestPieceMessages);
         }
-
-        if (this.cachedRequestDataList.size() > 8 || (requestPieceMessages == null && !this.cachedRequestDataList.isEmpty())) {
+        //如果是估计是最后一次，也直接发送
+        if (this.cachedRequestDataList.size() > 8 || (!this.cachedRequestDataList.isEmpty()&&peer.getPieceManager().getMetadataInfo().getPieceCount() - peer.getPieceManager().getDownloadedPieces().get() <= 1)) {
 
             this.cachedRequestDataList.forEach(ctx::write);
             this.cachedRequestDataList.clear();

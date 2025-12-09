@@ -4,6 +4,7 @@ import lombok.Getter;
 import lombok.Setter;
 
 import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * piece对象
@@ -35,7 +36,7 @@ public class Piece {
     /**
      * block 已经请求的map
      */
-    private final Map<Integer, Integer> blockRequestedMap = new HashMap<>();
+    private final Map<Integer, Integer> blockRequestedMap = new ConcurrentHashMap<>();
 
     /**
      * 获取一个下载的块索引
@@ -56,19 +57,26 @@ public class Piece {
         }
         return null;
     }
-
-    /**
-     * 二次尝试，
-     */
-    public synchronized Integer getNextDownloadBlockIndexRetry() {
-        if (this.isComplete()) {
-            return null;
+    public synchronized  void setBlockRequesting(Integer blockIndex) {
+        if (!blockRequestedMap.containsKey(blockIndex)) {
+            blockRequestedMap.put(blockIndex, 0);
+        }else{
+            blockRequestedMap.put(blockIndex, blockRequestedMap.get(blockIndex) + 1);
         }
-        //未找到没有的则从blockRequestedMap 中获取最小获取次数的块索引
-        Integer key = Collections.min(blockRequestedMap.entrySet(), Comparator.comparingInt(Map.Entry::getValue)).getKey();
-        blockRequestedMap.put(key, blockRequestedMap.get(key) + 1);
-        return key;
     }
+
+//    /**
+//     * 二次尝试，
+//     */
+//    public synchronized Integer getNextDownloadBlockIndexRetry() {
+//        if (this.isComplete()) {
+//            return null;
+//        }
+//        //未找到没有的则从blockRequestedMap 中获取最小获取次数的块索引
+//        Integer key = Collections.min(blockRequestedMap.entrySet(), Comparator.comparingInt(Map.Entry::getValue)).getKey();
+//        blockRequestedMap.put(key, blockRequestedMap.get(key) + 1);
+//        return key;
+//    }
 
     /**
      * 返回完成度

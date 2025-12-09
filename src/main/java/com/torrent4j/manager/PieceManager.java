@@ -51,6 +51,7 @@ public class PieceManager {
     /**
      * 已下载的分片数量
      */
+    @Getter
     private AtomicInteger downloadedPieces;
     /**
      * 正在请求的分片
@@ -148,7 +149,6 @@ public class PieceManager {
     public synchronized void selectActivePieces() {
         for (int i = 0; i < metadataInfo.getPieceCount(); i++) {
             if (!havePieces.get(i) && !requestedPieces.get(i)) {
-                requestedPieces.set(i);
 
                 Piece piece = new Piece(i, PeerMessage.calculatePieceActualLength(i, metadataInfo.getPieceLength(), metadataInfo.getTotalLength()));
                 activePieces.put(i, piece);
@@ -162,7 +162,6 @@ public class PieceManager {
 
 
     private void onPieceCompleted(int pieceIndex) {
-        //TODO 校验piece 数据
         Piece piece = activePieces.get(pieceIndex);
 
         if (!piece.verifyHash(metadataInfo.getPieceSha1(pieceIndex))) {
@@ -217,7 +216,8 @@ public class PieceManager {
         // 这里实现分片数据组装和验证
 
         Piece piece = activePieces.get(pieceIndex);
-        log.info("收到分片 {} 的块数据, 偏移: {}, 大小: {},第{}块,{}%", pieceIndex, offset, data.length, offset / (16 * 1024), piece.getCompletedRate() * 100);
+        int blockIndex = offset / (16 * 1024);
+        log.debug("收到分片 {} 的块数据, 偏移: {}, 大小: {},第{}/{}块,{}%", pieceIndex, offset, data.length, blockIndex+1,metadataInfo.getPieceLength()/(16 * 1024), piece.getCompletedRate() * 100);
         piece.storeBlock(offset, data);
         if (piece.isComplete()) {
             this.onPieceCompleted(pieceIndex);
@@ -284,11 +284,14 @@ public class PieceManager {
                 }
                 Integer nextDownloadBlockIndex = piece.getNextDownloadBlockIndex();
                 if (nextDownloadBlockIndex == null) break;
-                peer.onRequestPieceBlock(piece.getIndex(), nextDownloadBlockIndex);
-                log.info("请求分片块: pieceIndex: {}, blockIndex: {}", piece.getIndex(), nextDownloadBlockIndex);
-                bufList.add(PeerMessage.createRequestPieceMessage(piece.getIndex(), nextDownloadBlockIndex, peer.getMetaInfo().getTotalLength(), peer.getMetaInfo().getPieceLength()));
-                if (peer.getRestPieceBlockRequestCount() <= 0) {
-                    break;
+                if (peer.getRestPieceBlockRequestCount() <= 0 ) {
+                    //直接返回
+                    return bufList;
+                }else{
+                    piece.setBlockRequesting(nextDownloadBlockIndex);
+                    peer.onRequestPieceBlock(piece.getIndex(), nextDownloadBlockIndex);
+                    log.info("请求分片块: pieceIndex: {}, blockIndex: {}", piece.getIndex(), nextDownloadBlockIndex);
+                    bufList.add(PeerMessage.createRequestPieceMessage(piece.getIndex(), nextDownloadBlockIndex, peer.getMetaInfo().getTotalLength(), peer.getMetaInfo().getPieceLength()));
                 }
             }
 
