@@ -21,8 +21,7 @@ public class PeersConnectionManager {
 
     private final TcpConnectionManager tcpConnectionManager;
     @Getter
-    @Setter
-    private Task task;
+    private final Task task;
 
 //    private final List<Peer> peerList = Collections.synchronizedList(new ArrayList<>());
 
@@ -48,7 +47,8 @@ public class PeersConnectionManager {
     /**
      *
      */
-    protected PeersConnectionManager( TcpConnectionManager tcpConnectionManager) {
+    protected PeersConnectionManager( Task task,TcpConnectionManager tcpConnectionManager) {
+        this.task = task;
         this.tcpConnectionManager = tcpConnectionManager;
 
     }

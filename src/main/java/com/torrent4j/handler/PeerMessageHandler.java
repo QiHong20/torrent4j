@@ -49,6 +49,8 @@ public class PeerMessageHandler extends SimpleChannelInboundHandler<ByteBuf> {
             ctx.write(PeerMessage.createMetadataHandshakeMessage(ctx));
             metadataHandshakeCount.incrementAndGet();
         }
+
+
         if (PeerSessionManager.getPeer(ctx.channel()).getPeerExtendedSupportInfo().getSupportFastExtension()) {
             log.info("发送haveNone message");
             ctx.write(PeerMessage.createHaveNoneMessage());
@@ -247,6 +249,9 @@ public class PeerMessageHandler extends SimpleChannelInboundHandler<ByteBuf> {
                 int pieceIndex = ByteBuffer.wrap(payload).getInt();
                 log.info("对方拥有分片: {}", pieceIndex);
 //                pieceManager.markPieceAvailable(pieceIndex);
+
+                //TODO 本地没有则发送Interested消息
+
             }
 
             case 5 -> { // bitfield
@@ -258,15 +263,18 @@ public class PeerMessageHandler extends SimpleChannelInboundHandler<ByteBuf> {
             }
             //request 6 - 请求
             case 6 -> {
+                log.info("收到request消息");
 
             }
             // piece 7
             case 7 -> {
+                log.info("收到piece7消息");
                 this.handlePieceMessage(ctx, payload);
                 this.pushNewRequestPieceMessage(ctx);
             }
             //cancel 8
             case 8 -> {
+                log.info("收到cancel消息");
 
             }
             //Peers supporting the DHT set the last bit of the 8-byte reserved flags exchanged in the BitTorrent protocol handshake. Peer receiving a handshake indicating the remote peer supports the DHT should send a PORT message. It begins with byte 0x09 and has a two byte payload containing the UDP port of the DHT node in network byte order. Peers that receive this message should attempt to ping the node on the received port and IP address of the remote peer. If a response to the ping is recieved, the node should attempt to insert the new contact information into their routing table according to the usual rules.

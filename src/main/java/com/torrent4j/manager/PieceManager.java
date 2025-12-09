@@ -89,17 +89,17 @@ public class PieceManager {
 
 
     @Getter
-    @Setter
-    private Task task;
+    private final Task task;
 
-    protected PieceManager(String infoHash, File savePathFile) {
+    protected PieceManager(Task task, String infoHash, File savePathFile) {
         this.infoHashBytes = ByteUtils.hex2Bytes(infoHash);
         this.savePath = savePathFile;
+        this.task = task;
         this.activePieces = new ConcurrentHashMap<>();
     }
 
-    protected PieceManager(String infoHash, String savePath) {
-        this(infoHash, new File(savePath));
+    protected PieceManager(Task task, String infoHash, String savePath) {
+        this(task, infoHash, new File(savePath));
     }
 
     /**
@@ -128,18 +128,22 @@ public class PieceManager {
             //校验完成
             this.verifyed.set(true);
             this.task.getPeersConnectionManager().broadcastMessage(PeerMessage.createBitfieldMessage(this.havePieces), v -> {
+                log.info("发送bitfield 消息");
                 //已经握手成功的
                 return v.getIsHandShakeDone().get();
             });
             if (Objects.equals(metadataInfo.getPieceCount(), this.downloadedPieces.intValue())) {
+                log.info("发送haveAll message");
                 this.task.getPeersConnectionManager().broadcastMessage(PeerMessage.createHaveAllMessage(), v -> {
                     //已经握手成功的&& metadata扩展握手成功的
                     return v.getIsHandShakeDone().get() && v.getIsMetadataHandShakeDone().get();
                 });
             }
-
-
-
+            log.info("发送unchoke message");
+            this.task.getPeersConnectionManager().broadcastMessage(PeerMessage.createUnchokeMessage(), v -> {
+                //已经握手成功的&& metadata扩展握手成功的
+                return v.getIsHandShakeDone().get();
+            });
 
         });
 

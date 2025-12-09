@@ -43,22 +43,22 @@ public class Task {
 //    }
 
     public Task(String infoHash, File savePath) {
-        this.metadataPieceManager = new MetadataPieceManager(infoHash, new File(savePath, infoHash + ".torrent"));
+        this.metadataPieceManager = new MetadataPieceManager(this, infoHash, new File(savePath, infoHash + ".torrent"));
         this.infoHash = infoHash;
-        this.pieceManager = new PieceManager(infoHash, savePath);
+        this.pieceManager = new PieceManager(this, infoHash, savePath);
     }
 
     public Task(File torrentFile, File savePath) {
         this.metadataInfo = new MetadataInfo(torrentFile);
         this.infoHash = this.metadataInfo.getInfoHashHex();
-        this.metadataPieceManager = new MetadataPieceManager(infoHash, new File(savePath, infoHash + ".torrent"));
-        this.pieceManager = new PieceManager(infoHash, savePath);
+        this.metadataPieceManager = new MetadataPieceManager(this, infoHash, new File(savePath, infoHash + ".torrent"));
+        this.pieceManager = new PieceManager(this, infoHash, savePath);
         this.pieceManager.init(this.metadataInfo);
     }
 
     public void initPeerManager(TcpConnectionManager tcpConnectionManager) {
 
-        this.peersConnectionManager = new PeersConnectionManager(tcpConnectionManager);
+        this.peersConnectionManager = new PeersConnectionManager(this, tcpConnectionManager);
 
     }
 

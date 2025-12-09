@@ -37,8 +37,8 @@ public class MetadataPieceManager {
      */
     @Getter
     private final int pieceSize = 16 * 1024;
-    @Setter
-    private Task task;
+    @Getter
+    private final Task task;
 
 //    /**
 //     * piece索引和peerId => 尝试次数
@@ -70,14 +70,15 @@ public class MetadataPieceManager {
     @Setter
     private MetadataInfo metadataInfo;
 
-    protected MetadataPieceManager(String infoHash, File savePath) {
+    protected MetadataPieceManager(Task task, String infoHash, File savePath) {
         this.infoHash = infoHash;
         this.savePath = savePath;
+        this.task = task;
         //判断是否已存在。有的话则调用setMetadataSize 方法初始化
     }
 
-    protected MetadataPieceManager(String infoHash, String savePath) {
-        this(infoHash, new File(savePath));
+    protected MetadataPieceManager(Task task, String infoHash, String savePath) {
+        this(task, infoHash, new File(savePath));
     }
 
 

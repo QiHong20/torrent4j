@@ -52,7 +52,7 @@ public class Peer {
      */
     private Long lastReceiveTime;
     /**
-     *  网络交互连接
+     * 网络交互连接
      */
     private Channel channel;
 
@@ -121,6 +121,7 @@ public class Peer {
     public void onCompleteRequestPieceBlock(int pieceIndex, int blockIndex) {
         pieceBlockRequestTimestampMap.remove((long) pieceIndex << 32 | blockIndex);
     }
+
     public void checkPieceBlockRequestTimeout() {
         pieceBlockRequestTimestampMap.entrySet().removeIf(entry -> {
             long timestamp = entry.getValue();
@@ -133,7 +134,7 @@ public class Peer {
      */
     public int getRestPieceBlockRequestCount() {
 
-        int size = 16-pieceBlockRequestTimestampMap.size();
+        int size = 16 - pieceBlockRequestTimestampMap.size();
         return size > 0 ? size : 0;
     }
 
@@ -142,7 +143,7 @@ public class Peer {
             return metadataPieceManager.getMetadataInfo();
         }
 
-        if (pieceManager != null&& pieceManager.getMetadataInfo() != null) {
+        if (pieceManager != null && pieceManager.getMetadataInfo() != null) {
             return pieceManager.getMetadataInfo();
         }
         return null;
@@ -191,6 +192,21 @@ public class Peer {
 
     public String toString() {
         return String.format("%s:%s,infoHash:%s", ip, port, ByteUtils.bytes2HexString(fileNodeId));
+    }
+
+    /**
+     * 发送初始化消息 fast扩展 bitfield unchoke interested
+     */
+    public void sendInitMessage() {
+        //TODO 发送bitfield消息
+
+        //TODO 发送fast扩展消息 have none / have all
+
+        //TODO 自身有数据则unchoke
+
+        //TODO 对方有没有的数据则发送interested
+
+
     }
 
 }
