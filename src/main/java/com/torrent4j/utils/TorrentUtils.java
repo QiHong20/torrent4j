@@ -10,6 +10,7 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.BitSet;
 import java.util.List;
@@ -202,14 +203,14 @@ public class TorrentUtils {
             countDownLatch.await(5, TimeUnit.MINUTES);
             log.info("校验结束");
 
-//            List<Integer> haveDataPieceList = new ArrayList<>();
-//            haveDataPiece.drainTo(haveDataPieceList, Integer.MAX_VALUE);
+            List<Integer> haveDataPieceList = new ArrayList<>();
+            haveDataPiece.drainTo(haveDataPieceList, Integer.MAX_VALUE);
 
-            log.info("校验成功的piece有{}/{}个", haveDataPiece.size(), metadataInfo.getPieceCount());
+            log.info("校验成功的piece有{}/{}个", haveDataPieceList.size(), metadataInfo.getPieceCount());
             FileVerifyResult result = new FileVerifyResult();
             BitSet havePieces = new BitSet(metadataInfo.getPieceCount());
-            result.setDownloadedPieces(new AtomicInteger(haveDataPiece.size()));
-            for (Integer i : haveDataPiece) {
+            result.setDownloadedPieces(new AtomicInteger(haveDataPieceList.size()));
+            for (Integer i : haveDataPieceList) {
                 havePieces.set(i);
             }
 
