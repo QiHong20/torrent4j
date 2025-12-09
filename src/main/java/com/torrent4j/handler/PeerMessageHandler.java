@@ -129,6 +129,7 @@ public class PeerMessageHandler extends SimpleChannelInboundHandler<ByteBuf> {
         }
 
         if (peer.getMetaInfo() == null) {
+
             List<ByteBuf> requestMetadataPieceMessages = peer.getMetadataPieceManager().getRequestMetadataPieceMessages(peer);
 
             for (ByteBuf byteBuf : requestMetadataPieceMessages) {
@@ -302,7 +303,7 @@ public class PeerMessageHandler extends SimpleChannelInboundHandler<ByteBuf> {
             case 20 -> {
                 //扩展协议 metadata
                 //参考资料https://www.bittorrent.org/beps/bep_0010.html
-                byte subType = payload[0];
+                int subType = payload[0];
                 byte[] data = new byte[payload.length - 1];
                 System.arraycopy(payload, 1, data, 0, data.length);
                 switch (subType) {
@@ -322,7 +323,7 @@ public class PeerMessageHandler extends SimpleChannelInboundHandler<ByteBuf> {
                     default:
                         Peer peer = PeerSessionManager.getPeer(ctx.channel());
                         //我方的metadata消息类型
-                        if (Objects.equals(subType, (byte) 3)) {
+                        if (Objects.equals(subType, 3)) {
                             List<ByteBuf> byteBufList = peer.getMetadataPieceManager().handleReceivedMetadataDataMessage(peer, data);
                             if (byteBufList != null) {
                                 for (ByteBuf buf : byteBufList) {
@@ -331,9 +332,10 @@ public class PeerMessageHandler extends SimpleChannelInboundHandler<ByteBuf> {
                                 ctx.flush();
                             }
                             this.pushNewRequestPieceMessage(ctx);
-                        } else if (Objects.equals(subType, peer.getUtPex())) {
+                        } /*else if (Objects.equals(subType, peer.getMetadataExtendInfo().getUtPex())) {
+                            log.info("收到utPex消息");
                             //处理utPex
-                        } else {
+                        } */ else {
                             log.info("未知metadata消息类型: {}", subType);
                         }
                         break;
@@ -406,7 +408,7 @@ public class PeerMessageHandler extends SimpleChannelInboundHandler<ByteBuf> {
         buffer.get(blockData);
 
         Peer peer = PeerSessionManager.getPeer(ctx.channel());
-        peer.completePieceBlock(pieceIndex, offset / (16 * 1024));
+        peer.onCompleteRequestPieceBlock(pieceIndex, offset / (16 * 1024));
         peer.getPieceManager().onBlockReceived(pieceIndex, offset, blockData);
 
 

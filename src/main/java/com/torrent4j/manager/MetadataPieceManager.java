@@ -108,21 +108,26 @@ public class MetadataPieceManager {
     public List<ByteBuf> getRequestMetadataPieceMessages(Peer peer) {
 
         //TODO 维护一个动态的请求队列，避免重复请求
+        //尝试初始化metadataSize
+        if (metadataInfo == null && this.metadataSize < 0) {
+            if (peer.getMetadataExtendInfo().getMetadataSize() > 0) {
+                this.setMetadataSize(peer.getMetadataExtendInfo().getMetadataSize());
+            }
+        }
         //目前先简单的顺序获取
         List<MetadataPieceInfo> list = new java.util.ArrayList<>(pieceIndex2Info.values().stream().filter(v -> !v.isComplete()).toList());
         list.sort(Comparator.comparingInt(a -> a.getDownloadCount().intValue()));
         List<ByteBuf> byteBufList = new ArrayList<>();
-        if (peer.getUtMetadata() <= 0) {
+        if (peer.getMetadataExtendInfo().getUtMetadata() <= 0) {
             return byteBufList;
         }
-        for (int i = 0; i < Math.min(peer.getReqq(), list.size()); i++) {
-//        for (int i = 0; i < Math.min(peer.getReqq(), 1); i++) {
+        for (int i = 0; i < Math.min(peer.getMetadataExtendInfo().getReqq(), list.size()); i++) {
             MetadataPieceInfo metadataPieceInfo = list.get(i);
             metadataPieceInfo.getDownloadCount().incrementAndGet();
-            ByteBuf metadataPieceRequestMessage = PeerMessage.createMetadataPieceRequestMessage(peer.getUtMetadata(), metadataPieceInfo.getPieceIndex());
+            ByteBuf metadataPieceRequestMessage = PeerMessage.createMetadataPieceRequestMessage(peer.getMetadataExtendInfo().getUtMetadata(), metadataPieceInfo.getPieceIndex());
             byteBufList.add(metadataPieceRequestMessage);
         }
-        log.info("请求 Metadata piece: {}", byteBufList.size());
+        log.info("请求 Metadata piece 数量: {}", byteBufList.size());
         return byteBufList;
     }
 

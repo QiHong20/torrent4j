@@ -1,13 +1,13 @@
 package com.torrent4j.dht.model;
 
-import com.torrent4j.manager.MetadataPieceManager;
-import com.torrent4j.utils.Bencoding;
+import com.torrent4j.model.PeerExtendedSupportInfo;
+import com.torrent4j.utils.BencodingParser;
 import io.netty.channel.Channel;
 import io.netty.util.AttributeKey;
 import lombok.extern.slf4j.Slf4j;
 
+import java.nio.charset.StandardCharsets;
 import java.util.BitSet;
-import java.util.Map;
 
 @Slf4j
 public class PeerSessionManager {
@@ -57,7 +57,7 @@ public class PeerSessionManager {
      */
     public static void initExtensionSupport(Channel channel, byte[] extensionsBytes) {
         Peer peer = channel.attr(Keys.SESSION).get();
-        peer.setPeerExtendedSupportInfo(new Peer.PeerExtendedSupportInfo(extensionsBytes));
+        peer.setPeerExtendedSupportInfo(new PeerExtendedSupportInfo(extensionsBytes));
     }
 
     /**
@@ -77,46 +77,35 @@ public class PeerSessionManager {
      * 处理Metadata握手消息
      */
     public static void handleMetadataHandShake(Channel channel, byte[] data) {
-        Object decode = Bencoding.decode(data);
-        log.info("收到Metadata消息: {}", decode);
+        BencodingParser.BEncodeElement decode = BencodingParser.decode(data);
+        log.info("收到Metadata消息: ");
         Peer peer = getPeer(channel);
 
-        //TODO peer的metadata信息保存
+        // peer的metadata信息保存
+        if (decode instanceof BencodingParser.DictBEncodeElement dictBEncodeElement) {
 
-        MetadataPieceManager metadataPieceManager = peer.getMetadataPieceManager();
 
-        if (decode instanceof Map map) {
+            Integer e = BencodingParser.getInt(dictBEncodeElement, "e");
+            peer.getMetadataExtendInfo().setE(e);
+            log.info("peer 加密类型={}", e);
 
-            if (map.containsKey("e")) {
+            peer.getMetadataExtendInfo().setV(BencodingParser.getString(dictBEncodeElement, "v", StandardCharsets.UTF_8));
+            log.info("peer v={}", peer.getMetadataExtendInfo().getV());
+            peer.getMetadataExtendInfo().setMetadataSize(BencodingParser.getInt(dictBEncodeElement, "metadata_size"));
 
-                Integer e = Bencoding.getMapInt(map, "e");
-                log.info("peer 加密类型={}", e);
+            log.info("peer metadata_size={}", peer.getMetadataExtendInfo().getMetadataSize());
+
+            peer.getMetadataExtendInfo().setReqq(BencodingParser.getInt(dictBEncodeElement, "reqq"));
+            log.info("peer reqq={}", peer.getMetadataExtendInfo().getReqq());
+
+            if (dictBEncodeElement.get("m") instanceof BencodingParser.DictBEncodeElement mDictBEncodeElement) {
+
+                peer.getMetadataExtendInfo().setUtMetadata(BencodingParser.getInt(mDictBEncodeElement, "ut_metadata"));
+                log.info("peer utMetadata={}", peer.getMetadataExtendInfo().getUtMetadata());
+
+                peer.getMetadataExtendInfo().setUtPex(BencodingParser.getInt(mDictBEncodeElement, "ut_pex"));
+                log.info("peer utPex={}", peer.getMetadataExtendInfo().getUtPex());
             }
-
-
-            if (map.containsKey("v")) {
-
-                byte[] v = Bencoding.getMapBytes(map, "v");
-                if (v != null) {
-                    log.info("peer v is ={}", new String(v));
-                }
-            }
-            if (map.containsKey("metadata_size")) {
-
-                metadataPieceManager.setMetadataSize(Bencoding.getMapInt(map, "metadata_size"));
-            }
-            if (map.containsKey("reqq")) {
-                peer.setReqq(Integer.parseInt(((Map<?, ?>) decode).get("reqq").toString()));
-            }
-            if (map.containsKey("m")) {
-                Object m = map.get("m");
-                if (m instanceof Map<?, ?> mMap) {
-                    if (mMap.containsKey("ut_metadata")) {
-                        peer.setUtMetadata((byte) Integer.parseInt(mMap.get("ut_metadata").toString()));
-                    }
-                }
-            }
-
         }
     }
 

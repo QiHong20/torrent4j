@@ -77,7 +77,7 @@ public class PeerMessage {
     /**
      * 创建 Metadata 分片请求
      */
-    public static ByteBuf createMetadataPieceRequestMessage(byte utMetadata, int pieceIndex) {
+    public static ByteBuf createMetadataPieceRequestMessage(int utMetadata, int pieceIndex) {
 
         // -------------------------- 1. 构建请求的 Bencode 数据（BEP-9 规范） --------------------------
         //组装请求数据 参考资料 https://www.bittorrent.org/beps/bep_0009.html

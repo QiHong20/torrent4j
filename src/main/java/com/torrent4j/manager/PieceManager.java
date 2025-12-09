@@ -257,7 +257,7 @@ public class PieceManager {
                 }
                 Integer nextDownloadBlockIndex = piece.getNextDownloadBlockIndex();
                 if (nextDownloadBlockIndex == null) break;
-                peer.requestPieceBlock(piece.getIndex(), nextDownloadBlockIndex);
+                peer.onRequestPieceBlock(piece.getIndex(), nextDownloadBlockIndex);
                 log.info("请求分片块: pieceIndex: {}, blockIndex: {}", piece.getIndex(), nextDownloadBlockIndex);
                 bufList.add(PeerMessage.createRequestPieceMessage(piece.getIndex(), nextDownloadBlockIndex, peer.getMetaInfo().getTotalLength(), peer.getMetaInfo().getPieceLength()));
                 if (peer.getRestPieceBlockRequestCount() <= 0) {
