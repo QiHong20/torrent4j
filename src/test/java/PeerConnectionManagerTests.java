@@ -75,6 +75,7 @@ public class PeerConnectionManagerTests {
     @Test
     public void downloadAllFromOnePeerAndTorrentFile() throws InterruptedException {
         MetadataInfo metadataInfo = new MetadataInfo("D://testDownload.torrent");
+//        MetadataInfo metadataInfo = new MetadataInfo("D://testMulti.torrent");
 
         byte[] peerId = new byte[20];
         Random random = new Random();

@@ -71,7 +71,7 @@ public class MetadataInfo {
                 // 单文件模式
                 this.isSingleFile = true;
                 this.totalLength = BencodingParser.getLong(this.metadata, "length");
-                this.files = Collections.singletonList(new TorrentFile(this.name, this.totalLength));
+                this.files = Collections.singletonList(new TorrentFile(this.name, this.totalLength, 0));
             } else {
                 // 多文件模式
                 this.isSingleFile = false;
@@ -112,7 +112,7 @@ public class MetadataInfo {
                     // 单文件模式
                     this.isSingleFile = true;
                     this.totalLength = BencodingParser.getLong(info, "length");
-                    this.files = Collections.singletonList(new TorrentFile(name, totalLength));
+                    this.files = Collections.singletonList(new TorrentFile(name, totalLength, 0));
                 } else {
                     // 多文件模式
                     this.isSingleFile = false;
@@ -131,13 +131,13 @@ public class MetadataInfo {
 
     private byte[] calculateInfoHash(byte[] data) throws IOException {
 
-            // 计算SHA1哈希
-            try {
-                java.security.MessageDigest digest = java.security.MessageDigest.getInstance("SHA-1");
-                return digest.digest(data);
-            } catch (java.security.NoSuchAlgorithmException e) {
-                throw new IOException("SHA-1 algorithm not available", e);
-            }
+        // 计算SHA1哈希
+        try {
+            java.security.MessageDigest digest = java.security.MessageDigest.getInstance("SHA-1");
+            return digest.digest(data);
+        } catch (java.security.NoSuchAlgorithmException e) {
+            throw new IOException("SHA-1 algorithm not available", e);
+        }
 
 
     }
@@ -147,12 +147,10 @@ public class MetadataInfo {
 
         List<BencodingParser.BEncodeElement> filesData = BencodingParser.getList(info, "files");
 
+        long begin = 0;
         for (BencodingParser.BEncodeElement fileData : filesData) {
             if (fileData instanceof BencodingParser.DictBEncodeElement fileDataDict) {
-
                 long length = BencodingParser.getLong(fileDataDict, "length");
-
-
                 List<BencodingParser.BEncodeElement> path1 = BencodingParser.getList(fileDataDict, "path");
                 List<String> path2 = path1.stream().map(v -> {
                     if (v instanceof BencodingParser.StringBEncodeElement stringBEncodeElement) {
@@ -161,7 +159,8 @@ public class MetadataInfo {
                         throw new RuntimeException("未解析出来");
                     }
                 }).toList();
-                fileList.add(new TorrentFile(path2, length));
+                fileList.add(new TorrentFile(path2, length, begin));
+                begin += length;
             }
 
 

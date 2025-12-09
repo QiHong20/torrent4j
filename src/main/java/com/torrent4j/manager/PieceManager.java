@@ -4,6 +4,7 @@ import com.torrent4j.dht.model.Peer;
 import com.torrent4j.model.MetadataInfo;
 import com.torrent4j.model.Piece;
 import com.torrent4j.model.Task;
+import com.torrent4j.model.TorrentFile;
 import com.torrent4j.utils.ByteUtils;
 import com.torrent4j.utils.PeerMessage;
 import io.netty.buffer.ByteBuf;
@@ -16,6 +17,9 @@ import java.util.ArrayList;
 import java.util.BitSet;
 import java.util.List;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
@@ -58,12 +62,24 @@ public class PieceManager {
      *
      * 文件保存位置
      */
+    @Getter
     private final File savePath;
 
     /**
      * 最大同时请求的分片数量
      */
     private final int MAX_ACTIVE_PIECES = 16;
+
+
+    /**
+     * 单线程池 用于文件的写入
+     */
+    private final ExecutorService singleThreadPool = Executors.newSingleThreadExecutor();
+    /**
+     * 已完成的分片
+     */
+    private final LinkedBlockingQueue<Piece> completedPieces = new LinkedBlockingQueue<>(100);
+
 
     @Getter
     @Setter
@@ -72,7 +88,6 @@ public class PieceManager {
     public PieceManager(String infoHash, File savePathFile) {
         this.infoHashBytes = ByteUtils.hex2Bytes(infoHash);
         this.savePath = savePathFile;
-
         this.activePieces = new ConcurrentHashMap<>();
     }
 
@@ -141,6 +156,36 @@ public class PieceManager {
         log.info("分片 {}/{} 下载完成! ({}%%)\n",
                 downloadedPieces.get(), metadataInfo.getPieceCount(),
                 (downloadedPieces.get() * 100) / metadataInfo.getPieceCount());
+
+        try {
+            completedPieces.put(piece);
+            singleThreadPool.execute(this::checkPiecesFlush);
+        } catch (InterruptedException e) {
+            throw new RuntimeException(e);
+        }
+    }
+
+    private void checkPiecesFlush() {
+        if (!(completedPieces.size() >= 16)) {
+            return;
+        }
+        List<Piece> pieces = new ArrayList<>();
+        completedPieces.drainTo(pieces, 100);
+        //将piece批量写入
+        List<TorrentFile> files = this.metadataInfo.getFiles();
+
+        files.forEach(file -> {
+            pieces.forEach(v -> {
+                try {
+                    file.writePieceData(v, this);
+                } catch (Exception e) {
+                    log.error("写入文件失败!", e);
+
+                }
+            });
+
+        });
+
 
     }
 
