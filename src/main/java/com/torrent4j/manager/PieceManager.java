@@ -7,6 +7,7 @@ import com.torrent4j.model.Task;
 import com.torrent4j.model.TorrentFile;
 import com.torrent4j.utils.ByteUtils;
 import com.torrent4j.utils.PeerMessage;
+import com.torrent4j.utils.TorrentUtils;
 import io.netty.buffer.ByteBuf;
 import lombok.Getter;
 import lombok.Setter;
@@ -20,6 +21,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
@@ -72,13 +74,17 @@ public class PieceManager {
 
 
     /**
-     * 单线程池 用于文件的写入
+     * 单线程池 用于文件的写入/校验文件
      */
     private final ExecutorService singleThreadPool = Executors.newSingleThreadExecutor();
     /**
      * 已完成的分片
      */
     private final LinkedBlockingQueue<Piece> completedPieces = new LinkedBlockingQueue<>(100);
+    /**
+     * 是否校验完成
+     */
+    private AtomicBoolean verifyed = new AtomicBoolean(false);
 
 
     @Getter
@@ -96,15 +102,33 @@ public class PieceManager {
     }
 
     /**
-     * 初始化 metadataInfo
+     * 初始化 metadataInfo  => 检查文件
      *
      * @param metadataInfo 元数据
      */
-    public void init(MetadataInfo metadataInfo) {
+    public synchronized void init(MetadataInfo metadataInfo) {
         this.metadataInfo = metadataInfo;
-        this.havePieces = new BitSet(metadataInfo.getPieceCount());
         this.requestedPieces = new BitSet(metadataInfo.getPieceCount());
-        this.downloadedPieces = new AtomicInteger(0);
+//        this.havePieces = new BitSet(metadataInfo.getPieceCount());
+//        this.downloadedPieces = new AtomicInteger(0);
+        //检测文件piece是否存在
+
+        singleThreadPool.submit(() -> {
+            TorrentUtils.FileVerifyResult fileVerifyResult = TorrentUtils.verifyFile(this.getSavePath(), metadataInfo);
+            this.havePieces = fileVerifyResult.getHavePieces();
+            this.downloadedPieces = fileVerifyResult.getDownloadedPieces();
+            if (metadataInfo.getPieceCount() - this.downloadedPieces.intValue() < 10) {
+                for (int i = 0; i < metadataInfo.getPieceCount(); i++) {
+                    if (!fileVerifyResult.getHavePieces().get(i)) {
+                        //TODO 数量错误
+                        log.info("分片 {} 错误!", i);
+                    }
+                }
+            }
+            //校验完成
+            this.verifyed.set(true);
+        });
+
     }
 
     /**
@@ -166,7 +190,7 @@ public class PieceManager {
     }
 
     private void checkPiecesFlush() {
-        if (!(completedPieces.size() >= 16)) {
+        if ((metadataInfo.getPieceCount() - downloadedPieces.intValue()) > 16 && !(completedPieces.size() >= 16)) {
             return;
         }
         List<Piece> pieces = new ArrayList<>();
@@ -240,6 +264,9 @@ public class PieceManager {
         }
         // 判断元数据是否初始化
         if (this.metadataInfo == null) {
+            return null;
+        }
+        if (!this.verifyed.get()) {
             return null;
         }
 

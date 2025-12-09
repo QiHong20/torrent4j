@@ -39,8 +39,12 @@ public class TorrentFile {
 
     private RandomAccessFile raf;
 
+    private boolean isSingleFile = false;
+
     public TorrentFile(String name, long length, long begin) {
+
         this(List.of(name), length, begin);
+        this.isSingleFile = true;
     }
 
     public TorrentFile(List<String> path, long length, long begin) {
@@ -49,6 +53,8 @@ public class TorrentFile {
         this.name = path.isEmpty() ? "" : path.get(path.size() - 1);
         this.begin = begin;
         this.end = begin + length;
+        this.isSingleFile = false;
+
     }
 
 
@@ -62,7 +68,7 @@ public class TorrentFile {
     }
 
     public File getFullPath(File parentFile, String torrentName) {
-        File temp = new File(parentFile, torrentName);
+        File temp = this.isSingleFile ? parentFile : new File(parentFile, torrentName);
         for (String path : path) {
             temp = new File(temp, path);
         }

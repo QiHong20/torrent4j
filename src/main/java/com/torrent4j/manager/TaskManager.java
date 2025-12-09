@@ -50,11 +50,11 @@ public class TaskManager {
         String infoHash = getMagnetInfoHash(magnetUrl);
         TorrentHandle torrentHandle = new TorrentHandle(magnetUrl, TorrentStatus.DOWNLOADING_METADATA);
         MetadataPieceManager metadataPieceManager = new MetadataPieceManager( infoHash, new File(savePath, infoHash + ".torrent"));
-        PieceManager value = new PieceManager(infoHash, savePath);
+        PieceManager pieceManager = new PieceManager(infoHash, savePath);
         PeersConnectionManager peersConnectionManager = new PeersConnectionManager(dhtManager.getNodeId(), this.port, this.tcpConnectionManager);
-        Task task = new Task(infoHash, value, metadataPieceManager, peersConnectionManager);
+        Task task = new Task(infoHash, pieceManager, metadataPieceManager, peersConnectionManager);
         this.tasks.put(infoHash, task);
-        this.pieceManagers.put(infoHash, value);
+        this.pieceManagers.put(infoHash, pieceManager);
         this.metadataPieceManagers.put(infoHash, metadataPieceManager);
         this.dhtManager.addInfoHash(infoHash);
         return torrentHandle;

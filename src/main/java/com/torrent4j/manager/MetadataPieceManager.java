@@ -173,16 +173,11 @@ public class MetadataPieceManager {
                 byte[] bytes = ByteUtils.byteBuf2Bytes(buf);
 
                 this.metadataInfo = new MetadataInfo(bytes);
-                if (this.task != null) {
-                    this.task.getPieceManager().init(this.metadataInfo);
-                } else if (peer.getPieceManager() != null) {
-                    peer.getPieceManager().init(this.metadataInfo);
-                } else {
-                    log.error("task is null");
-                }
 
+                peer.getPieceManager().init(this.metadataInfo);
             } else {
                 log.error("Metadata data 校验失败");
+                //TODO 判断是否丢弃重新获取
             }
 
 

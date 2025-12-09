@@ -37,7 +37,6 @@ public class Peer {
     private String token;
 
     private final String type; // "IPv4" 或 "IPv6"
-
     /**
      * 外部传进来的一个pieceManager(每个任务一个块管理器
      */

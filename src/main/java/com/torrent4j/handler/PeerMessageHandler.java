@@ -426,7 +426,8 @@ public class PeerMessageHandler extends SimpleChannelInboundHandler<ByteBuf> {
             this.cachedRequestDataList.addAll(requestPieceMessages);
         }
 
-        if (this.cachedRequestDataList.size() > 8) {
+        if (this.cachedRequestDataList.size() > 8 || (requestPieceMessages == null && !this.cachedRequestDataList.isEmpty())) {
+
             this.cachedRequestDataList.forEach(ctx::write);
             this.cachedRequestDataList.clear();
             ctx.flush();
