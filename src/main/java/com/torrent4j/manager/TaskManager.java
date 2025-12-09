@@ -2,7 +2,6 @@ package com.torrent4j.manager;
 
 import com.torrent4j.dht.DHTManager;
 import com.torrent4j.enums.TorrentStatus;
-import com.torrent4j.model.Task;
 import com.torrent4j.model.TorrentHandle;
 import lombok.Getter;
 
@@ -49,13 +48,12 @@ public class TaskManager {
         //获取任务infoHash
         String infoHash = getMagnetInfoHash(magnetUrl);
         TorrentHandle torrentHandle = new TorrentHandle(magnetUrl, TorrentStatus.DOWNLOADING_METADATA);
-        MetadataPieceManager metadataPieceManager = new MetadataPieceManager( infoHash, new File(savePath, infoHash + ".torrent"));
-        PieceManager pieceManager = new PieceManager(infoHash, savePath);
-        PeersConnectionManager peersConnectionManager = new PeersConnectionManager(dhtManager.getNodeId(), this.port, this.tcpConnectionManager);
-        Task task = new Task(infoHash, pieceManager, metadataPieceManager, peersConnectionManager);
+
+//        Task task = new Task(infoHash, pieceManager, metadataPieceManager, peersConnectionManager);
+        Task task = new Task(infoHash, savePath);
         this.tasks.put(infoHash, task);
-        this.pieceManagers.put(infoHash, pieceManager);
-        this.metadataPieceManagers.put(infoHash, metadataPieceManager);
+        this.pieceManagers.put(infoHash, task.getPieceManager());
+        this.metadataPieceManagers.put(infoHash, task.getMetadataPieceManager());
         this.dhtManager.addInfoHash(infoHash);
         return torrentHandle;
     }

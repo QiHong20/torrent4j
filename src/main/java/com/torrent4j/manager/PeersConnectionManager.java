@@ -2,48 +2,53 @@ package com.torrent4j.manager;
 
 import com.torrent4j.dht.model.Peer;
 import com.torrent4j.dht.model.PeerSessionManager;
-import com.torrent4j.handler.PeerHandshakeHandler;
-import com.torrent4j.handler.PeerMessageHandler;
-import com.torrent4j.model.Task;
-import io.netty.bootstrap.Bootstrap;
-import io.netty.bootstrap.ServerBootstrap;
+import io.netty.buffer.ByteBuf;
 import io.netty.channel.*;
-import io.netty.channel.nio.NioEventLoopGroup;
-import io.netty.channel.socket.SocketChannel;
-import io.netty.channel.socket.nio.NioServerSocketChannel;
-import io.netty.channel.socket.nio.NioSocketChannel;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
 
-import java.net.InetSocketAddress;
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
+import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.Predicate;
 
 /**
  * 节点连接管理器（任务的
  */
 @Slf4j
 public class PeersConnectionManager {
-    private final Map<InetSocketAddress, Channel> peerConnections;
-    //当前节点的PeerID（自身
-    private final byte[] peerId;
-    private final int port;
+
 
     private final TcpConnectionManager tcpConnectionManager;
     @Getter
     @Setter
     private Task task;
 
+//    private final List<Peer> peerList = Collections.synchronizedList(new ArrayList<>());
+
+    // 1. 替换为 CopyOnWriteArrayList（读多写少+迭代安全，替代 synchronizedList）
+    private final List<Peer> peerList = new CopyOnWriteArrayList<>();
+
+
+    /**
+     * 广播消息
+     *
+     * @param message 消息
+     * @param predicate 筛选条件
+     */
+    public void broadcastMessage(ByteBuf message, Predicate<Peer> predicate) {
+        peerList.stream()
+                .filter(predicate)
+                .filter(v -> v.getChannel() != null)
+                .filter(v -> v.getChannel().isActive())
+                .forEach(v -> v.getChannel().writeAndFlush(message.copy()));
+        message.release();
+    }
+
     /**
      *
-     * @param peerId 自身端口
-     * @param port   当前节点的PeerID（自身
      */
-    public PeersConnectionManager(byte[] peerId, int port, TcpConnectionManager tcpConnectionManager) {
-        this.peerId = peerId;
-        this.port = port;
-        this.peerConnections = new ConcurrentHashMap<>();
+    protected PeersConnectionManager( TcpConnectionManager tcpConnectionManager) {
         this.tcpConnectionManager = tcpConnectionManager;
 
     }
@@ -53,13 +58,11 @@ public class PeersConnectionManager {
     }
 
     public void stop() {
-        peerConnections.values().forEach(Channel::close);
+        peerList.forEach(v -> v.getChannel().close());
     }
 
     /**
      * 连接 peer
-     *
-     * @param peer
      */
     public void connectToPeer(Peer peer) {
         tcpConnectionManager.getConnectBootstrap().connect(peer.getIp(), peer.getPort())
@@ -67,6 +70,7 @@ public class PeersConnectionManager {
                     if (future.isSuccess()) {
                         //初始化会话
                         PeerSessionManager.initSession(future.channel(), peer);
+                        this.peerList.add(peer);
                         log.info("成功连接到peer: {}", peer);
                     } else {
                         log.info("连接peer失败: {}, 原因: {}", peer, future.cause().getMessage());

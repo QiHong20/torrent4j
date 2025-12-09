@@ -111,6 +111,7 @@ public class PeerMessageHandler extends SimpleChannelInboundHandler<ByteBuf> {
         Peer peer = PeerSessionManager.getPeer(ctx.channel());
 
         metadataHandshakeCompleted = true;
+        peer.getIsMetadataHandShakeDone().set(true);
         log.info("发送Interested message");
         //发送Interested消息
         ctx.write(PeerMessage.createInterestedMessage());

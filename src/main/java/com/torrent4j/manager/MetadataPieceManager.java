@@ -3,7 +3,6 @@ package com.torrent4j.manager;
 import com.torrent4j.dht.model.MetadataPieceInfo;
 import com.torrent4j.dht.model.Peer;
 import com.torrent4j.model.MetadataInfo;
-import com.torrent4j.model.Task;
 import com.torrent4j.utils.BencodingParser;
 import com.torrent4j.utils.ByteUtils;
 import com.torrent4j.utils.PeerMessage;
@@ -71,13 +70,13 @@ public class MetadataPieceManager {
     @Setter
     private MetadataInfo metadataInfo;
 
-    public MetadataPieceManager(String infoHash, File savePath) {
+    protected MetadataPieceManager(String infoHash, File savePath) {
         this.infoHash = infoHash;
         this.savePath = savePath;
         //判断是否已存在。有的话则调用setMetadataSize 方法初始化
     }
 
-    public MetadataPieceManager(String infoHash, String savePath) {
+    protected MetadataPieceManager(String infoHash, String savePath) {
         this(infoHash, new File(savePath));
     }
 

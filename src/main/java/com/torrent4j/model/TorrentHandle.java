@@ -1,6 +1,7 @@
 package com.torrent4j.model;
 
 import com.torrent4j.enums.TorrentStatus;
+import com.torrent4j.manager.Task;
 
 public class TorrentHandle {
     // ============== 核心标识 ==============

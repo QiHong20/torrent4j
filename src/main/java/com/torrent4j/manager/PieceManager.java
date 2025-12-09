@@ -3,7 +3,6 @@ package com.torrent4j.manager;
 import com.torrent4j.dht.model.Peer;
 import com.torrent4j.model.MetadataInfo;
 import com.torrent4j.model.Piece;
-import com.torrent4j.model.Task;
 import com.torrent4j.model.TorrentFile;
 import com.torrent4j.utils.ByteUtils;
 import com.torrent4j.utils.PeerMessage;
@@ -17,6 +16,7 @@ import java.io.File;
 import java.util.ArrayList;
 import java.util.BitSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -92,13 +92,13 @@ public class PieceManager {
     @Setter
     private Task task;
 
-    public PieceManager(String infoHash, File savePathFile) {
+    protected PieceManager(String infoHash, File savePathFile) {
         this.infoHashBytes = ByteUtils.hex2Bytes(infoHash);
         this.savePath = savePathFile;
         this.activePieces = new ConcurrentHashMap<>();
     }
 
-    public PieceManager(String infoHash, String savePath) {
+    protected PieceManager(String infoHash, String savePath) {
         this(infoHash, new File(savePath));
     }
 
@@ -121,13 +121,26 @@ public class PieceManager {
             if (metadataInfo.getPieceCount() - this.downloadedPieces.intValue() < 10) {
                 for (int i = 0; i < metadataInfo.getPieceCount(); i++) {
                     if (!fileVerifyResult.getHavePieces().get(i)) {
-                        //TODO 数量错误
                         log.info("分片 {} 错误!", i);
                     }
                 }
             }
             //校验完成
             this.verifyed.set(true);
+            this.task.getPeersConnectionManager().broadcastMessage(PeerMessage.createBitfieldMessage(this.havePieces), v -> {
+                //已经握手成功的
+                return v.getIsHandShakeDone().get();
+            });
+            if (Objects.equals(metadataInfo.getPieceCount(), this.downloadedPieces.intValue())) {
+                this.task.getPeersConnectionManager().broadcastMessage(PeerMessage.createHaveAllMessage(), v -> {
+                    //已经握手成功的&& metadata扩展握手成功的
+                    return v.getIsHandShakeDone().get() && v.getIsMetadataHandShakeDone().get();
+                });
+            }
+
+
+
+
         });
 
     }
@@ -217,7 +230,7 @@ public class PieceManager {
 
         Piece piece = activePieces.get(pieceIndex);
         int blockIndex = offset / (16 * 1024);
-        log.debug("收到分片 {} 的块数据, 偏移: {}, 大小: {},第{}/{}块,{}%", pieceIndex, offset, data.length, blockIndex+1,metadataInfo.getPieceLength()/(16 * 1024), piece.getCompletedRate() * 100);
+        log.debug("收到分片 {} 的块数据, 偏移: {}, 大小: {},第{}/{}块,{}%", pieceIndex, offset, data.length, blockIndex + 1, metadataInfo.getPieceLength() / (16 * 1024), piece.getCompletedRate() * 100);
         piece.storeBlock(offset, data);
         if (piece.isComplete()) {
             this.onPieceCompleted(pieceIndex);
@@ -284,10 +297,10 @@ public class PieceManager {
                 }
                 Integer nextDownloadBlockIndex = piece.getNextDownloadBlockIndex();
                 if (nextDownloadBlockIndex == null) break;
-                if (peer.getRestPieceBlockRequestCount() <= 0 ) {
+                if (peer.getRestPieceBlockRequestCount() <= 0) {
                     //直接返回
                     return bufList;
-                }else{
+                } else {
                     piece.setBlockRequesting(nextDownloadBlockIndex);
                     peer.onRequestPieceBlock(piece.getIndex(), nextDownloadBlockIndex);
                     log.info("请求分片块: pieceIndex: {}, blockIndex: {}", piece.getIndex(), nextDownloadBlockIndex);

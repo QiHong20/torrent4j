@@ -55,6 +55,7 @@ public class PeerHandshakeHandler extends ChannelInboundHandlerAdapter {
 
     private void toMessageHandler(ChannelHandlerContext ctx, ByteBuf buf) {
 
+        PeerSessionManager.getPeer(ctx.channel()).getIsHandShakeDone().set(true);
         ctx.pipeline().addLast(
                 new LengthFieldBasedFrameDecoder(Integer.MAX_VALUE, 0, 4, 0, 0, true),
                 new PeerMessageHandler());
@@ -126,7 +127,6 @@ public class PeerHandshakeHandler extends ChannelInboundHandlerAdapter {
         // Fast Extension（快速扩展）的主要目的是优化新加入的下载者（Peer）的下载启动速度，解决传统协议中“最初几分钟下载缓慢”的问题。
         // 参考资料 https://www.bittorrent.org/beps/bep_0006.html
         reserved[7] |= 0x04;  // 二进制：00010000
-
 
 
         // 将字节数组写入ByteBuf
@@ -208,8 +208,6 @@ public class PeerHandshakeHandler extends ChannelInboundHandlerAdapter {
 //        // 发送interested消息（表示我们对对方的数据感兴趣）
 //        sendInterested(ctx);
     }
-
-
 
 
     @Override

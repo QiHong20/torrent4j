@@ -37,11 +37,11 @@ public class PeerSessionManager {
 //        ConnectionStats stats = new ConnectionStats();
 //        stats.setConnectTime(System.currentTimeMillis());
 //        channel.attr(Keys.STATS).set(stats);
-
         channel.attr(Keys.REMOTE_HAVE).set(new BitSet());
         channel.attr(Keys.LOCAL_HAVE).set(new BitSet());
         channel.attr(Keys.CHOKED_BY_PEER).set(true); // 默认被阻塞
         channel.attr(Keys.INTERESTED_BY_PEER).set(false);
+        peer.setChannel(channel);
 //        channel.attr(Keys.REQUEST_QUEUE).set(new ConcurrentLinkedQueue<>());
     }
 

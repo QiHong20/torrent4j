@@ -4,11 +4,13 @@ import com.torrent4j.manager.MetadataPieceManager;
 import com.torrent4j.manager.PieceManager;
 import com.torrent4j.model.*;
 import com.torrent4j.utils.ByteUtils;
+import io.netty.channel.Channel;
 import lombok.Data;
 import lombok.Getter;
 import lombok.Setter;
 
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 @Data
 public class Peer {
@@ -49,6 +51,10 @@ public class Peer {
      * 上一次接收时间
      */
     private Long lastReceiveTime;
+    /**
+     *  网络交互连接
+     */
+    private Channel channel;
 
     /**
      * 当前正在请求的pieceIndex+blockIndex的请求时间
@@ -92,6 +98,15 @@ public class Peer {
      */
     @Getter
     private final PeerSessionInfo mySessionInfo = new PeerSessionInfo();
+    /**
+     * 是否握手已完成
+     */
+    private AtomicBoolean isHandShakeDone = new AtomicBoolean(false);
+    /**
+     * 是否metadata扩展握手已完成
+     */
+    private AtomicBoolean isMetadataHandShakeDone = new AtomicBoolean(false);
+
 
     /**
      * 请求pieceBlock
