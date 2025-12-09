@@ -4,7 +4,7 @@ import com.torrent4j.dht.model.MetadataPieceInfo;
 import com.torrent4j.dht.model.Peer;
 import com.torrent4j.model.MetadataInfo;
 import com.torrent4j.model.Task;
-import com.torrent4j.utils.Bencoding;
+import com.torrent4j.utils.BencodingParser;
 import com.torrent4j.utils.ByteUtils;
 import com.torrent4j.utils.PeerMessage;
 import com.torrent4j.utils.TorrentUtils;
@@ -148,7 +148,7 @@ public class MetadataPieceManager {
      * 保存piece 数据
      */
 
-    private synchronized void savePieceData(Integer pieceIndex, byte[] pieceData, Peer peer) {
+    private synchronized void saveMetadataPieceData(Integer pieceIndex, byte[] pieceData, Peer peer) {
         if (this.haveMetadata.get()) {
             return;
         }
@@ -198,11 +198,11 @@ public class MetadataPieceManager {
      * @param data 数据Bencode包
      */
     public List<ByteBuf> handleReceivedMetadataDataMessage(Peer peer, byte[] data) {
-        Object decode = Bencoding.decode(data);
-        if (decode instanceof Map map) {
-            if (map.containsKey("msg_type")) {
-                Integer msgType = Bencoding.getMapInt(map, "msg_type");
-                Integer pieceIndex = Bencoding.getMapInt(map, "piece");
+        BencodingParser.BEncodeElement decode = BencodingParser.decode(data);
+        if (decode instanceof BencodingParser.DictBEncodeElement infoMap) {
+            if (infoMap.containsKey("msg_type")) {
+                Integer msgType = BencodingParser.getInt(infoMap, "msg_type");
+                Integer pieceIndex = BencodingParser.getInt(infoMap, "piece");
                 //参考资料https://www.bittorrent.org/beps/bep_0009.html
                 switch (msgType) {
                     case 0 -> {
@@ -211,13 +211,12 @@ public class MetadataPieceManager {
                         return null;
                     }
                     case 1 -> {
-                        log.info("收到 Metadata piece: piece Index: {}", pieceIndex);
                         //数据 data
-                        Object totalSize = map.get("total_size");
-                        Object restBytes = map.get("restBytes");
-                        byte[] pieceBytes = Bencoding.getMapBytes(map, "restBytes");
+                        long totalSize = BencodingParser.getLong(infoMap, "total_size");
+                        log.info("收到 Metadata piece: piece Index: {},totalSize:{}", pieceIndex, totalSize);
+                        byte[] pieceBytes = infoMap.getRestBytes();
                         //缓存分片数据
-                        this.savePieceData(pieceIndex, pieceBytes, peer);
+                        this.saveMetadataPieceData(pieceIndex, pieceBytes, peer);
                         if (this.metadataInfo != null) {
                             //发送请求piece消息
                             return peer.getPieceManager().getRequestPieceMessages(peer);
