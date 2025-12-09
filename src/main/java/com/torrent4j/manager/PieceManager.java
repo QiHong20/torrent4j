@@ -159,7 +159,7 @@ public class PieceManager {
 
         try {
             completedPieces.put(piece);
-            singleThreadPool.execute(this::checkPiecesFlush);
+            singleThreadPool.submit(this::checkPiecesFlush);
         } catch (InterruptedException e) {
             throw new RuntimeException(e);
         }

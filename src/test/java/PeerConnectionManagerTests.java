@@ -75,6 +75,7 @@ public class PeerConnectionManagerTests {
     @Test
     public void downloadAllFromOnePeerAndTorrentFile() throws InterruptedException {
         MetadataInfo metadataInfo = new MetadataInfo("D://testDownload.torrent");
+//        MetadataInfo metadataInfo = new MetadataInfo("D://111.torrent");
 //        MetadataInfo metadataInfo = new MetadataInfo("D://testMulti.torrent");
 
         byte[] peerId = new byte[20];
@@ -86,11 +87,11 @@ public class PeerConnectionManagerTests {
         PeersConnectionManager peersConnectionManager = new PeersConnectionManager(peerId, port, tcpConnectionManager);
 
 //        peersConnectionManager.start();
-        String fileInfoHash = "e2467cbf021192c241367b892230dc1e05c0580e";
+        String fileInfoHash = metadataInfo.getInfoHashHex();
 //        Peer peer = new Peer(ByteUtils.hex2Bytes(fileInfoHash), "192.168.2.39", 51413, "IPv4");
-        Peer peer = new Peer(ByteUtils.hex2Bytes(fileInfoHash), "192.168.2.39", 14194, "IPv4");
+        Peer peer = new Peer(ByteUtils.hex2Bytes(fileInfoHash), "192.168.2.45", 14194, "IPv4");
 //        Peer peer = new Peer(ByteUtils.hex2Bytes(fileInfoHash), "192.168.3.53", 52045, "IPv4");
-        MetadataPieceManager metadataPieceManager = new MetadataPieceManager(fileInfoHash, "D://testDownload.torrent");
+        MetadataPieceManager metadataPieceManager = new MetadataPieceManager(fileInfoHash, "D://222.torrent");
         PieceManager pieceManager = new PieceManager(fileInfoHash, "D://testDownload");
         pieceManager.init(metadataInfo);
         peer.setMetadataPieceManager(metadataPieceManager);

@@ -3,6 +3,7 @@ package com.torrent4j.model;
 import com.torrent4j.manager.PieceManager;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 
 import java.io.File;
 import java.io.IOException;
@@ -11,6 +12,7 @@ import java.util.List;
 
 @NoArgsConstructor
 @Data
+@Slf4j
 public class TorrentFile {
     /**
      * 文件路径
@@ -32,6 +34,8 @@ public class TorrentFile {
      * 结束的字节(整个torrent中的定位
      */
     private long end;
+
+    private long writedBytes = 0;
 
     private RandomAccessFile raf;
 
@@ -57,8 +61,8 @@ public class TorrentFile {
         return String.join("/", path);
     }
 
-    public File getFullPath(File parentFile) {
-        File temp = parentFile;
+    public File getFullPath(File parentFile, String torrentName) {
+        File temp = new File(parentFile, torrentName);
         for (String path : path) {
             temp = new File(temp, path);
         }
@@ -92,8 +96,9 @@ public class TorrentFile {
             return;
         }
 
-        //TODO 定位
-
+        if (writedBytes >= this.length) {
+            log.error("文件已写入完毕,异常");
+        }
 
         //判断是否是该文件的piece
 
@@ -101,9 +106,11 @@ public class TorrentFile {
         // 保存路径
         File savePath = pieceManager.getSavePath();
 
-        File fullPath = this.getFullPath(savePath);
+        File fullPath = this.getFullPath(savePath, metadataInfo.getName());
         //创建父级文件夹
         fullPath.getParentFile().mkdirs();
+
+
         //判断文件是否初始化
         if (raf == null) {
             raf = new RandomAccessFile(fullPath, "rw");
@@ -111,6 +118,19 @@ public class TorrentFile {
             raf.setLength(length);
         }
 
+        // 定位
 
+        long fileSeek = this.begin > pieceBeginInTotal ? 0 : (int) (pieceBeginInTotal - this.begin);
+
+        //可能一部分是该文件。另一部分是下一个文件
+        int pieceOffset = this.begin > pieceBeginInTotal ? (int) (this.begin - pieceBeginInTotal) : 0;
+        int len = (int) (Math.min(this.end, pieceEndInTotal) - Math.max(pieceBeginInTotal, this.begin));
+        raf.seek(fileSeek);
+        raf.write(piece.getData(), pieceOffset, len);
+        this.writedBytes += len;
+        if (this.writedBytes >= this.length) {
+            raf.close();
+            raf = null;
+        }
     }
 }
