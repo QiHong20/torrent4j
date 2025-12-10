@@ -3,11 +3,11 @@ package com.torrent4j.dht.model;
 import com.torrent4j.manager.MetadataPieceManager;
 import com.torrent4j.manager.PieceManager;
 import com.torrent4j.model.*;
+import com.torrent4j.utils.BitfieldUtils;
 import com.torrent4j.utils.ByteUtils;
 import com.torrent4j.utils.PeerMessage;
 import io.netty.buffer.ByteBuf;
 import io.netty.channel.Channel;
-import lombok.Data;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
@@ -16,16 +16,18 @@ import java.util.BitSet;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 
-@Data
 @Slf4j
 public class Peer {
     /**
      * 传输的torrent 的fileid
      */
+    @Getter
     private final byte[] fileNodeId;
     /**
      * 连接的节点的id
      */
+    @Setter
+    @Getter
     private byte[] peerId;
     /**
      * 已下载的字节数 对面下载的，也就是我这边上传给他的
@@ -44,11 +46,12 @@ public class Peer {
     /**
      * 该peer已有的分片
      */
-    @Getter
     @Setter
     private BitSet havePieces;
 
+    @Getter
     private final String ip;
+    @Getter
     private final Integer port;
     /**
      * TOOD get_peers 会返回一个token 做种时需要
@@ -59,10 +62,14 @@ public class Peer {
     /**
      * 外部传进来的一个pieceManager(每个任务一个块管理器
      */
+    @Getter
+    @Setter
     private PieceManager pieceManager;
     /**
      * 外部传进来的一个metadataPieceManager(每个任务一个元数据块管理器)
      */
+    @Getter
+    @Setter
     private MetadataPieceManager metadataPieceManager;
     /**
      * 上一次接收时间
@@ -71,6 +78,8 @@ public class Peer {
     /**
      * 网络交互连接
      */
+    @Setter
+    @Getter
     private Channel channel;
 
     /**
@@ -88,11 +97,13 @@ public class Peer {
      * 该peer快速扩展的值
      * 参考资料 https://www.bittorrent.org/beps/bep_0006.html
      */
+    @Getter
     private FastExtendedInfo fastExtendedInfo = new FastExtendedInfo();
 
     /**
      * 该节点的metadata扩展支持信息
      */
+    @Getter
     private MetadataExtendInfo metadataExtendInfo = new MetadataExtendInfo();
 
     /**
@@ -109,6 +120,8 @@ public class Peer {
     /**
      * 上一次交互的时间
      */
+    @Getter
+    @Setter
     private long lifeTime;
     /**
      * 本机的状态
@@ -118,11 +131,13 @@ public class Peer {
     /**
      * 是否握手已完成
      */
-    private AtomicBoolean isHandShakeDone = new AtomicBoolean(false);
+    @Getter
+    private final AtomicBoolean isHandShakeDone = new AtomicBoolean(false);
     /**
      * 是否metadata扩展握手已完成
      */
-    private AtomicBoolean isMetadataHandShakeDone = new AtomicBoolean(false);
+    @Getter
+    private final AtomicBoolean isMetadataHandShakeDone = new AtomicBoolean(false);
 
     /**
      * bitfield 一般为空，只有在metadataInfo不存在时，会临时缓存在peer节点中
@@ -146,7 +161,7 @@ public class Peer {
         } else if (this.fastExtendedInfo.getHaveNone()) {
             this.havePieces = new BitSet(pieceCount);
         } else if (this.bitfield != null) {
-            this.havePieces = BitSet.valueOf(this.bitfield);
+            this.havePieces = BitfieldUtils.toBitSet(this.bitfield, pieceCount);
         }
 
         this.bitfield = null;
@@ -301,7 +316,7 @@ public class Peer {
         // 1. 前置校验：空值/异常场景直接返回 false
         PieceManager pieceManager = this.getPieceManager();
         BitSet localHavePiece = pieceManager.getHavePieces();
-        BitSet peerHavePiece = getHavePieces();
+        BitSet peerHavePiece = havePieces;
         if (localHavePiece == null || peerHavePiece == null) {
             return false;
         }
@@ -343,8 +358,20 @@ public class Peer {
      * @param pieceIndex pieceIndex
      */
     public void markPieceAvailable(int pieceIndex) {
-        log.info("peer:{},标记分片 {} 为可用", getIp(), pieceIndex);
-        getHavePieces().set(pieceIndex);
+        log.info("peer:{},标记分片 {} 为可用", ip, pieceIndex);
+        havePieces.set(pieceIndex);
+    }
+
+    public boolean havePiece(int index) {
+        if (this.fastExtendedInfo.getHaveAll()) {
+            return true;
+        }
+
+        if (havePieces != null) {
+            return havePieces.get(index);
+        }
+        return false;
+
     }
 
 

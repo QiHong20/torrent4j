@@ -3,11 +3,16 @@ package com.torrent4j.model;
 import lombok.Getter;
 import lombok.Setter;
 
-import java.util.*;
+import java.util.Arrays;
+import java.util.BitSet;
+import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * piece对象
+ * TODO 防止piece下载中途没资源，导致内存占着， 后面加上缓存byte至本地，添加pause和resume方法，用于暂停和恢复
  *
  */
 public class Piece {
@@ -20,10 +25,26 @@ public class Piece {
      * piece 数据
      */
     @Getter
+    @Setter
     private byte[] data;
 
     /**
+     * 是否已经存储
+     */
+    @Getter
+    private final AtomicBoolean isStore = new AtomicBoolean(false);
+
+    /**
+     * 存在于当前peers列表的数量 （所有peer的bitfield 的当前piece的累计
+     * TODO peer断开连接回调 -1
+     * TODO peer have 回调 +1
+     */
+    @Getter
+    private final AtomicInteger peersHaveAmount = new AtomicInteger(0);
+
+    /**
      * 优先级
+     * 默认优先级5 ，越大越高
      */
     @Getter
     @Setter
@@ -34,9 +55,21 @@ public class Piece {
     private final BitSet receivedBlocks;
 
     /**
+     * 正在下载
+     */
+    @Getter
+    private final AtomicBoolean isDownloading = new AtomicBoolean(false);
+
+    /**
      * block 已经请求的map
      */
     private final Map<Integer, Integer> blockRequestedMap = new ConcurrentHashMap<>();
+
+    public Piece(int index, int length) {
+        this.index = index;
+        this.data = new byte[length];
+        this.receivedBlocks = new BitSet(getBlockAmount(length));
+    }
 
     /**
      * 获取一个下载的块索引
@@ -57,10 +90,11 @@ public class Piece {
         }
         return null;
     }
-    public synchronized  void setBlockRequesting(Integer blockIndex) {
+
+    public synchronized void setBlockRequesting(Integer blockIndex) {
         if (!blockRequestedMap.containsKey(blockIndex)) {
             blockRequestedMap.put(blockIndex, 0);
-        }else{
+        } else {
             blockRequestedMap.put(blockIndex, blockRequestedMap.get(blockIndex) + 1);
         }
     }
@@ -85,11 +119,6 @@ public class Piece {
         return receivedBlocks.cardinality() * 1.0 / getBlockAmount(data.length);
     }
 
-    public Piece(int index, int length) {
-        this.index = index;
-        this.data = new byte[length];
-        this.receivedBlocks = new BitSet(getBlockAmount(length));
-    }
 
     /**
      * 存储块数据
@@ -112,13 +141,13 @@ public class Piece {
 
     public boolean isComplete() {
         // 检查是否所有块都已接收
-        return receivedBlocks.cardinality() == (data.length + 16 * 1024 - 1) / (16 * 1024);
+        return getIsStore().get() || receivedBlocks.cardinality() == (data.length + 16 * 1024 - 1) / (16 * 1024);
     }
 
     /**
      * 验证piece的hash
      */
-    public boolean verifyHash(byte[] expectedHash) {
+    public synchronized boolean verifyHash(byte[] expectedHash) {
         try {
             java.security.MessageDigest digest = java.security.MessageDigest.getInstance("SHA-1");
             byte[] actualHash = digest.digest(data);
