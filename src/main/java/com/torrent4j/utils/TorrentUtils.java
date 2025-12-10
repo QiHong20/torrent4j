@@ -83,9 +83,9 @@ public class TorrentUtils {
 
 
             int pieceLength = metadataInfo.getPieceLength();
-            int threadSize = 50 / (pieceLength / 1024 / 1024) + 1;
+            int threadSize = 50 / (pieceLength / 1024 / 1024);
 
-            CountDownLatch countDownLatch = new CountDownLatch(threadSize);
+            CountDownLatch countDownLatch = new CountDownLatch(threadSize + 1);
 
             LinkedBlockingQueue<VerifyUnit> waitVerifyPiece = new LinkedBlockingQueue<>(threadSize * 2);
 
@@ -103,9 +103,12 @@ public class TorrentUtils {
                             int pieceIndex = 0;
                             byte[] restBytes = null;
                             for (TorrentFile file : metadataInfo.getFiles()) {
-                                pieceIndex = Math.toIntExact(file.getBegin() / pieceLength);
+                                //当前文件的pieceIndex
+
+                                pieceIndex = restBytes == null ? Math.toIntExact(file.getBegin() / pieceLength) : pieceIndex;
                                 File fileFullPath = file.getFullPath(savePath, metadataInfo.getName());
                                 if (!fileFullPath.exists()) {
+                                    restBytes = null;
                                     continue;
                                 }
                                 try (FileInputStream fis = new FileInputStream(fileFullPath)) {
@@ -174,8 +177,9 @@ public class TorrentUtils {
                     executorService.submit(() -> {
 
                         try {
-                            MessageDigest sha1 = MessageDigest.getInstance("SHA-1");
+
                             while (true) {
+                                MessageDigest sha1 = MessageDigest.getInstance("SHA-1");
                                 VerifyUnit verifyUnit = waitVerifyPiece.take();
                                 //终止
                                 if (verifyUnit.getPieceIndex() == -1) {
@@ -206,7 +210,7 @@ public class TorrentUtils {
             List<Integer> haveDataPieceList = new ArrayList<>();
             haveDataPiece.drainTo(haveDataPieceList, Integer.MAX_VALUE);
 
-            log.info("校验成功的piece有{}/{}个", haveDataPieceList.size(), metadataInfo.getPieceCount());
+            log.info("校验成功的piece有{}/{}个，downloaded：{}", haveDataPieceList.size(), metadataInfo.getPieceCount(), haveDataPieceList.size());
             FileVerifyResult result = new FileVerifyResult();
             BitSet havePieces = new BitSet(metadataInfo.getPieceCount());
             result.setDownloadedPieces(new AtomicInteger(haveDataPieceList.size()));

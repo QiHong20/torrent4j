@@ -16,7 +16,6 @@ import java.io.File;
 import java.util.ArrayList;
 import java.util.BitSet;
 import java.util.List;
-import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -127,23 +126,23 @@ public class PieceManager {
             }
             //校验完成
             this.verifyed.set(true);
-            this.task.getPeersConnectionManager().broadcastMessage(PeerMessage.createBitfieldMessage(this.havePieces), v -> {
-                log.info("发送bitfield 消息");
-                //已经握手成功的
-                return v.getIsHandShakeDone().get();
-            });
-            if (Objects.equals(metadataInfo.getPieceCount(), this.downloadedPieces.intValue())) {
-                log.info("发送haveAll message");
-                this.task.getPeersConnectionManager().broadcastMessage(PeerMessage.createHaveAllMessage(), v -> {
-                    //已经握手成功的&& metadata扩展握手成功的
-                    return v.getIsHandShakeDone().get() && v.getIsMetadataHandShakeDone().get();
-                });
-            }
-            log.info("发送unchoke message");
-            this.task.getPeersConnectionManager().broadcastMessage(PeerMessage.createUnchokeMessage(), v -> {
-                //已经握手成功的&& metadata扩展握手成功的
-                return v.getIsHandShakeDone().get();
-            });
+//            this.task.getPeersConnectionManager().broadcastMessage(PeerMessage.createBitfieldMessage(this.havePieces), v -> {
+//                log.info("发送bitfield 消息");
+//                //已经握手成功的
+//                return v.getIsHandShakeDone().get();
+//            });
+//            if (Objects.equals(metadataInfo.getPieceCount(), this.downloadedPieces.intValue())) {
+//                log.info("发送haveAll message");
+//                this.task.getPeersConnectionManager().broadcastMessage(PeerMessage.createHaveAllMessage(), v -> {
+//                    //已经握手成功的&& metadata扩展握手成功的
+//                    return v.getIsHandShakeDone().get() && v.getIsMetadataHandShakeDone().get();
+//                });
+//            }
+//            log.info("发送unchoke message");
+//            this.task.getPeersConnectionManager().broadcastMessage(PeerMessage.createUnchokeMessage(), v -> {
+//                //已经握手成功的&& metadata扩展握手成功的
+//                return v.getIsHandShakeDone().get();
+//            });
 
         });
 
