@@ -4,15 +4,20 @@ import com.torrent4j.manager.MetadataPieceManager;
 import com.torrent4j.manager.PieceManager;
 import com.torrent4j.model.*;
 import com.torrent4j.utils.ByteUtils;
+import com.torrent4j.utils.PeerMessage;
+import io.netty.buffer.ByteBuf;
 import io.netty.channel.Channel;
 import lombok.Data;
 import lombok.Getter;
 import lombok.Setter;
+import lombok.extern.slf4j.Slf4j;
 
+import java.util.BitSet;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 @Data
+@Slf4j
 public class Peer {
     /**
      * 传输的torrent 的fileid
@@ -30,6 +35,17 @@ public class Peer {
      * 上传的字节数  对面上传的，也就是我这边下载的
      */
     private long uploaded;
+
+    /**
+     * 是否发送过fast扩展消息
+     */
+    private AtomicBoolean isSendFastMessage = new AtomicBoolean(false);
+    /**
+     * 该peer已有的分片
+     */
+    @Getter
+    @Setter
+    private BitSet havePieces;
 
     private final String ip;
     private final Integer port;
@@ -68,7 +84,7 @@ public class Peer {
 //    private Piece currentPiece;
 
     /**
-     * 是否支持快速扩展
+     * 该peer快速扩展的值
      * 参考资料 https://www.bittorrent.org/beps/bep_0006.html
      */
     private FastExtendedInfo fastExtendedInfo = new FastExtendedInfo();
@@ -107,6 +123,34 @@ public class Peer {
      */
     private AtomicBoolean isMetadataHandShakeDone = new AtomicBoolean(false);
 
+    /**
+     * bitfield 一般为空，只有在metadataInfo不存在时，会临时缓存在peer节点中
+     */
+    @Setter
+    private byte[] bitfield;
+
+
+    public void initHavePieces() {
+        if (this.havePieces != null) {
+            return;
+        }
+        if (this.pieceManager.getMetadataInfo() == null) {
+            return;
+        }
+        int pieceCount = this.pieceManager.getMetadataInfo().getPieceCount();
+        if (this.fastExtendedInfo.getHaveAll()) {
+
+            this.havePieces = new BitSet(pieceCount);
+            this.havePieces.set(1, pieceCount);
+        } else if (this.fastExtendedInfo.getHaveNone()) {
+            this.havePieces = new BitSet(pieceCount);
+        } else if (this.bitfield != null) {
+            this.havePieces = BitSet.valueOf(this.bitfield);
+        }
+
+        this.bitfield = null;
+
+    }
 
     /**
      * 请求pieceBlock
@@ -198,15 +242,127 @@ public class Peer {
      * 发送初始化消息 fast扩展 bitfield unchoke interested
      */
     public void sendInitMessage() {
-        //TODO 发送bitfield消息
+        boolean isWrite = false;
+        // 发送bitfield消息
+        this.initHavePieces();
+        if (!getIsHandShakeDone().get()) {
+            return;
+        }
+        PieceManager pieceManager = this.getPieceManager();
+        if (!pieceManager.getVerifyed().get()) {
+            return;
+        }
+        //支持快速扩展
+        // 发送fast扩展消息 have none / have all
+        if (!isSendFastMessage.get() && getPeerExtendedSupportInfo().getSupportFastExtension()) {
 
-        //TODO 发送fast扩展消息 have none / have all
+            if (pieceManager.isHaveAll()) {
+                log.info("发送至peer:{},fast扩展消息:have all", getIp());
+                this.channel.write(PeerMessage.createHaveAllMessage());
+            }
+            if (pieceManager.isHaveNone()) {
+                log.info("发送至peer:{},fast扩展消息:have none", getIp());
+                this.channel.write(PeerMessage.createHaveNoneMessage());
+            }
+        }
 
-        //TODO 自身有数据则unchoke
+        ByteBuf bitfieldMessage = PeerMessage.createBitfieldMessage(pieceManager.getHavePieces());
+        log.info("发送至peer:{},bitfield 消息", getIp());
+        this.channel.write(bitfieldMessage);
 
-        //TODO 对方有没有的数据则发送interested
+        // 自身有数据则unchoke
+        if (this.mySessionInfo.getIsChoked() && pieceManager.getDownloadedPieces().get() > 0) {
+            log.info("发送 peer:{} unchoke message", getIp());
+            this.channel.write(PeerMessage.createUnchokeMessage());
+            this.mySessionInfo.setIsChoked(false);
+        }
+        // 对方有没有的数据则发送interested
+        if (!this.mySessionInfo.getIsInterested() && isInterested()) {
+            log.info("发送 peer :{} interested message", getIp());
+            this.channel.write(PeerMessage.createInterestedMessage());
+            this.mySessionInfo.setIsInterested(true);
+        }
 
+
+//        if (isWrite) {
+        channel.flush();
+//        }
 
     }
+
+    /**
+     * 判断是否感兴趣
+     */
+    private boolean isInterested() {
+        // 1. 前置校验：空值/异常场景直接返回 false
+        PieceManager pieceManager = this.getPieceManager();
+        BitSet localHavePiece = pieceManager.getHavePieces();
+        BitSet peerHavePiece = getHavePieces();
+        if (localHavePiece == null || peerHavePiece == null) {
+            return false;
+        }
+
+        // 2. 快速判断：本地已是种子（所有 Piece 都有）→ 不感兴趣
+        int totalPieceCount = pieceManager.getDownloadedPieces().get();
+        if (localHavePiece.cardinality() == totalPieceCount) {
+            return false;
+        }
+
+        // 3. 快速判断：Peer 无任何 Piece → 不感兴趣
+        if (peerHavePiece.isEmpty()) {
+            return false;
+        }
+
+        // 4. 核心逻辑：计算「本地缺失的 Piece」∩「Peer 拥有的 Piece」是否非空
+        // 方式：复制本地已拥有的 Piece → 取反（得到缺失的 Piece）→ 与 Peer 的 Piece 做交集
+        BitSet localMissingPiece = (BitSet) localHavePiece.clone();
+        // 取反：0→1（缺失），1→0（已拥有），范围限定在 [0, totalPieceCount)
+        localMissingPiece.flip(0, totalPieceCount);
+
+        // 与 Peer 的 Piece 做交集（保留双方都为 1 的位）
+        localMissingPiece.and(peerHavePiece);
+
+        // 5. 最终判断：交集非空 → 感兴趣；否则不感兴趣
+        boolean hasInterest = !localMissingPiece.isEmpty();
+
+//        // 6. 可选优化：排除「Peer 已被 Choke 且短期内不会 Unchoke」的场景（减少无效 Interested）
+//        if (hasInterest) {
+//            hasInterest = isPeerUnchokeAble();
+//        }
+
+        return hasInterest;
+    }
+
+    /**
+     * 标记该节点那个个piece已经完成（可以下载）
+     *
+     * @param pieceIndex pieceIndex
+     */
+    public void markPieceAvailable(int pieceIndex) {
+        log.info("peer:{},标记分片 {} 为可用", getIp(), pieceIndex);
+        getHavePieces().set(pieceIndex);
+    }
+
+
+//TODO    /**
+//     * ：判断 Peer 是否有机会 Unchoke 本端（避免对永久 Choke 的 Peer 发送 Interested）
+//     * @return true=Peer 可能 Unchoke 本端，false=Peer 已 Choke 且无交互价值
+//     */
+//    private boolean isPeerUnchokeAble() {
+//        // 场景1：Peer 已对本端 Unchoke → 有效
+//        if (!this.isChokedByPeer()) {
+//            return true;
+//        }
+//        // 场景2：Peer 是乐观 Unchoke 候选（30 秒内可能被乐观 Unchoke）→ 有效
+//        if (this.isOptimisticUnchokeCandidate()) {
+//            return true;
+//        }
+//        // 场景3：Peer 近期有互惠行为（本端向其上传过数据）→ 有效
+//        if (this.getUploadedToPeer() > 1024 * 10) { // 上传超过 10KB
+//            return true;
+//        }
+//        // 其他场景：Peer 已 Choke 且无交互价值 → 不感兴趣
+//        return false;
+//    }
 
 }

@@ -2,6 +2,7 @@ package com.torrent4j.handler;
 
 import com.torrent4j.dht.model.Peer;
 import com.torrent4j.dht.model.PeerSessionManager;
+import com.torrent4j.manager.PieceManager;
 import com.torrent4j.utils.ByteUtils;
 import com.torrent4j.utils.PeerMessage;
 import io.netty.buffer.ByteBuf;
@@ -49,16 +50,8 @@ public class PeerMessageHandler extends SimpleChannelInboundHandler<ByteBuf> {
             ctx.write(PeerMessage.createMetadataHandshakeMessage(ctx));
             metadataHandshakeCount.incrementAndGet();
         }
-
-
-        if (PeerSessionManager.getPeer(ctx.channel()).getPeerExtendedSupportInfo().getSupportFastExtension()) {
-            log.info("发送haveNone message");
-            ctx.write(PeerMessage.createHaveNoneMessage());
-        }
-        log.info("发送Interested message");
-        //发送Interested消息
-        ctx.write(PeerMessage.createInterestedMessage());
-        PeerSessionManager.getPeer(ctx.channel()).getMySessionInfo().setIsInterested(true);
+        Peer peer = PeerSessionManager.getPeer(ctx.channel());
+        peer.sendInitMessage();
 
 
         lastLifeTime = System.currentTimeMillis();
@@ -80,7 +73,7 @@ public class PeerMessageHandler extends SimpleChannelInboundHandler<ByteBuf> {
 
             }
             boolean isWrite = false;
-
+            Peer peer = PeerSessionManager.getPeer(ctx.channel());
 
             if ((System.currentTimeMillis() - lastLifeTime) > 60 * 1000) {
                 lastLifeTime = System.currentTimeMillis();
@@ -88,18 +81,32 @@ public class PeerMessageHandler extends SimpleChannelInboundHandler<ByteBuf> {
                 log.info("发送心跳");
                 isWrite = true;
             }
+            PieceManager pieceManager = peer.getPieceManager();
 
-            //检测是否需要获取。或者上报have
-            Peer peer = PeerSessionManager.getPeer(ctx.channel());
+            //随机发送一个have
+            Integer pieceIndex = pieceManager.getOneNotHavePieceIndex(peer);
+            if (pieceIndex != null) {
+                log.info("发送peer :{},have: {}", peer.getIp(), pieceIndex);
+                ctx.write(PeerMessage.createHaveMessage(pieceIndex));
+                isWrite = true;
+            }
+
+            //检测是否需要获取。
+
             peer.checkPieceBlockRequestTimeout();
             List<ByteBuf> requestPieceMessages = peer.getPieceManager().getRequestPieceMessages(peer);
             if (requestPieceMessages != null) {
                 cachedRequestDataList.addAll(requestPieceMessages);
             }
+
             boolean pushed = PeerMessageHandler.this.pushNewRequestPieceMessage(ctx);
+
+
             if (!pushed && isWrite) {
                 ctx.flush();
             }
+
+
         }, 15, 15, TimeUnit.SECONDS);
     }
 
@@ -114,22 +121,9 @@ public class PeerMessageHandler extends SimpleChannelInboundHandler<ByteBuf> {
 
         metadataHandshakeCompleted = true;
         peer.getIsMetadataHandShakeDone().set(true);
-        log.info("发送Interested message");
-        //发送Interested消息
-        ctx.write(PeerMessage.createInterestedMessage());
-        peer.getMySessionInfo().setIsInterested(true);
-////
-////
-//        log.info("发送Unchoke message");
-//        //发送Interested消息
-//        ctx.write(PeerMessage.createUnchokeMessage());
-//        PeerSessionManager.getPeer(ctx.channel()).getMySessionInfo().setIsChoked(false);
 
+        peer.sendInitMessage();
 
-        if (peer.getPeerExtendedSupportInfo().getSupportFastExtension()) {
-            log.info("发送haveNone message");
-            ctx.write(PeerMessage.createHaveNoneMessage());
-        }
 
         if (peer.getMetaInfo() == null) {
 
@@ -248,18 +242,17 @@ public class PeerMessageHandler extends SimpleChannelInboundHandler<ByteBuf> {
             case 4 -> { // have
                 int pieceIndex = ByteBuffer.wrap(payload).getInt();
                 log.info("对方拥有分片: {}", pieceIndex);
-//                pieceManager.markPieceAvailable(pieceIndex);
-
-                //TODO 本地没有则发送Interested消息
-
+                Peer peer = PeerSessionManager.getPeer(ctx.channel());
+                peer.markPieceAvailable(pieceIndex);
+                peer.sendInitMessage();
             }
 
             case 5 -> { // bitfield
                 log.info("收到Bitfield消息");
-//                boolean[] bitfield = parseBitfield(payload, metainfo.getPieceCount());
-//                log.info("收到Bitfield，对方拥有 {} 个分片", countAvailablePieces(bitfield));
-//                pieceManager.updateBitfield(bitfield);
-//                sendInterested(ctx); // 如果有需要的分片，表示感兴趣
+                Peer peer = PeerSessionManager.getPeer(ctx.channel());
+                peer.setBitfield(payload);
+                peer.initHavePieces();
+                peer.sendInitMessage();
             }
             //request 6 - 请求
             case 6 -> {
@@ -359,22 +352,6 @@ public class PeerMessageHandler extends SimpleChannelInboundHandler<ByteBuf> {
         }
     }
 
-    /**
-     * 计算bitfield中可用的分片数量
-     *
-     * @param bitfield 分片可用性数组，true表示可用
-     * @return 可用分片数量
-     */
-    private int countAvailablePieces(boolean[] bitfield) {
-        if (bitfield == null) return 0;
-
-        int count = 0;
-        for (boolean available : bitfield) {
-            if (available) count++;
-        }
-        return count;
-    }
-
 
     private void requestPieces(ChannelHandlerContext ctx) {
         // 请求需要的分片
@@ -434,7 +411,7 @@ public class PeerMessageHandler extends SimpleChannelInboundHandler<ByteBuf> {
             this.cachedRequestDataList.addAll(requestPieceMessages);
         }
         //如果是估计是最后一次，也直接发送
-        if (this.cachedRequestDataList.size() > 8 || (!this.cachedRequestDataList.isEmpty()&&peer.getPieceManager().getMetadataInfo().getPieceCount() - peer.getPieceManager().getDownloadedPieces().get() <= 1)) {
+        if (this.cachedRequestDataList.size() > 8 || (!this.cachedRequestDataList.isEmpty() && peer.getPieceManager().getMetadataInfo().getPieceCount() - peer.getPieceManager().getDownloadedPieces().get() <= 1)) {
 
             this.cachedRequestDataList.forEach(ctx::write);
             this.cachedRequestDataList.clear();
@@ -444,17 +421,6 @@ public class PeerMessageHandler extends SimpleChannelInboundHandler<ByteBuf> {
         return false;
     }
 
-    private boolean[] parseBitfield(byte[] bitfield, int totalPieces) {
-        boolean[] pieces = new boolean[totalPieces];
-        for (int i = 0; i < totalPieces; i++) {
-            int byteIndex = i / 8;
-            int bitIndex = 7 - (i % 8);
-            if (byteIndex < bitfield.length) {
-                pieces[i] = ((bitfield[byteIndex] >> bitIndex) & 1) == 1;
-            }
-        }
-        return pieces;
-    }
 
     @Override
     public void exceptionCaught(ChannelHandlerContext ctx, Throwable cause) throws Exception {

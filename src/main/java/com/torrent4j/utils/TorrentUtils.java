@@ -221,7 +221,7 @@ public class TorrentUtils {
             result.setHavePieces(havePieces);
             return result;
         } catch (Exception e) {
-            e.printStackTrace();
+            log.error("error is ", e);
             return null;
         }
 

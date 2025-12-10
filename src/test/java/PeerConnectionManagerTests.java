@@ -1,6 +1,8 @@
 import com.torrent4j.dht.model.Peer;
-import com.torrent4j.manager.*;
-import com.torrent4j.model.MetadataInfo;
+import com.torrent4j.manager.MetadataPieceManager;
+import com.torrent4j.manager.PieceManager;
+import com.torrent4j.manager.Task;
+import com.torrent4j.manager.TcpConnectionManager;
 import com.torrent4j.utils.ByteUtils;
 import lombok.extern.slf4j.Slf4j;
 import org.junit.jupiter.api.Test;
@@ -52,7 +54,7 @@ public class PeerConnectionManagerTests {
 //        TaskManager taskManager = new TaskManager(5000);
         TcpConnectionManager tcpConnectionManager = new TcpConnectionManager(peerId, port);
         tcpConnectionManager.start();
-        Task task = new Task(new File("D://111.torrent"), new File("D://testDownload.torrent"));
+        Task task = new Task(new File("D://111.torrent"), new File("D://testDownload"));
         task.initPeerManager(tcpConnectionManager);
 //        peersConnectionManager.start();
         String fileInfoHash = task.getInfoHash();

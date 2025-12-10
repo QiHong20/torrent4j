@@ -23,8 +23,7 @@ public class PeerMessage {
         // 1.1 自定义 ut_metadata 子类型 ID（建议用 1/2/3，和主流客户端对齐）
         int utMetadataSubId = 3; // 适配 Transmission 常用的 3，也可动态协商
         // 1.2 客户端版本标识（可选，便于对方识别）
-        String clientVersion = "Transmission 4.0.6";
-//        String clientVersion = "123123";
+        String clientVersion = "jTorrent 0.0.1";
 
         // -------------------------- 2. 构建 BEP-10 扩展握手的 Bencode 字典 --------------------------
         // 遵循 BEP-10 规范：{"m": {"ut_metadata": 子类型ID}, "v": 客户端版本}
@@ -261,6 +260,26 @@ public class PeerMessage {
         }
     }
 
+    public static ByteBuf createHaveMessage(Integer pieceIndex) {
+
+
+        ByteBuf haveMsg = Unpooled.buffer(9);
+        try {
+            // 3. 写入协议头：4字节长度前缀（固定为5，因为 1字节类型 + 4字节索引 = 5）
+            haveMsg.writeInt(5); // 大端序（Netty 默认大端，符合BT协议）
+
+            // 4. 写入消息类型：Have 消息类型码为 4
+            haveMsg.writeByte(4);
+
+            // 5. 写入 Piece 索引（大端序，BT协议强制要求）
+            haveMsg.writeInt(pieceIndex);
+            return haveMsg;
+        } catch (Exception e) {
+            // 异常时释放缓冲区，避免内存泄漏
+            haveMsg.release();
+            throw new RuntimeException("构建 Have 消息失败, Piece索引: " + pieceIndex, e);
+        }
+    }
 
     public static ByteBuf createKeepAliveMessage() {
         return Unpooled.buffer(4).writeInt(0);
@@ -359,5 +378,6 @@ public class PeerMessage {
         // 剩余字节 < 默认 Block 大小 → 取剩余字节数，否则取默认大小
         return remainingBytes < defaultBlockSize ? (int) remainingBytes : defaultBlockSize;
     }
+
 
 }

@@ -3,13 +3,13 @@ package com.torrent4j.manager;
 import com.torrent4j.dht.model.Peer;
 import com.torrent4j.dht.model.PeerSessionManager;
 import io.netty.buffer.ByteBuf;
-import io.netty.channel.*;
+import io.netty.channel.ChannelFuture;
 import lombok.Getter;
-import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
 
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.Consumer;
 import java.util.function.Predicate;
 
 /**
@@ -42,6 +42,18 @@ public class PeersConnectionManager {
                 .filter(v -> v.getChannel().isActive())
                 .forEach(v -> v.getChannel().writeAndFlush(message.copy()));
         message.release();
+    }
+
+    /**
+     * 批量操作
+     *
+     * @param consumer 消费者
+     */
+    public void batchOperation(Consumer<Peer> consumer) {
+        peerList.stream()
+                .filter(v -> v.getChannel() != null)
+                .filter(v -> v.getChannel().isActive())
+                .forEach(consumer);
     }
 
     /**

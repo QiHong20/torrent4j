@@ -42,6 +42,7 @@ public class PieceManager {
     /**
      * 已有的分片
      */
+    @Getter
     private BitSet havePieces;
     /**
      * 请求的分片
@@ -84,6 +85,7 @@ public class PieceManager {
     /**
      * 是否校验完成
      */
+    @Getter
     private AtomicBoolean verifyed = new AtomicBoolean(false);
 
 
@@ -126,23 +128,7 @@ public class PieceManager {
             }
             //校验完成
             this.verifyed.set(true);
-//            this.task.getPeersConnectionManager().broadcastMessage(PeerMessage.createBitfieldMessage(this.havePieces), v -> {
-//                log.info("发送bitfield 消息");
-//                //已经握手成功的
-//                return v.getIsHandShakeDone().get();
-//            });
-//            if (Objects.equals(metadataInfo.getPieceCount(), this.downloadedPieces.intValue())) {
-//                log.info("发送haveAll message");
-//                this.task.getPeersConnectionManager().broadcastMessage(PeerMessage.createHaveAllMessage(), v -> {
-//                    //已经握手成功的&& metadata扩展握手成功的
-//                    return v.getIsHandShakeDone().get() && v.getIsMetadataHandShakeDone().get();
-//                });
-//            }
-//            log.info("发送unchoke message");
-//            this.task.getPeersConnectionManager().broadcastMessage(PeerMessage.createUnchokeMessage(), v -> {
-//                //已经握手成功的&& metadata扩展握手成功的
-//                return v.getIsHandShakeDone().get();
-//            });
+            this.task.getPeersConnectionManager().batchOperation(Peer::sendInitMessage);
 
         });
 
@@ -251,6 +237,14 @@ public class PieceManager {
         log.info("标记分片 " + pieceIndex + " 为可用");
     }
 
+    public boolean isHaveAll() {
+        return havePieces.cardinality() == metadataInfo.getPieceCount();
+    }
+
+    public boolean isHaveNone() {
+        return havePieces.isEmpty();
+    }
+
     /**
      * 更新bitfield
      *
@@ -313,5 +307,21 @@ public class PieceManager {
 
         }
         return bufList;
+    }
+
+    public Integer getOneNotHavePieceIndex(Peer peer) {
+        if (peer.getHavePieces() == null) {
+            return null;
+        }
+
+        for (int i = 0; i < metadataInfo.getPieceCount(); i++) {
+            if (havePieces.get(i)) {
+
+                if (!peer.getHavePieces().get(i)) {
+                    return i;
+                }
+            }
+        }
+        return null;
     }
 }

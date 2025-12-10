@@ -10,10 +10,10 @@ public class FastExtendedInfo {
     /**
      * 是否有全部
      */
-    private Boolean haveAll;
+    private Boolean haveAll = false;
     /**
      * 是否没有 任何数据块
      */
-    private Boolean haveNone;
+    private Boolean haveNone = false;
 
 }
