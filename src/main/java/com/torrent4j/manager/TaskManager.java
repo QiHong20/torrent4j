@@ -9,18 +9,17 @@ import java.io.File;
 import java.util.concurrent.ConcurrentHashMap;
 
 public class TaskManager {
-    // 主任务映射: info_hash -> Task
+    /**
+     * task列表
+     */
     private final ConcurrentHashMap<String, Task> tasks = new ConcurrentHashMap<>();
-    // piece管理器映射: info_hash -> PieceManager
-    private final ConcurrentHashMap<String, PieceManager> pieceManagers = new ConcurrentHashMap<>();
-    // 元数据piece管理器映射: info_hash -> MetadataPieceManager
-    private final ConcurrentHashMap<String, MetadataPieceManager> metadataPieceManagers = new ConcurrentHashMap<>();
-
-
+    /**
+     * tcp 连接控制器 （peer都是tcp连接
+     */
     @Getter
     private final TcpConnectionManager tcpConnectionManager;
+    @Getter
     private final int port;
-
     /**
      * DHT实例
      */
@@ -52,9 +51,8 @@ public class TaskManager {
 //        Task task = new Task(infoHash, pieceManager, metadataPieceManager, peersConnectionManager);
         Task task = new Task(infoHash, savePath);
         this.tasks.put(infoHash, task);
-        this.pieceManagers.put(infoHash, task.getPieceManager());
-        this.metadataPieceManagers.put(infoHash, task.getMetadataPieceManager());
-        this.dhtManager.addInfoHash(infoHash);
+
+        task.startFindPeer(this.dhtManager);
         return torrentHandle;
     }
 
@@ -73,12 +71,9 @@ public class TaskManager {
         return magnetUrl.substring(magnetUrl.indexOf("btih:") + 5, magnetUrl.indexOf("btih:") + 45);
     }
 
-    public PieceManager getPieceManager(String infoHash) {
-        return this.pieceManagers.get(infoHash);
-    }
 
-    public MetadataPieceManager getMetadataPieceManager(String infoHash) {
-        return this.metadataPieceManagers.get(infoHash);
+    public Task getTask(String infoHash) {
+        return this.tasks.get(infoHash);
     }
 
 

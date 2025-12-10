@@ -1,37 +1,43 @@
 package com.torrent4j.dht;
 
 import com.torrent4j.dht.config.DHTConfig;
-import com.torrent4j.dht.inter.DHTManagerInterface;
 import com.torrent4j.dht.model.DhtNode;
 import com.torrent4j.dht.model.Peer;
 import com.torrent4j.dht.utils.DhtMessage;
 import com.torrent4j.kad.NodeId;
 import com.torrent4j.kad.RoutingTable;
+import com.torrent4j.manager.Task;
 import com.torrent4j.manager.TaskManager;
-import com.torrent4j.utils.Bencoding;
+import com.torrent4j.utils.BencodingParser;
 import com.torrent4j.utils.ByteUtils;
+import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
 
 import java.io.IOException;
 import java.net.*;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.function.Consumer;
 
 import static com.torrent4j.dht.contants.DHTConstants.DHT_NODES;
 
 @Slf4j
-public class DHTManager implements DHTManagerInterface {
-    //本机nodeId
+public class DHTManager {
+    /**
+     * 本机nodeId
+     */
     private final NodeId localId = NodeId.random();
-    //路由表
+    /**
+     * 路由表
+     */
     private final RoutingTable<DhtNode> routingTable = new RoutingTable<>(localId, 20);
 
-    //需要查找peer的infoHash
-    private final ConcurrentHashMap<String, NodeId> needGetPeersInfoHashs = new ConcurrentHashMap<>();
     //peer 列表
     private final ConcurrentHashMap<String, Map<String, Peer>> infoHash2Ip2PeersMap = new ConcurrentHashMap<>();
 
@@ -50,66 +56,44 @@ public class DHTManager implements DHTManagerInterface {
      * 发送线程池
      */
     private final ExecutorService sendThreadPool;
-    /**
-     * 寻找peers线程池
-     */
-    private final ExecutorService peerDiscoveryThreadPool;
 
 
     private final int port;
 
     private final DHTReceiverHandler dhtReceiverHandler;
-    //任务管理器
+    /**
+     * 任务管理器
+     */
     private final TaskManager taskManager;
+    /**
+     * 查找到的peer
+     */
+    private final Map<String, LinkedBlockingQueue<Peer>> searchedPeers = new ConcurrentHashMap<>();
 
     public DHTManager(int port, TaskManager taskManager) {
         this.port = port;
         this.taskManager = taskManager;
         this.receiveThreadPool = Executors.newFixedThreadPool(4);
         this.sendThreadPool = Executors.newFixedThreadPool(4);
-        this.peerDiscoveryThreadPool = Executors.newFixedThreadPool(1);
         this.dhtReceiverHandler = new DHTReceiverHandler(this);
+    }
 
-        peerDiscoveryThreadPool.submit(new Runnable() {
-            @Override
-            public void run() {
-                while (true) {
-
-                    if (!running) {
-                        try {
-                            Thread.sleep(50);
-                        } catch (InterruptedException e) {
-                            throw new RuntimeException(e);
-                        }
-                    }
-                    for (String infoHash : needGetPeersInfoHashs.keySet()) {
-                        queryPeers(infoHash, 5);
-                    }
-                    try {
-                        Thread.sleep(50);
-                    } catch (InterruptedException e) {
-                        throw new RuntimeException(e);
-                    }
-                }
-            }
-        });
+    public LinkedBlockingQueue<Peer> getFilePeersQueue(String fileInfoHash) {
+        return searchedPeers.computeIfAbsent(fileInfoHash, k -> new LinkedBlockingQueue<>());
     }
 
     /**
-     * 添加一个需要获取peer的infoHash
-     * TODO 架构待优化
+     * <pre>
+     * 启动DHT节点
+     *  开始建立路由表(find_node)
+     *   获取的node加入路由表 => 异步调用ping =>  收到响应后继续find_node
+     *
+     * </pre>
+     * <p>
+     * 参考资料<br>
+     * https://www.bittorrent.org/beps/bep_0005.html
      */
-    @Override
-    public void addInfoHash(String infoHash) {
-        this.needGetPeersInfoHashs.put(infoHash, new NodeId(ByteUtils.hex2Bytes(infoHash)));
-    }
 
-    @Override
-    public void removeInfoHash(String infoHash) {
-        this.needGetPeersInfoHashs.remove(infoHash);
-    }
-
-    @Override
     public void start() {
         // 启动DHT
         try {
@@ -127,6 +111,49 @@ public class DHTManager implements DHTManagerInterface {
         this.startFindNode(getNodeId());
 
     }
+    /**
+     * 查询指定infohash的peer列表
+     * <pre>
+     *  首先本地路由表中查找最接近的count个节点
+     *   对每个节点直接调用get_peers
+     *    获取的node则加入路由表
+     *      每个节点直接调用get_peers(重复执行
+     *      异步调用ping
+     *    获取的peer则加入peer列表（infoHash 的一个peer桶）
+     *     尝试连接每个peer
+     * </pre>
+     *
+     * <br>
+     * 参考资料<br>
+     * https://www.bittorrent.org/beps/bep_0005.html
+     *
+     * @param infoHashHex 种子infohash的16进制字符串
+     * @return
+     */
+    public void queryPeers(String infoHashHex) {
+
+        NodeId target = new NodeId(ByteUtils.hex2Bytes(infoHashHex));
+        //已查询过的node
+        List<String> alreadyQueryNode = new ArrayList<>();
+        List<DhtNode> closestNodes = this.routingTable.findClosestNodes(target, 5);
+
+        for (DhtNode closestNode : closestNodes) {
+            try {
+                Map<String, Object> query = DhtMessage.buildGetPeersQuery("aa", closestNode.getNodeId().getId(),target.getId());
+                byte[] data = BencodingParser.encode(query);
+                InetAddress address = InetAddress.getByName(closestNode.getIp());
+                DatagramPacket packet = new DatagramPacket(data, data.length, address, closestNode.getPort());
+                this.socket.send(packet);
+            } catch (Exception e) {
+                log.error("error is {}", e.getMessage());
+            }
+
+        }
+    }
+
+
+
+
 
     private void receiveLoop() {
         byte[] buffer = new byte[1500];
@@ -153,7 +180,7 @@ public class DHTManager implements DHTManagerInterface {
 
     protected void sendResponse(InetSocketAddress target, Map<String, Object> response) {
         try {
-            byte[] data = Bencoding.encode(response);
+            byte[] data = BencodingParser.encode(response);
             DatagramPacket packet = new DatagramPacket(data, data.length, target);
             socket.send(packet);
         } catch (IOException e) {
@@ -161,7 +188,10 @@ public class DHTManager implements DHTManagerInterface {
         }
     }
 
-    @Override
+    /**
+     * 停止DHT节点
+     */
+
     public void stop() {
         // 停止DHT
     }
@@ -171,47 +201,35 @@ public class DHTManager implements DHTManagerInterface {
     }
 
 
-    @Override
-    public void queryPeers(String infoHashHex, int count) {
-        NodeId target = new NodeId(ByteUtils.hex2Bytes(infoHashHex));
-        List<DhtNode> closestNodes = this.routingTable.findClosestNodes(target, count);
+    /**
+     * 宣布自己成为指定资源的peer
+     *
+     * @param infoHashHex 资源infohash
+     * @param port        本地端口
+     */
 
-        for (DhtNode closestNode : closestNodes) {
-            this.queryPeers(closestNode, target);
-        }
-    }
-
-    @Override
-    public void queryPeers(DhtNode node, NodeId targetNodeId) {
-        try {
-            Map<String, Object> query = DhtMessage.buildGetPeersQuery("aa", node.getNodeId().getId(), targetNodeId.getId());
-            byte[] data = Bencoding.encode(query);
-            InetAddress address = InetAddress.getByName(node.getIp());
-            DatagramPacket packet = new DatagramPacket(data, data.length, address, node.getPort());
-            this.socket.send(packet);
-        } catch (Exception e) {
-            log.error("error is {}", e.getMessage());
-        }
-
-
-    }
-
-    @Override
     public void announcePeer(String infoHashHex, int port) {
 
     }
 
-    @Override
+    /**
+     * 存储键值对到DHT网络
+     *
+     * @param key       键 (16进制字符串)
+     * @param value     值 (字符串)
+     * @param isMutable 是否可变数据
+     * @return 存储成功返回true
+     */
+
     public boolean store(String key, String value, boolean isMutable) {
         return false;
     }
 
 
-    @Override
     public void findNode(DhtNode dhtNode, byte[] targetId) {
         try {
             Map<String, Object> findNodeQuery = DhtMessage.buildFindNodeQuery("aa", targetId, targetId);
-            byte[] data = Bencoding.encode(findNodeQuery);
+            byte[] data = BencodingParser.encode(findNodeQuery);
             InetAddress address = InetAddress.getByName(dhtNode.getIp());
             DatagramPacket packet = new DatagramPacket(data, data.length, address, dhtNode.getPort());
             this.socket.send(packet);
@@ -221,11 +239,11 @@ public class DHTManager implements DHTManagerInterface {
 
     }
 
-    @Override
+
     public void startFindNode(byte[] targetId) {
         Map<String, Object> findNodeQuery = DhtMessage.buildFindNodeQuery("aa", this.getNodeId(), targetId);
 
-        byte[] data = Bencoding.encode(findNodeQuery);
+        byte[] data = BencodingParser.encode(findNodeQuery);
         log.info("开始查询节点: {}", new String(data));
 
         for (String node : DHT_NODES) {
@@ -243,43 +261,59 @@ public class DHTManager implements DHTManagerInterface {
 
     }
 
-    @Override
+
     public void addNode(DhtNode node) {
         this.routingTable.addNode(node);
     }
 
-    @Override
+
     public void refreshRoutingTable() {
 
         //TODO
     }
 
-    @Override
+    /**
+     * 获取桶(bucket)信息
+     *
+     * @param bucketIndex 桶索引
+     * @return 桶内节点列表
+     */
+
     public List<DhtNode> getBucketNodes(int bucketIndex) {
         return this.routingTable.getBucketNodes(bucketIndex);
     }
 
-    @Override
+    /**
+     * 获取本地存储的数据项数量
+     *
+     * @return 存储数量
+     */
+
     public int getLocalStorageSize() {
         return 0;
     }
 
-    @Override
+    /**
+     * 清理过期的存储数据
+     *
+     * @return 清理的数量
+     */
+
     public int cleanupStorage() {
         return 0;
     }
 
-    @Override
+
     public void updateConfig(DHTConfig config) {
 
     }
 
-    @Override
+
     public DHTConfig getConfig() {
         return null;
     }
 
-    @Override
+
     public void setCustomNodeId(String nodeIdHex) {
 
     }
@@ -288,13 +322,13 @@ public class DHTManager implements DHTManagerInterface {
     /**
      * 异步ping node 是否存活
      */
-    @Override
+
     public void asyncPing(DhtNode node) {
         sendThreadPool.submit(() -> {
             try {
                 Map<String, Object> findNodeQuery = DhtMessage.buildPingQuery("aa", this.getNodeId());
 
-                byte[] data = Bencoding.encode(findNodeQuery);
+                byte[] data = BencodingParser.encode(findNodeQuery);
                 log.info("开始ping节点: {}", new String(data));
                 try {
                     InetAddress address = InetAddress.getByName(node.getIp());
@@ -311,7 +345,7 @@ public class DHTManager implements DHTManagerInterface {
 
     }
 
-    @Override
+
     public DhtNode getNode(byte[] nodeId) {
 
         NodeId target = new NodeId(nodeId);
@@ -326,20 +360,27 @@ public class DHTManager implements DHTManagerInterface {
 
     }
 
-    @Override
+
     public int getNodeAmount() {
         return routingTable.getNodeAmount();
     }
 
 
-    @Override
     public void addPeer(Peer peer) {
+        String infoHash = ByteUtils.bytes2HexString(peer.getFileNodeId());
+        Task task=taskManager.getTask(infoHash);
         // 注入pieceManager
-        peer.setPieceManager(taskManager.getPieceManager(ByteUtils.bytes2HexString(peer.getFileNodeId())));
+        peer.setPieceManager(task.getPieceManager());
         // 注入metadataPieceManager
-        peer.setMetadataPieceManager(taskManager.getMetadataPieceManager(ByteUtils.bytes2HexString(peer.getFileNodeId())));
-        Map<String, Peer> peerMap = infoHash2Ip2PeersMap.computeIfAbsent(ByteUtils.bytes2HexString(peer.getFileNodeId()), v -> new HashMap<>());
+        peer.setMetadataPieceManager(task.getMetadataPieceManager());
+        Map<String, Peer> peerMap = infoHash2Ip2PeersMap.computeIfAbsent(infoHash, v -> new HashMap<>());
         // 如果不存在则添加
         peerMap.putIfAbsent(peer.getIp(), peer);
+        try {
+            getFilePeersQueue(infoHash).put(peer);
+        } catch (Exception e) {
+            log.error("添加peer失败: {}", e.getMessage());
+
+        }
     }
 }

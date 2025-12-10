@@ -118,7 +118,7 @@ public class PieceManager {
         return CacheBuilder.newBuilder()
                 //最大权重 此处权重用字节数量代替
                 //TODO 暂时缓存100M
-                .maximumWeight(1024 * 100)
+                .maximumWeight(1024 * 100 * 1024)
                 //计算权重 - 获取resource字节
                 .weigher((Weigher<Integer, byte[]>) (s, resource) -> resource.length)
                 .build(new CacheLoader<>() {
@@ -421,8 +421,8 @@ public class PieceManager {
     /**
      * 上传pieceData
      *
-     * @param peer 当前peer
-     * @param pieceIndex pieceIndex
+     * @param peer        当前peer
+     * @param pieceIndex  pieceIndex
      * @param blockOffset 块的偏移
      * @param blockLength 块的长度
      */
@@ -439,7 +439,7 @@ public class PieceManager {
                 //TODO 统一发送
                 channel.writeAndFlush(PeerMessage.createPieceMessage(pieceIndex, blockOffset, blockData));
 
-            } catch (ExecutionException e) {
+            } catch (Exception e) {
                 log.error("获取piece失败:", e);
             }
 

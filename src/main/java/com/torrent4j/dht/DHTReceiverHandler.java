@@ -2,14 +2,14 @@ package com.torrent4j.dht;
 
 import com.torrent4j.dht.model.DhtNode;
 import com.torrent4j.dht.model.Peer;
-import com.torrent4j.utils.Bencoding;
+import com.torrent4j.utils.BencodingParser;
 import lombok.extern.slf4j.Slf4j;
 
 import java.net.DatagramPacket;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
-import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Map;
 
 @Slf4j
@@ -29,18 +29,27 @@ public class DHTReceiverHandler {
             );
             log.info("收到响应: {}", new String(data, StandardCharsets.US_ASCII));
             // 解码Bencode消息
-            Object decode = Bencoding.decode(data);
-            if (decode instanceof Map message) {
+            BencodingParser.BEncodeElement decode = BencodingParser.decode(data);
+            if (decode instanceof BencodingParser.DictBEncodeElement message) {
 
                 // 根据消息类型处理
-                String type = new String((byte[]) message.get("y"), StandardCharsets.US_ASCII);
+                String type = BencodingParser.getString(message, "y", StandardCharsets.US_ASCII);
+
                 if ("q".equals(type)) {
                     this.handleQuery(message, sender);
                 } else if ("r".equals(type)) {
                     //收到响应
                     this.handleResponse(message, sender);
                 } else if ("e".equals(type)) {
-                    log.info("收到错误: {}", new String((byte[]) ((ArrayList) message.get("e")).get(1)));
+
+                    List<BencodingParser.BEncodeElement> e = BencodingParser.getList(message, "e");
+
+                    if (e.get(1) instanceof BencodingParser.StringBEncodeElement stringBEncodeElement) {
+                        log.info("收到错误: {}", stringBEncodeElement.getString(StandardCharsets.UTF_8));
+                    } else {
+                        log.error("错误码错误: {}", e.get(0));
+                    }
+
                 }
             } else {
                 log.info("收到未知消息: {}", decode);
@@ -59,39 +68,36 @@ public class DHTReceiverHandler {
      * @param message 消息
      * @param sender  发送者
      */
-    private void handleResponse(Map message, InetSocketAddress sender) {
+    private void handleResponse(BencodingParser.DictBEncodeElement message, InetSocketAddress sender) {
         log.info("收到响应: {}", message);
 
-        Object r = message.get("r");
-        if (r instanceof Map response) {
+        if (message.get("r") instanceof BencodingParser.DictBEncodeElement response) {
 //            if (response.containsKey("nodes") && response.containsKey("token")) {
 //                this.handleFindNode(response, sender);
 //            }
             //get_peers
-            if (this.havePeers(response)) {
+            if (response.containsKey("values")) {
                 //收到get_peers
                 log.info("收到get_peers: {}", response.get("values"));
                 this.handleGetPeersResponse(response);
-
-
             }
 
             //find_node
-            if (this.haveNodes(response)) {
+            if (response.containsKey("nodes")) {
                 //收到nodes
                 log.info("收到nodes: {}", response.get("nodes"));
                 this.handleFindNodesResponse(response);
             }
-            if (this.haveNodes6(response)) {
+            if (response.containsKey("nodes6")) {
                 //收到nodes6
                 log.info("收到nodes6: {}", response.get("nodes6"));
                 this.handleFindNodes6Response(response);
             }
             //没有任何有效数据则是pong
-            if (!this.havePeers(response) && !this.haveNodes(response) && !this.haveNodes6(response)) {
+            if (!response.containsKey("values") && !response.containsKey("nodes") && !response.containsKey("nodes6")) {
                 //ping response
                 log.info("收到pong: {}", response.get("id"));
-                DhtNode node = dhtManager.getNode((byte[]) response.get("id"));
+                DhtNode node = dhtManager.getNode(BencodingParser.getBytes(response, "id"));
                 //添加或更新节点
                 dhtManager.addNode(node);
                 //检测路由表大小是否需要find_node
@@ -106,17 +112,23 @@ public class DHTReceiverHandler {
 
     }
 
-    private void handleGetPeersResponse(Map response) {
-        Object values = response.get("values");
+    private void handleGetPeersResponse(BencodingParser.DictBEncodeElement response) {
+        BencodingParser.BEncodeElement values = response.get("values");
         // 查找的info_hash
-        byte[] infoHashBytes = (byte[]) response.get("id");
-        if (values instanceof ArrayList valuesList) {
-            for (Object value : valuesList) {
-                byte[] nodeData = (byte[]) value;
-                Peer peer = Peer.parse(nodeData,infoHashBytes);
-                log.info("寻找到节点: {}", peer);
-                //保存到dhtManager
-                dhtManager.addPeer(peer);
+        byte[] infoHashBytes = BencodingParser.getBytes(response, "id");
+        if (values instanceof BencodingParser.ArrayBEncodeElement valuesList) {
+            for (BencodingParser.BEncodeElement value : valuesList.getList()) {
+                if(value instanceof BencodingParser.StringBEncodeElement valueString){
+                    byte[] nodeData = valueString.getStringBytes();
+                    Peer peer = Peer.parse(nodeData, infoHashBytes);
+                    log.info("寻找到节点: {}", peer);
+                    //保存到dhtManager
+                    dhtManager.addPeer(peer);
+                }else{
+                    log.error("values类型错误: {}", value);
+                }
+
+
             }
         } else {
             log.error("values类型错误: {}", values);
@@ -125,8 +137,9 @@ public class DHTReceiverHandler {
 
     }
 
-    private void handleFindNodes6Response(Map response) {
-        byte[] nodes = (byte[]) response.get("nodes6");
+    private void handleFindNodes6Response(BencodingParser.DictBEncodeElement response) {
+        byte[] nodes = BencodingParser.getBytes(response, "nodes6");
+
         if (nodes.length % 38 > 0) {
             log.error("nodes6长度错误: {}", nodes.length);
         }
@@ -145,8 +158,9 @@ public class DHTReceiverHandler {
     /**
      * 处理find_node的响应
      */
-    private void handleFindNodesResponse(Map response) {
-        byte[] nodes = (byte[]) response.get("nodes");
+    private void handleFindNodesResponse(BencodingParser.DictBEncodeElement response) {
+
+        byte[] nodes =   BencodingParser.getBytes(response, "nodes");
 
         if (nodes.length % 26 > 0) {
             log.error("nodes长度错误: {}", nodes.length);
@@ -165,46 +179,31 @@ public class DHTReceiverHandler {
         }
     }
 
-    private boolean havePeers(Map response) {
-        return response.containsKey("values");
-    }
 
-    /**
-     * 判断是否包含nodes6
-     */
-    private boolean haveNodes6(Map response) {
-        return response.containsKey("nodes6");
-    }
-
-    /**
-     * 判断是否包含nodes
-     */
-    private boolean haveNodes(Map response) {
-        return response.containsKey("nodes");
-    }
-
-    private void handleQuery(Map<String, Object> message, InetSocketAddress sender) {
+    private void handleQuery(BencodingParser.DictBEncodeElement message, InetSocketAddress sender) {
         log.info("收到查询: {}", message);
-        String queryType = new String((byte[]) message.get("q"), StandardCharsets.US_ASCII);
-        String tid = new String((byte[]) message.get("t"), StandardCharsets.US_ASCII);
+
+        String queryType = BencodingParser.getString(message, "q", StandardCharsets.US_ASCII);
+
+        String tid = BencodingParser.getString(message, "t", StandardCharsets.US_ASCII);
 
         Map<String, Object> response;
 
         switch (queryType) {
             case "ping":
-                response = handlePing(message, sender);
+                response = this.handlePing(message, sender);
                 break;
             case "find_node":
-                response = handleFindNode(message, sender);
+                response = this.handleFindNode(message, sender);
                 break;
             case "get_peers":
-                response = handleGetPeers(message, sender);
+                response = this.handleGetPeers(message, sender);
                 break;
             case "announce_peer":
-                response = handleAnnouncePeer(message, sender);
+                response = this.handleAnnouncePeer(message, sender);
                 break;
             default:
-                response = createError(tid, 204, "Method Unknown");
+                response = this.createError(tid, 204, "Method Unknown");
         }
 
         // 发送响应
@@ -215,15 +214,15 @@ public class DHTReceiverHandler {
         return null;
     }
 
-    private Map<String, Object> handleAnnouncePeer(Map<String, Object> message, InetSocketAddress sender) {
+    private Map<String, Object> handleAnnouncePeer(BencodingParser.DictBEncodeElement message, InetSocketAddress sender) {
         return null;
     }
 
-    private Map<String, Object> handleGetPeers(Map<String, Object> message, InetSocketAddress sender) {
+    private Map<String, Object> handleGetPeers(BencodingParser.DictBEncodeElement message, InetSocketAddress sender) {
         return null;
     }
 
-    private Map<String, Object> handleFindNode(Map<String, Object> message, InetSocketAddress sender) {
+    private Map<String, Object> handleFindNode(BencodingParser.DictBEncodeElement message, InetSocketAddress sender) {
 
 
         return null;
@@ -233,7 +232,7 @@ public class DHTReceiverHandler {
     /**
      * 处理PING请求
      */
-    private Map<String, Object> handlePing(Map<String, Object> message, InetSocketAddress sender) {
+    private Map<String, Object> handlePing(BencodingParser.DictBEncodeElement message, InetSocketAddress sender) {
         return null;
     }
 }
