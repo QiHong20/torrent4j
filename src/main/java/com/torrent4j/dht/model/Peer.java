@@ -7,6 +7,7 @@ import com.torrent4j.utils.BitfieldUtils;
 import com.torrent4j.utils.ByteUtils;
 import com.torrent4j.utils.PeerMessage;
 import io.netty.buffer.ByteBuf;
+import io.netty.buffer.Unpooled;
 import io.netty.channel.Channel;
 import lombok.Getter;
 import lombok.Setter;
@@ -174,6 +175,7 @@ public class Peer {
     public void onRequestPieceBlock(int pieceIndex, int blockIndex) {
         pieceBlockRequestTimestampMap.put((long) pieceIndex << 32 | blockIndex, System.currentTimeMillis());
     }
+
 
     /**
      * 请求pieceBlock完成
@@ -371,6 +373,21 @@ public class Peer {
             return havePieces.get(index);
         }
         return false;
+
+    }
+
+    /**
+     * 处理该peer 请求分片消息
+     */
+    public void handleRequestPieceMessage(byte[] payload) {
+        ByteBuf buf = Unpooled.wrappedBuffer(payload);
+        int pieceIndex = buf.readInt();
+        int blockOffset = buf.readInt();
+        int blockLength = buf.readInt();
+
+        log.info("peer:{},请求分片:{},分片块索引:{},分片块长度:{}", ip, pieceIndex, blockOffset, blockLength);
+
+        pieceManager.uploadPieceData(this, pieceIndex, blockOffset, blockLength);
 
     }
 

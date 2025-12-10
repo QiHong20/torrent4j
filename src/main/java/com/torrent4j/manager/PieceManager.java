@@ -1,5 +1,9 @@
 package com.torrent4j.manager;
 
+import com.google.common.cache.CacheBuilder;
+import com.google.common.cache.CacheLoader;
+import com.google.common.cache.LoadingCache;
+import com.google.common.cache.Weigher;
 import com.torrent4j.dht.model.Peer;
 import com.torrent4j.model.MetadataInfo;
 import com.torrent4j.model.Piece;
@@ -8,19 +12,14 @@ import com.torrent4j.utils.ByteUtils;
 import com.torrent4j.utils.PeerMessage;
 import com.torrent4j.utils.TorrentUtils;
 import io.netty.buffer.ByteBuf;
+import io.netty.channel.Channel;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
 
 import java.io.File;
-import java.util.ArrayList;
-import java.util.BitSet;
-import java.util.Comparator;
-import java.util.List;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.LinkedBlockingQueue;
+import java.util.*;
+import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -57,13 +56,21 @@ public class PieceManager {
     /**
      * 所有的piece列表
      */
-    private final ConcurrentHashMap<Integer, Piece> pieces;
+    private final ConcurrentHashMap<Integer, Piece> pieces = new ConcurrentHashMap<>();
+
+    /**
+     * 缓存的piece（用于上传<br
+     * key= pieceIndex
+     * value = pieceData
+     *
+     */
+    private final LoadingCache<Integer, byte[]> cache;
+
     /**
      * 保存资源的infoHash的字节数组
      */
-    private byte[] infoHashBytes;
-
-
+    @Getter
+    private final byte[] infoHashBytes;
     /**
      *
      * 文件保存位置
@@ -78,9 +85,14 @@ public class PieceManager {
 
 
     /**
-     * 单线程池 用于文件的写入/校验文件
+     * 单线程池 用于文件的写入/校验文件 (文件相关的所有操作)
      */
-    private final ExecutorService singleThreadPool = Executors.newSingleThreadExecutor();
+    private final ExecutorService fileOperationSingleThreadPool = Executors.newSingleThreadExecutor();
+
+    /**
+     * 文件上传线程池 TODO 线程池大小 TODO 限流/peer
+     */
+    private final ExecutorService uploadThreadPool = Executors.newFixedThreadPool(8);
     /**
      * 已完成的分片
      */
@@ -99,7 +111,30 @@ public class PieceManager {
         this.infoHashBytes = ByteUtils.hex2Bytes(infoHash);
         this.savePath = savePathFile;
         this.task = task;
-        this.pieces = new ConcurrentHashMap<>();
+        cache = getCacheLoading();
+    }
+
+    private LoadingCache<Integer, byte[]> getCacheLoading() {
+        return CacheBuilder.newBuilder()
+                //最大权重 此处权重用字节数量代替
+                //TODO 暂时缓存100M
+                .maximumWeight(1024 * 100)
+                //计算权重 - 获取resource字节
+                .weigher((Weigher<Integer, byte[]>) (s, resource) -> resource.length)
+                .build(new CacheLoader<>() {
+
+                    @Override
+                    public byte[] load(Integer pieceIndex) throws Exception {
+
+                        if (!havePieces.get(pieceIndex)) {
+                            return null;
+                        }
+                        Callable<byte[]> runnable = () -> TorrentUtils.getPieceData(metadataInfo, savePath, pieceIndex);
+                        Future<byte[]> submit = fileOperationSingleThreadPool.submit(runnable);
+                        return submit.get();
+                    }
+
+                });
     }
 
     protected PieceManager(Task task, String infoHash, String savePath) {
@@ -116,8 +151,9 @@ public class PieceManager {
         this.requestedPieces = new BitSet(metadataInfo.getPieceCount());
         //检测文件piece是否存在
 
-        singleThreadPool.submit(() -> {
+        fileOperationSingleThreadPool.submit(() -> {
             TorrentUtils.FileVerifyResult fileVerifyResult = TorrentUtils.verifyFile(this.getSavePath(), metadataInfo);
+
             this.havePieces = fileVerifyResult.getHavePieces();
             this.downloadedPieces = fileVerifyResult.getDownloadedPieces();
             this.onlyLog(metadataInfo, fileVerifyResult);
@@ -170,21 +206,6 @@ public class PieceManager {
         pieces.get(pieceIndex).getPeersHaveAmount().decrementAndGet();
     }
 
-    /**
-     * 选择需要下载的分片
-     */
-    public synchronized void selectActivePieces() {
-        for (int i = 0; i < metadataInfo.getPieceCount(); i++) {
-            if (!havePieces.get(i) && !requestedPieces.get(i)) {
-                requestedPieces.set(i);
-            }
-            if (pieces.keySet().size() >= MAX_ACTIVE_PIECES) {
-                return;
-            }
-        }
-    }
-
-
     private void onPieceCompleted(int pieceIndex) {
         Piece piece = pieces.get(pieceIndex);
 
@@ -203,7 +224,7 @@ public class PieceManager {
                 (downloadedPieces.get() * 100) / metadataInfo.getPieceCount());
         try {
             completedPieces.put(piece);
-            singleThreadPool.submit(this::checkPiecesFlush);
+            fileOperationSingleThreadPool.submit(this::checkPiecesFlush);
         } catch (InterruptedException e) {
             throw new RuntimeException(e);
         }
@@ -218,20 +239,17 @@ public class PieceManager {
         //将piece批量写入
         List<TorrentFile> files = this.metadataInfo.getFiles();
 
-        files.forEach(file -> {
-            pieces.forEach(v -> {
-                try {
-                    file.writePieceData(v, this);
-                } catch (Exception e) {
-                    log.error("写入文件失败!", e);
-                }
-                //表示已经写入
-                v.getIsStore().set(true);
-                //释放内存
-                v.setData(null);
-            });
-
-        });
+        files.forEach(file -> pieces.forEach(v -> {
+            try {
+                file.writePieceData(v, this);
+            } catch (Exception e) {
+                log.error("写入文件失败!", e);
+            }
+            //表示已经写入
+            v.getIsStore().set(true);
+            //释放内存
+            v.setData(null);
+        }));
 
 
     }
@@ -249,15 +267,6 @@ public class PieceManager {
 
     }
 
-    public boolean canRequestMore() {
-        return downloadedPieces.get() < metadataInfo.getPieceCount();
-    }
-
-
-    public void markPieceAvailable(int pieceIndex) {
-        // 当收到have消息时调用
-        log.info("标记分片 " + pieceIndex + " 为可用");
-    }
 
     public boolean isHaveAll() {
         return havePieces.cardinality() == metadataInfo.getPieceCount();
@@ -265,19 +274,6 @@ public class PieceManager {
 
     public boolean isHaveNone() {
         return havePieces.isEmpty();
-    }
-
-    /**
-     * 更新bitfield
-     *
-     * @param bitfield
-     */
-    public void updateBitfield(boolean[] bitfield) {
-        for (int i = 0; i < Math.min(bitfield.length, metadataInfo.getPieceCount()); i++) {
-            if (bitfield[i]) {
-                markPieceAvailable(i);
-            }
-        }
     }
 
 
@@ -370,8 +366,7 @@ public class PieceManager {
      * 次高	「稀缺优先（Rarest First）」	优先下载网络中副本最少的 Piece，避免因某个 Piece 稀缺导致最终卡壳；
      * 保底	「随机补充」	若所有 Piece 稀缺度相近，随机选少量 Piece 避免过度聚焦；
      *
-     * @param peer
-     * @return
+     * @param peer 节点
      */
     private Piece findNewPiece(Peer peer) {
         //获取没有正在下载的piece
@@ -391,17 +386,56 @@ public class PieceManager {
 
     }
 
+    /**
+     * 获取一个该peer没有的 piece
+     * 随机发送一个
+     */
     public Integer getOneNotHavePieceIndex(Peer peer) {
         if (peer.getFastExtendedInfo().getHaveAll()) {
             return null;
         }
+//        for (int i = 0; i < metadataInfo.getPieceCount(); i++) {
+//            if (havePieces.get(i)) {
+//                if (!peer.havePiece(i)) {
+//                    return i;
+//                }
+//            }
+//        }
+        Random random = ThreadLocalRandom.current(); // 多线程安全，性能优
+        Integer selectedIndex = null; // 存储最终选中的索引
+        int matchCount = 0; // 符合条件的 Piece 计数
+
         for (int i = 0; i < metadataInfo.getPieceCount(); i++) {
-            if (havePieces.get(i)) {
-                if (!peer.havePiece(i)) {
-                    return i;
+            // 核心条件：本端有 && Peer 无
+            if (havePieces.get(i) && !peer.havePiece(i)) {
+                matchCount++; // 符合条件的计数+1
+                // 水塘抽样：以 1/matchCount 的概率选中当前索引
+                if (random.nextInt(matchCount) == 0) {
+                    selectedIndex = i;
                 }
             }
         }
-        return null;
+        return selectedIndex;
+    }
+
+    /**
+     * 上传pieceData
+     *
+     * @param peer
+     * @param pieceIndex
+     * @param blockOffset
+     * @param blockLength
+     */
+    public void uploadPieceData(Peer peer, int pieceIndex, int blockOffset, int blockLength) {
+        uploadThreadPool.submit(() -> {
+            Channel channel = peer.getChannel();
+            if (channel == null || !channel.isActive()) {
+                return;
+            }
+            cachePieces.get()
+
+
+        });
+
     }
 }

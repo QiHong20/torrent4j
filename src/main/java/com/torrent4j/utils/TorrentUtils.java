@@ -8,6 +8,8 @@ import lombok.extern.slf4j.Slf4j;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
+import java.io.RandomAccessFile;
+import java.nio.ByteBuffer;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
@@ -49,6 +51,115 @@ public class TorrentUtils {
         } catch (NoSuchAlgorithmException e) {
             throw new RuntimeException("SHA-1 哈希算法不可用", e);
         }
+    }
+
+    /**
+     * 获取piece数据
+     */
+    public static byte[] getPieceData(MetadataInfo metadataInfo, File savePath, int pieceIndex) {
+        List<TorrentFile> files = metadataInfo.getFiles();
+        // 空 Piece 防御
+        if (pieceIndex <= 0) {
+            return null;
+        }
+        int pieceLength = metadataInfo.getPieceLength();
+        long totalLength = metadataInfo.getTotalLength();
+        long pieceAbsStart = (long) pieceIndex * pieceLength;
+        long pieceAbsEnd = Math.min(pieceAbsStart + pieceLength, totalLength);
+        int pieceActualLen = (int) (pieceAbsEnd - pieceAbsStart); // 实际长度（最后一个 Piece 可能更短）
+
+        // 2. 初始化缓冲区存储 Piece 数据
+        ByteBuffer pieceBuffer = ByteBuffer.allocate(pieceActualLen);
+        for (TorrentFile file : files) {
+            //文件开始的位置
+            long fileAbsStart = file.getBegin();
+            //文件结束的位置
+            long fileAbsEnd = file.getEnd();
+
+            //与当前 Piece 无重叠
+            if (fileAbsEnd <= pieceAbsStart || fileAbsStart >= pieceAbsEnd) {
+                continue;
+            }
+
+            File fullFile = file.getFullPath(savePath, metadataInfo.getName());
+            // 跳过：文件不存在 或
+            if (!fullFile.exists()) {
+                return null;
+            }
+            try {
+                // 4. 计算文件内需要读取的片段范围
+                // 重叠区域在文件内的起始偏移（相对于文件本身）
+                long readOffsetInFile = Math.max(pieceAbsStart, fileAbsStart) - fileAbsStart;
+                // 重叠区域的结束偏移（相对于文件本身）
+                long readEndInFile = Math.min(pieceAbsEnd, fileAbsEnd) - fileAbsStart;
+                // 本次读取的字节长度
+                int readLen = (int) (readEndInFile - readOffsetInFile);
+
+                // 5. 读取文件指定片段
+                byte[] fileSegment = readFileBytes(file, fullFile, readOffsetInFile, readLen);
+                if (fileSegment != null) {
+                    pieceBuffer.put(fileSegment); // 写入 Piece 缓冲区
+                }
+
+                // 提前终止：Piece 数据已读取完整
+                if (pieceBuffer.position() >= pieceActualLen) {
+                    break;
+                }
+            } catch (Exception e) {
+                log.error("error is", e);
+                return null;
+            }
+
+        }
+
+    }
+
+    /**
+     * 读取文件指定偏移的字节片段
+     *
+     * @param torrentFile
+     * @param file        目标文件
+     * @param offset      文件内起始偏移
+     * @param length      读取长度
+     * @return 读取的字节数组，失败返回 null
+     */
+    private static byte[] readFileBytes(TorrentFile torrentFile, File file, long offset, int length) {
+        if (length <= 0) {
+            return null;
+        }
+        if (torrentFile.getRaf() != null) {
+            RandomAccessFile raf = torrentFile.getRaf();
+            try {
+                // 校验文件长度是否足够
+                if (offset + length > raf.length()) {
+                    return null;
+                }
+                raf.seek(offset);
+                byte[] buffer = new byte[length];
+                raf.readFully(buffer); // 确保读取指定长度（不足则抛 EOFException）
+                return buffer;
+            } catch (Exception e) {
+                log.error("error is", e);
+                throw new RuntimeException(e);
+            }
+        } else {
+            try (RandomAccessFile raf = new RandomAccessFile(file, "r")) {
+                // 校验文件长度是否足够
+                if (offset + length > raf.length()) {
+                    return null;
+                }
+                raf.seek(offset);
+                byte[] buffer = new byte[length];
+                raf.readFully(buffer); // 确保读取指定长度（不足则抛 EOFException）
+                return buffer;
+            } catch (Exception e) {
+                log.error("error is", e);
+                throw new RuntimeException(e);
+
+            }
+        }
+
+
     }
 
 
@@ -222,7 +333,7 @@ public class TorrentUtils {
             return result;
         } catch (Exception e) {
             log.error("error is ", e);
-            return null;
+            throw new RuntimeException(e);
         }
 
     }
