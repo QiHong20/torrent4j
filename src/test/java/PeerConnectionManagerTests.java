@@ -13,7 +13,7 @@ import java.util.Random;
 @Slf4j
 public class PeerConnectionManagerTests {
 
-    private int port = 5000;
+    private int port = 5001;
 
 
     /**
@@ -32,7 +32,8 @@ public class PeerConnectionManagerTests {
         Task task = new Task(fileInfoHash, new File("D://testDownload"));
         task.initPeerManager(tcpConnectionManager);
 //        Peer peer = new Peer(ByteUtils.hex2Bytes(fileInfoHash), "192.168.2.39", 51413, "IPv4");
-        Peer peer = new Peer(ByteUtils.hex2Bytes(fileInfoHash), "192.168.3.32", 12560, "IPv4");
+//        Peer peer = new Peer(ByteUtils.hex2Bytes(fileInfoHash), "192.168.3.32", 12560, "IPv4");
+        Peer peer = new Peer(ByteUtils.hex2Bytes(fileInfoHash), "192.168.2.45", 14194, "IPv4");
 //        Peer peer = new Peer(ByteUtils.hex2Bytes(fileInfoHash), "192.168.3.53", 52045, "IPv4");
         MetadataPieceManager metadataPieceManager = task.getMetadataPieceManager();
         PieceManager pieceManager = task.getPieceManager();

@@ -40,6 +40,7 @@ public class Peer {
      * 是否发送过fast扩展消息
      */
     private AtomicBoolean isSendFastMessage = new AtomicBoolean(false);
+    private AtomicBoolean isSendBitFieldMessage = new AtomicBoolean(false);
     /**
      * 该peer已有的分片
      */
@@ -264,11 +265,14 @@ public class Peer {
                 log.info("发送至peer:{},fast扩展消息:have none", getIp());
                 this.channel.write(PeerMessage.createHaveNoneMessage());
             }
+            isSendFastMessage.set(true);
         }
-
-        ByteBuf bitfieldMessage = PeerMessage.createBitfieldMessage(pieceManager.getHavePieces());
-        log.info("发送至peer:{},bitfield 消息", getIp());
-        this.channel.write(bitfieldMessage);
+        if (!isSendBitFieldMessage.get()) {
+            ByteBuf bitfieldMessage = PeerMessage.createBitfieldMessage(pieceManager.getHavePieces());
+            log.info("发送至peer:{},bitfield 消息", getIp());
+            this.channel.write(bitfieldMessage);
+            isSendBitFieldMessage.set(true);
+        }
 
         // 自身有数据则unchoke
         if (this.mySessionInfo.getIsChoked() && pieceManager.getDownloadedPieces().get() > 0) {

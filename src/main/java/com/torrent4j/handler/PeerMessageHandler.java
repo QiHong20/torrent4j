@@ -8,6 +8,7 @@ import com.torrent4j.utils.PeerMessage;
 import io.netty.buffer.ByteBuf;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.SimpleChannelInboundHandler;
+import io.netty.util.concurrent.ScheduledFuture;
 import lombok.extern.slf4j.Slf4j;
 
 import java.nio.ByteBuffer;
@@ -67,13 +68,18 @@ public class PeerMessageHandler extends SimpleChannelInboundHandler<ByteBuf> {
      */
     private void setTimer(ChannelHandlerContext ctx) {
         //添加定时任务。心跳及检测peer补充
-        ctx.channel().eventLoop().scheduleAtFixedRate(() -> {
+        ScheduledFuture<?> timer = ctx.channel().eventLoop().scheduleAtFixedRate(() -> {
+            Peer peer = PeerSessionManager.getPeer(ctx.channel());
+
             if (!ctx.channel().isActive()) {
+                log.info("peer:{}连接已关闭", peer.getIp());
+                PeerSessionManager.getTimer(ctx.channel()).cancel(true);
+                ctx.close();
+
                 return;
 
             }
             boolean isWrite = false;
-            Peer peer = PeerSessionManager.getPeer(ctx.channel());
 
             if ((System.currentTimeMillis() - lastLifeTime) > 60 * 1000) {
                 lastLifeTime = System.currentTimeMillis();
@@ -108,6 +114,8 @@ public class PeerMessageHandler extends SimpleChannelInboundHandler<ByteBuf> {
 
 
         }, 15, 15, TimeUnit.SECONDS);
+
+        PeerSessionManager.setTimer(ctx.channel(), timer);
     }
 
     /**

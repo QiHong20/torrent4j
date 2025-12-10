@@ -4,6 +4,7 @@ import com.torrent4j.model.PeerExtendedSupportInfo;
 import com.torrent4j.utils.BencodingParser;
 import io.netty.channel.Channel;
 import io.netty.util.AttributeKey;
+import io.netty.util.concurrent.ScheduledFuture;
 import lombok.extern.slf4j.Slf4j;
 
 import java.nio.charset.StandardCharsets;
@@ -12,6 +13,14 @@ import java.util.BitSet;
 @Slf4j
 public class PeerSessionManager {
 
+
+    public static void setTimer(Channel channel, ScheduledFuture<?> timer) {
+        channel.attr(Keys.SCHEDULED_FUTURE).set(timer);
+    }
+
+    public static ScheduledFuture getTimer(Channel channel) {
+        return channel.attr(Keys.SCHEDULED_FUTURE).get();
+    }
 
     // 定义所有会话相关的AttributeKey
     public static class Keys {
@@ -27,6 +36,7 @@ public class PeerSessionManager {
                 AttributeKey.valueOf("CHOKED_BY_PEER");
         public static final AttributeKey<Boolean> INTERESTED_BY_PEER =
                 AttributeKey.valueOf("INTERESTED_BY_PEER");
+        public static final AttributeKey<ScheduledFuture> SCHEDULED_FUTURE = AttributeKey.valueOf("SCHEDULED_FUTURE");
 //        public static final AttributeKey<Queue<PieceRequest>> REQUEST_QUEUE =
 //                AttributeKey.valueOf("REQUEST_QUEUE");
     }
