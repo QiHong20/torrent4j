@@ -12,6 +12,7 @@ import io.netty.util.concurrent.ScheduledFuture;
 import lombok.extern.slf4j.Slf4j;
 
 import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -298,7 +299,15 @@ public class PeerMessageHandler extends SimpleChannelInboundHandler<ByteBuf> {
             }
             case 16 -> {
                 //https://www.bittorrent.org/beps/bep_0004.html
-                log.info("收到拒绝请求");
+                // 1. 封装 ByteBuffer，指定大端序（BT 协议强制）
+                ByteBuffer buffer = ByteBuffer.wrap(payload)
+                        .order(ByteOrder.BIG_ENDIAN);
+                int pieceIndex = buffer.getInt();  // 读取 4 字节 → pieceIndex
+                int blockOffset = buffer.getInt();  // 读取 4 字节 → blockIndex（偏移量）
+                int length = buffer.getInt();      // 读取 4 字节 → 块长度
+
+                log.info("收到拒绝请求 | pieceIndex={}, blockIndex={}, length={}",
+                        pieceIndex, blockOffset / length, length);
             }
 
             case 17 -> {

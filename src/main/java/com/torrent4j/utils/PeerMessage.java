@@ -2,6 +2,7 @@ package com.torrent4j.utils;
 
 import com.torrent4j.dht.model.Peer;
 import com.torrent4j.dht.model.PeerSessionManager;
+import com.torrent4j.manager.PieceManager;
 import com.torrent4j.model.MetadataInfo;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
@@ -9,7 +10,6 @@ import io.netty.channel.ChannelHandlerContext;
 import lombok.extern.slf4j.Slf4j;
 
 import java.nio.charset.StandardCharsets;
-import java.util.BitSet;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -23,7 +23,9 @@ public class PeerMessage {
         // 1.1 自定义 ut_metadata 子类型 ID（建议用 1/2/3，和主流客户端对齐）
         int utMetadataSubId = 3; // 适配 Transmission 常用的 3，也可动态协商
         // 1.2 客户端版本标识（可选，便于对方识别）
-        String clientVersion = "jTorrent 0.0.1";
+//        String clientVersion = "jTorrent 0.0.1";
+        String clientVersion = "Transmission 4.0.6";
+
 
         // -------------------------- 2. 构建 BEP-10 扩展握手的 Bencode 字典 --------------------------
         // 遵循 BEP-10 规范：{"m": {"ut_metadata": 子类型ID}, "v": 客户端版本}
@@ -208,12 +210,11 @@ public class PeerMessage {
 
     /**
      * 创建 Bitfield 消息（BT 协议标准格式）
-     * @param pieceHaved 已完成的 Piece 位图（index = Piece 索引，true = 已完成）
      * @return 符合 BT 协议的 Bitfield 消息 ByteBuf
      */
-    public static ByteBuf createBitfieldMessage(BitSet pieceHaved) {
+    public static ByteBuf createBitfieldMessage(PieceManager pieceManager) {
         // 1. 核心参数计算
-        int totalPieceCount = pieceHaved.size(); // 总 Piece 数（BitSet 的大小）
+        int totalPieceCount = pieceManager.getMetadataInfo().getPieceCount(); // 总 Piece 数（BitSet 的大小）
         int bitfieldByteLen = (totalPieceCount + 7) / 8; // 位图字节数（向上取整）
         int messageBodyLen = 1 + bitfieldByteLen; // 消息体长度 = 类型字节(1) + 位图字节数
         int totalMsgLen = 4 + messageBodyLen; // 总消息长度 = 长度前缀(4) + 消息体长度
@@ -231,7 +232,7 @@ public class PeerMessage {
         byte[] bitfieldBytes = new byte[bitfieldByteLen];
         for (int pieceIndex = 0; pieceIndex < totalPieceCount; pieceIndex++) {
             // 仅处理已完成的 Piece
-            if (pieceHaved.get(pieceIndex)) {
+            if (pieceManager.getHavePieces().get(pieceIndex)) {
                 int byteIdx = pieceIndex / 8; // 定位到对应的字节
                 int bitIdx = 7 - (pieceIndex % 8); // 关键：bit7对应小索引，bit0对应大索引
                 bitfieldBytes[byteIdx] |= (byte) (1 << bitIdx); // 将该位设为1

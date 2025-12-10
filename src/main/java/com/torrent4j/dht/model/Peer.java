@@ -268,7 +268,7 @@ public class Peer {
             isSendFastMessage.set(true);
         }
         if (!isSendBitFieldMessage.get()) {
-            ByteBuf bitfieldMessage = PeerMessage.createBitfieldMessage(pieceManager.getHavePieces());
+            ByteBuf bitfieldMessage = PeerMessage.createBitfieldMessage(pieceManager);
             log.info("发送至peer:{},bitfield 消息", getIp());
             this.channel.write(bitfieldMessage);
             isSendBitFieldMessage.set(true);
@@ -295,7 +295,7 @@ public class Peer {
     }
 
     /**
-     * 判断是否感兴趣
+     * 判断是否感兴趣 TODO 待确认
      */
     private boolean isInterested() {
         // 1. 前置校验：空值/异常场景直接返回 false
@@ -307,7 +307,7 @@ public class Peer {
         }
 
         // 2. 快速判断：本地已是种子（所有 Piece 都有）→ 不感兴趣
-        int totalPieceCount = pieceManager.getDownloadedPieces().get();
+        int totalPieceCount = pieceManager.getMetadataInfo().getPieceCount();
         if (localHavePiece.cardinality() == totalPieceCount) {
             return false;
         }
