@@ -55,12 +55,14 @@ public class PeerConnectionManagerTests {
 //        TaskManager taskManager = new TaskManager(5000);
         TcpConnectionManager tcpConnectionManager = new TcpConnectionManager(peerId, port);
         tcpConnectionManager.start();
-        Task task = new Task(new File("D://111.torrent"), new File("D://testDownload"));
+        Task task = new Task(new File("D://test111.torrent"), new File("D://testDownload"));
+//        Task task = new Task(new File("D://111.torrent"), new File("D://testDownload"));
         task.initPeerManager(tcpConnectionManager);
 //        peersConnectionManager.start();
         String fileInfoHash = task.getInfoHash();
 //        Peer peer = new Peer(ByteUtils.hex2Bytes(fileInfoHash), "192.168.2.39", 51413, "IPv4");
-        Peer peer = new Peer(ByteUtils.hex2Bytes(fileInfoHash), "192.168.2.45", 14194, "IPv4");
+//        Peer peer = new Peer(ByteUtils.hex2Bytes(fileInfoHash), "192.168.2.45", 14194, "IPv4");
+        Peer peer = new Peer(ByteUtils.hex2Bytes(fileInfoHash), "192.168.3.32", 12560, "IPv4");
 //        Peer peer = new Peer(ByteUtils.hex2Bytes(fileInfoHash), "192.168.3.53", 52045, "IPv4");
         MetadataPieceManager metadataPieceManager = task.getMetadataPieceManager();
         PieceManager pieceManager = task.getPieceManager();

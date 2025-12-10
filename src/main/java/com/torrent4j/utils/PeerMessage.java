@@ -47,7 +47,7 @@ public class PeerMessage {
 
         // 如果有metadata，则添加metadataSize
         Peer peer = PeerSessionManager.getPeer((ctx.channel()));
-        MetadataInfo metaInfo =peer.getMetaInfo();
+        MetadataInfo metaInfo = peer.getMetaInfo();
         if (metaInfo != null) {
             handshakeDict.put("metadata_size", metaInfo.getMetadataSize());
         }
@@ -210,6 +210,7 @@ public class PeerMessage {
 
     /**
      * 创建 Bitfield 消息（BT 协议标准格式）
+     *
      * @return 符合 BT 协议的 Bitfield 消息 ByteBuf
      */
     public static ByteBuf createBitfieldMessage(PieceManager pieceManager) {
@@ -286,10 +287,19 @@ public class PeerMessage {
         return Unpooled.buffer(4).writeInt(0);
 
     }
+    public static ByteBuf createPieceMessage(int pieceIndex, int blockOffset, byte[] blockData) {
+        return Unpooled.buffer(4 + 1 + 4 + 4  + blockData.length)
+                .writeInt(blockData.length + 9)
+                .writeByte(7)
+                .writeInt(pieceIndex)
+                .writeInt(blockOffset)
+                .writeBytes(blockData);
+    }
 
     /**
      * 构建 BT Type=6（Request）请求 Piece Block 的消息
      * 严格遵循 BEP-0003 规范：https://www.bittorrent.org/beps/bep_0003.html
+     *
      * @param pieceIndex  请求的 Piece 索引（从 0 开始）
      * @param blockIndex  请求的 Block 在 Piece 内的索引（从 0 开始）
      * @param totalLength 整个文件的总长度（字节），用于计算最后一个 Piece 的实际大小
@@ -303,7 +313,7 @@ public class PeerMessage {
         if (pieceIndex < 0) {
             throw new IllegalArgumentException("Piece 索引不能为负数: " + pieceIndex);
         }
-        if ( blockIndex < 0) {
+        if (blockIndex < 0) {
             throw new IllegalArgumentException("Block 索引不能为空且不能为负数: " + blockIndex);
         }
         if (pieceLength <= 0) {
@@ -379,6 +389,7 @@ public class PeerMessage {
         // 剩余字节 < 默认 Block 大小 → 取剩余字节数，否则取默认大小
         return remainingBytes < defaultBlockSize ? (int) remainingBytes : defaultBlockSize;
     }
+
 
 
 }

@@ -111,6 +111,7 @@ public class TorrentUtils {
             }
 
         }
+        return pieceBuffer.array();
 
     }
 

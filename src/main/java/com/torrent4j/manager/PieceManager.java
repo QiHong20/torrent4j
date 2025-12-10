@@ -64,7 +64,7 @@ public class PieceManager {
      * value = pieceData
      *
      */
-    private final LoadingCache<Integer, byte[]> cache;
+    private final LoadingCache<Integer, byte[]> pieceCache;
 
     /**
      * 保存资源的infoHash的字节数组
@@ -111,7 +111,7 @@ public class PieceManager {
         this.infoHashBytes = ByteUtils.hex2Bytes(infoHash);
         this.savePath = savePathFile;
         this.task = task;
-        cache = getCacheLoading();
+        pieceCache = getCacheLoading();
     }
 
     private LoadingCache<Integer, byte[]> getCacheLoading() {
@@ -421,18 +421,27 @@ public class PieceManager {
     /**
      * 上传pieceData
      *
-     * @param peer
-     * @param pieceIndex
-     * @param blockOffset
-     * @param blockLength
+     * @param peer 当前peer
+     * @param pieceIndex pieceIndex
+     * @param blockOffset 块的偏移
+     * @param blockLength 块的长度
      */
-    public void uploadPieceData(Peer peer, int pieceIndex, int blockOffset, int blockLength) {
+    public void uploadPieceBlockData(Peer peer, int pieceIndex, int blockOffset, int blockLength) {
         uploadThreadPool.submit(() -> {
             Channel channel = peer.getChannel();
             if (channel == null || !channel.isActive()) {
                 return;
             }
-            cachePieces.get()
+            try {
+                byte[] bytes = pieceCache.get(pieceIndex);
+                byte[] blockData = Arrays.copyOfRange(bytes, blockOffset, blockOffset + blockLength);
+
+                //TODO 统一发送
+                channel.writeAndFlush(PeerMessage.createPieceMessage(pieceIndex, blockOffset, blockData));
+
+            } catch (ExecutionException e) {
+                log.error("获取piece失败:", e);
+            }
 
 
         });

@@ -387,7 +387,7 @@ public class Peer {
 
         log.info("peer:{},请求分片:{},分片块索引:{},分片块长度:{}", ip, pieceIndex, blockOffset, blockLength);
 
-        pieceManager.uploadPieceData(this, pieceIndex, blockOffset, blockLength);
+        pieceManager.uploadPieceBlockData(this, pieceIndex, blockOffset, blockLength);
 
     }
 
