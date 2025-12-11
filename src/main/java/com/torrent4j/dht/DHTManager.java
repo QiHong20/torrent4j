@@ -1,5 +1,7 @@
 package com.torrent4j.dht;
 
+import com.google.common.cache.Cache;
+import com.google.common.cache.CacheBuilder;
 import com.torrent4j.dht.config.DHTConfig;
 import com.torrent4j.dht.model.DhtNode;
 import com.torrent4j.dht.model.Peer;
@@ -10,19 +12,22 @@ import com.torrent4j.manager.Task;
 import com.torrent4j.manager.TaskManager;
 import com.torrent4j.utils.BencodingParser;
 import com.torrent4j.utils.ByteUtils;
+import io.netty.bootstrap.Bootstrap;
+import io.netty.buffer.ByteBuf;
+import io.netty.buffer.Unpooled;
+import io.netty.channel.*;
+import io.netty.channel.nio.NioEventLoopGroup;
+import io.netty.channel.socket.DatagramPacket;
+import io.netty.channel.socket.nio.NioDatagramChannel;
 import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
 
-import java.io.IOException;
-import java.net.*;
+import java.net.InetSocketAddress;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.*;
 
 import static com.torrent4j.dht.contants.DHTConstants.DHT_NODES;
 
@@ -45,7 +50,6 @@ public class DHTManager {
     // bootstrap dht node
 
 
-    private DatagramSocket socket;
     private volatile boolean running = true;
     /**
      * 接受数据线程池
@@ -64,6 +68,16 @@ public class DHTManager {
      * 任务管理器
      */
     private final TaskManager taskManager;
+
+    private NioEventLoopGroup group;
+    private Bootstrap bootstrap;
+    private Channel channel;
+
+    @Getter
+    private final Cache<String, byte[]> cache = CacheBuilder.newBuilder()
+            .maximumSize(10000)
+            .expireAfterWrite(10, TimeUnit.MINUTES)
+            .build();
     /**
      * 查找到的peer
      */
@@ -92,21 +106,45 @@ public class DHTManager {
      */
 
     public void start() {
-        // 启动DHT
-        try {
-            // 创建UDP socket，绑定随机端口
-            this.socket = new DatagramSocket();
-            this.socket.setSoTimeout(port); // 5秒超时
-            // 接收线程
-            new Thread(this::receiveLoop, "DHT-Receiver").start();
-            log.info("DHT服务器启动，端口: {}", port);
-        } catch (Exception e) {
-            throw new RuntimeException(e);
-        }
+
+        this.startDhtServer();
+
+
         //建立路由表
         //查找自身，初步建立路由表
         this.startFindNode(getNodeId());
 
+    }
+
+    private void startDhtServer() {
+        // 1. 初始化 EventLoopGroup（线程池），Netty 自动管理线程
+        group = new NioEventLoopGroup(); // 单线程组（UDP 接收无需多线程）
+        // 2. Bootstrap 配置 UDP 服务端
+        bootstrap = new Bootstrap()
+                .group(group)
+                .channel(NioDatagramChannel.class) // UDP 通道类型
+                .option(ChannelOption.SO_BROADCAST, true) // 支持广播
+                .option(ChannelOption.SO_RCVBUF, 1024 * 1024) // 接收缓冲区 1MB
+                .handler(new ChannelInitializer<NioDatagramChannel>() {
+                    @Override
+                    protected void initChannel(NioDatagramChannel ch) {
+                        // 3. 配置 Pipeline（责任链模式），添加自定义处理器
+                        ChannelPipeline pipeline = ch.pipeline();
+                        // 核心：添加 DHT 数据包处理器
+                        pipeline.addLast(new DHTReceiverHandler(DHTManager.this));
+                    }
+                });
+
+        try {
+            // 4. 绑定端口，启动服务
+            ChannelFuture future = bootstrap.bind(port).sync();
+            log.info("Netty DHT UDP 服务启动，监听端口：{}", port);
+            this.channel = future.channel();
+//                future.channel().closeFuture().sync(); // 阻塞直到通道关闭
+            log.info("Netty UDP 发送通道初始化完成，绑定端口：" + future.channel().localAddress());
+        } catch (Exception e) {
+
+        }
     }
 
     /**
@@ -133,37 +171,14 @@ public class DHTManager {
 
         for (DhtNode closestNode : closestNodes) {
             try {
-                Map<String, Object> query = DhtMessage.buildGetPeersQuery("aa", closestNode.getNodeId().getId(), target.getId());
-                byte[] data = BencodingParser.encode(query);
-                InetAddress address = InetAddress.getByName(closestNode.getIp());
-                DatagramPacket packet = new DatagramPacket(data, data.length, address, closestNode.getPort());
-                this.socket.send(packet);
+                byte[] transactionId = DhtMessage.getTransactionId();
+                byte[] msg = DhtMessage.buildGetPeersQuery(transactionId, closestNode, target);
+                ByteBuf byteBuf = Unpooled.wrappedBuffer(msg);
+                cache.put(ByteUtils.bytes2HexString(transactionId), msg);
+                InetSocketAddress address = new InetSocketAddress(closestNode.getIp(), closestNode.getPort());
+                this.channel.writeAndFlush(new DatagramPacket(byteBuf, address));
             } catch (Exception e) {
-                log.error("error is {}", e.getMessage());
-            }
-
-        }
-    }
-
-
-    private void receiveLoop() {
-        byte[] buffer = new byte[1500];
-
-        while (running) {
-            DatagramPacket packet = new DatagramPacket(buffer, buffer.length);
-
-            try {
-                socket.receive(packet);
-                // 提交到线程池处理（避免阻塞接收）
-                receiveThreadPool.submit(() -> this.dhtReceiverHandler.handlePacket(packet));
-
-            } catch (SocketTimeoutException e) {
-                // 正常超时，继续循环
-                continue;
-            } catch (IOException e) {
-                if (running) {
-                    System.err.println("接收错误: " + e.getMessage());
-                }
+                log.error("queryPeers error is {}", e.getMessage());
             }
         }
     }
@@ -172,10 +187,11 @@ public class DHTManager {
     protected void sendResponse(InetSocketAddress target, Map<String, Object> response) {
         try {
             byte[] data = BencodingParser.encode(response);
-            DatagramPacket packet = new DatagramPacket(data, data.length, target);
-            socket.send(packet);
-        } catch (IOException e) {
-            System.err.println("发送响应失败: " + e.getMessage());
+            ByteBuf byteBuf = Unpooled.wrappedBuffer(data);
+            DatagramPacket packet = new DatagramPacket(byteBuf, target);
+            this.channel.writeAndFlush(packet);
+        } catch (Exception e) {
+            log.error("发送响应失败: " + e.getMessage());
         }
     }
 
@@ -222,34 +238,39 @@ public class DHTManager {
         try {
             Map<String, Object> findNodeQuery = DhtMessage.buildFindNodeQuery("aa", targetId, targetId);
             byte[] data = BencodingParser.encode(findNodeQuery);
-            InetAddress address = InetAddress.getByName(dhtNode.getIp());
-            DatagramPacket packet = new DatagramPacket(data, data.length, address, dhtNode.getPort());
-            this.socket.send(packet);
+            ByteBuf byteBuf = Unpooled.wrappedBuffer(data);
+            DatagramPacket packet = new DatagramPacket(byteBuf, new InetSocketAddress(dhtNode.getIp(), dhtNode.getPort()));
+            this.channel.writeAndFlush(packet);
         } catch (Exception e) {
-            log.error("error is {}", e.getMessage());
+            log.error("find node error is {}", e.getMessage());
         }
 
     }
 
 
     public void startFindNode(byte[] targetId) {
+        log.info("开始查询节点: {}", ByteUtils.bytes2HexString(targetId));
         Map<String, Object> findNodeQuery = DhtMessage.buildFindNodeQuery("aa", this.getNodeId(), targetId);
 
         byte[] data = BencodingParser.encode(findNodeQuery);
-        log.info("开始查询节点: {}", new String(data));
 
+        ByteBuf byteBuf = Unpooled.wrappedBuffer(data);
         for (String node : DHT_NODES) {
             try {
                 String[] parts = node.split(":");
-                InetAddress address = InetAddress.getByName(parts[0]);
-                int port = Integer.parseInt(parts[1]);
-                DatagramPacket packet = new DatagramPacket(data, data.length, address, port);
-                this.socket.send(packet);
+                DatagramPacket packet = new DatagramPacket(byteBuf.copy(), new InetSocketAddress(parts[0], Integer.parseInt(parts[1])));
+                this.channel.writeAndFlush(packet);
+//                        .addListener(future -> {
+//                    if (!future.isSuccess()) {
+//                        log.error("startFindNode error is {}");
+//                    }
+//                    log.info("发送查询节点请求成功: {}", node);
+//                });
             } catch (Exception e) {
-                log.error("error is {}", e.getMessage());
+                log.error("startFindNode error is {}", e.getMessage());
             }
         }
-
+        byteBuf.release();
 
     }
 
@@ -300,11 +321,11 @@ public class DHTManager {
                 Map<String, Object> findNodeQuery = DhtMessage.buildPingQuery("aa", this.getNodeId());
 
                 byte[] data = BencodingParser.encode(findNodeQuery);
+                ByteBuf byteBuf = Unpooled.wrappedBuffer(data);
                 log.info("ping node: {}", new String(data));
                 try {
-                    InetAddress address = InetAddress.getByName(node.getIp());
-                    DatagramPacket packet = new DatagramPacket(data, data.length, address, node.getPort());
-                    this.socket.send(packet);
+                    DatagramPacket packet = new DatagramPacket(byteBuf, new InetSocketAddress(node.getIp(), node.getPort()));
+                    this.channel.writeAndFlush(packet);
                 } catch (Exception e) {
                     log.error("error is {}", e.getMessage());
                 }

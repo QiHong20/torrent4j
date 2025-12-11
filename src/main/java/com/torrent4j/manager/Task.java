@@ -74,12 +74,24 @@ public class Task {
 
     public void startFindPeer(DHTManager dhtManager) {
         queryPeerExecutor.submit(() -> {
-            dhtManager.queryPeers(infoHash);
+            while (true) {
+                dhtManager.queryPeers(infoHash);
+                try {
+                    Thread.sleep(5000);
+                } catch (InterruptedException e) {
+                    break;
+                }
+            }
         });
         foundPeerExecutor.submit(() -> {
             while (true) {
-                Peer take = dhtManager.getFilePeersQueue(infoHash).take();
-                //TODO 判断是否要连接
+                try {
+                    Peer take = dhtManager.getFilePeersQueue(infoHash).take();
+                    //TODO 判断是否要连接
+                    peersConnectionManager.connectToPeer(take);
+                } catch (InterruptedException e) {
+                    break;
+                }
             }
         });
     }

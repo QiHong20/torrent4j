@@ -32,7 +32,7 @@ public class PeersConnectionManager {
     /**
      * 广播消息
      *
-     * @param message 消息
+     * @param message   消息
      * @param predicate 筛选条件
      */
     public void broadcastMessage(ByteBuf message, Predicate<Peer> predicate) {
@@ -59,7 +59,7 @@ public class PeersConnectionManager {
     /**
      *
      */
-    protected PeersConnectionManager( Task task,TcpConnectionManager tcpConnectionManager) {
+    protected PeersConnectionManager(Task task, TcpConnectionManager tcpConnectionManager) {
         this.task = task;
         this.tcpConnectionManager = tcpConnectionManager;
 
@@ -77,6 +77,12 @@ public class PeersConnectionManager {
      * 连接 peer
      */
     public void connectToPeer(Peer peer) {
+        if (peer.getChannel() != null && peer.getChannel().isActive()) {
+            return;
+        }
+
+
+
         tcpConnectionManager.getConnectBootstrap().connect(peer.getIp(), peer.getPort())
                 .addListener((ChannelFuture future) -> {
                     if (future.isSuccess()) {

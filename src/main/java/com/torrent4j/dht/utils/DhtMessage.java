@@ -1,7 +1,12 @@
 package com.torrent4j.dht.utils;
 
+import com.torrent4j.dht.model.DhtNode;
+import com.torrent4j.kad.NodeId;
+import com.torrent4j.utils.BencodingParser;
+
 import java.util.List;
 import java.util.Map;
+import java.util.Random;
 
 public class DhtMessage {
     public static Map<String, Object> getGetPeersQueryData(String transactionId, String nodeId, String infoHash) {
@@ -37,16 +42,23 @@ public class DhtMessage {
     /**
      * 构建get_peers查询消息
      */
-    public static Map<String, Object> buildGetPeersQuery(String transactionId,byte[] nodeIdBytes,byte[] targetNodeIdBytes){
-        return Map.of(
-                "t", transactionId,
-                "y", "q",
-                "q", "get_peers",
-                "a", Map.of(
-                        "id", nodeIdBytes,      // 获取者节点ID
-                        "info_hash", targetNodeIdBytes // 获取的资源ID
-                )
-        );
+    public static byte[] buildGetPeersQuery(byte[] transactionId, DhtNode queryingNode, NodeId targetNode) {
+        try {
+            Map<String, Object> query = Map.of(
+                    "t", transactionId,
+                    "y", "q",
+                    "q", "get_peers",
+                    "a", Map.of(
+                            "id", queryingNode.getNodeId().getId(),      // 获取者节点ID
+                            "info_hash", targetNode.getId() // 获取的资源ID
+                    )
+            );
+            byte[] data = BencodingParser.encode(query);
+
+            return data;
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+        }
     }
 
     /**
@@ -187,6 +199,14 @@ public class DhtMessage {
                 "y", "e",
                 "e", List.of(code, message)
         );
+    }
+
+    public static byte[] getTransactionId() {
+        byte[] transactionId = new byte[2];
+
+        Random random = new Random();
+        random.nextBytes(transactionId);
+        return transactionId;
     }
 
 }

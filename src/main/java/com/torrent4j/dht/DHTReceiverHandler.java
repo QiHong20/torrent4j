@@ -4,19 +4,22 @@ import com.torrent4j.dht.model.DhtNode;
 import com.torrent4j.dht.model.Peer;
 import com.torrent4j.kad.NodeId;
 import com.torrent4j.utils.BencodingParser;
+import com.torrent4j.utils.ByteUtils;
+import io.netty.buffer.ByteBuf;
+import io.netty.channel.ChannelHandlerContext;
+import io.netty.channel.SimpleChannelInboundHandler;
+import io.netty.channel.socket.DatagramPacket;
 import lombok.extern.slf4j.Slf4j;
 
 import java.io.ByteArrayOutputStream;
-import java.net.DatagramPacket;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
-import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
 @Slf4j
-public class DHTReceiverHandler {
+public class DHTReceiverHandler extends SimpleChannelInboundHandler<DatagramPacket> {
 
     private final DHTManager dhtManager;
 
@@ -24,12 +27,28 @@ public class DHTReceiverHandler {
         this.dhtManager = dhtManager;
     }
 
-    public void handlePacket(DatagramPacket packet) {
+    @Override
+    protected void channelRead0(ChannelHandlerContext ctx, DatagramPacket packet) throws Exception {
         try {
-            byte[] data = Arrays.copyOf(packet.getData(), packet.getLength());
-            InetSocketAddress sender = new InetSocketAddress(
-                    packet.getAddress(), packet.getPort()
-            );
+            // 1. 从 DatagramPacket 中获取数据（Netty 自动管理 ByteBuf，无复用污染）
+            ByteBuf buf = packet.content();
+            byte[] data = new byte[buf.readableBytes()];
+            buf.readBytes(data); // 复制数据到字节数组（避免 ByteBuf 释放后失效）
+
+            // 2. 获取发送方信息（IP+端口）
+            InetSocketAddress sender = packet.sender();
+
+            // 3. 解析 DHT 数据（调用你之前的 Bencode 解析逻辑）
+            parseDhtData(data, sender);
+
+        } catch (Exception e) {
+            System.err.println("处理 DHT 数据包失败：" + e.getMessage());
+        }
+    }
+
+    public void parseDhtData(byte[] data, InetSocketAddress sender) {
+        try {
+
             // 解码Bencode消息
             BencodingParser.BEncodeElement decode = BencodingParser.decode(data);
             if (decode instanceof BencodingParser.DictBEncodeElement message) {
@@ -80,7 +99,7 @@ public class DHTReceiverHandler {
             if (response.containsKey("values")) {
                 //收到get_peers
                 log.info("收到get_peers: {}", response.get("values"));
-                this.handleGetPeersResponse(response);
+                this.handleGetPeersResponse(message, response);
             }
 
             //find_node
@@ -113,10 +132,26 @@ public class DHTReceiverHandler {
 
     }
 
-    private void handleGetPeersResponse(BencodingParser.DictBEncodeElement response) {
+    private void handleGetPeersResponse(BencodingParser.DictBEncodeElement root, BencodingParser.DictBEncodeElement response) {
         BencodingParser.BEncodeElement values = response.get("values");
-        // 查找的info_hash
-        byte[] infoHashBytes = BencodingParser.getBytes(response, "id");
+        //被查询的id
+        byte[] nodeId = BencodingParser.getBytes(response, "id");
+//        byte[] infoHashBytes = BencodingParser.getBytes(response, "id");
+        byte[] bytes = this.dhtManager.getCache().getIfPresent(ByteUtils.bytes2HexString(BencodingParser.getBytes(root, "t")));
+        if (bytes == null) {
+            log.error("缓存不存在: {}", bytes);
+            return;
+        }
+        BencodingParser.DictBEncodeElement decode = (BencodingParser.DictBEncodeElement) BencodingParser.decode(bytes);
+        if (!"get_peers".equals(BencodingParser.getString(decode, "q", StandardCharsets.US_ASCII))) {
+            log.error("请求类型错误: {}", decode);
+            return;
+        }
+
+        BencodingParser.DictBEncodeElement a = BencodingParser.getDict(decode, "a");
+        byte[] infoHashBytes = BencodingParser.getBytes(a, "info_hash");
+
+
         if (values instanceof BencodingParser.ArrayBEncodeElement valuesList) {
             for (BencodingParser.BEncodeElement value : valuesList.getList()) {
                 if (value instanceof BencodingParser.StringBEncodeElement valueString) {

@@ -50,8 +50,9 @@ public class TaskManager {
 
 //        Task task = new Task(infoHash, pieceManager, metadataPieceManager, peersConnectionManager);
         Task task = new Task(infoHash, savePath);
+        task.initPeerManager(tcpConnectionManager);
         this.tasks.put(infoHash, task);
-
+        torrentHandle.setTask(task);
         task.startFindPeer(this.dhtManager);
         return torrentHandle;
     }

@@ -17,7 +17,6 @@ import java.util.*;
 public class BencodingParser {
 
 
-
     @Data
     public static class BEncodeElement {
 
@@ -181,6 +180,7 @@ public class BencodingParser {
             }
             return decode;
         } catch (Exception e) {
+            log.error("解析错误；hex:{}", ByteUtils.bytes2HexString(data));
             throw new RuntimeException(e);
         }
     }
@@ -587,6 +587,14 @@ public class BencodingParser {
     public static String getString(DictBEncodeElement bEncodeElement, String property, Charset charset) {
         if (bEncodeElement.get(property) instanceof BencodingParser.StringBEncodeElement name) {
             return name.getString(StandardCharsets.UTF_8);
+        } else {
+            return null;
+        }
+    }
+
+    public static DictBEncodeElement getDict(DictBEncodeElement bEncodeElement, String property) {
+        if (bEncodeElement.get(property) instanceof BencodingParser.DictBEncodeElement dictBEncodeElement) {
+            return dictBEncodeElement;
         } else {
             return null;
         }
