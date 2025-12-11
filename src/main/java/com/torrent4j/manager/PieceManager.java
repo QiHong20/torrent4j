@@ -356,7 +356,7 @@ public class PieceManager {
                     piece.setBlockRequesting(nextDownloadBlockIndex);
                     peer.onRequestPieceBlock(piece.getIndex(), nextDownloadBlockIndex);
 
-                    log.info("请求分片块: pieceIndex: {}, blockIndex: {}", piece.getIndex(), nextDownloadBlockIndex);
+                    log.info("请求peer:{}分片块: pieceIndex: {}, blockIndex: {}", peer.getIp(), piece.getIndex(), nextDownloadBlockIndex);
                     bufList.add(PeerMessage.createRequestPieceMessage(piece.getIndex(), nextDownloadBlockIndex, peer.getMetaInfo().getTotalLength(), peer.getMetaInfo().getPieceLength()));
                 }
             }

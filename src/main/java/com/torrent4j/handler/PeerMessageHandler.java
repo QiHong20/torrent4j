@@ -274,13 +274,14 @@ public class PeerMessageHandler extends SimpleChannelInboundHandler<ByteBuf> {
             }
             // piece 7
             case 7 -> {
-                log.info("收到peer:{} piece消息", peer.getIp());
+                log.info("收到peer:{} piece数据消息", peer.getIp());
                 this.handlePieceMessage(ctx, payload);
                 this.pushNewRequestPieceMessage(ctx);
             }
             //cancel 8
             case 8 -> {
                 log.info("收到peer:{} cancel消息", peer.getIp());
+                //TODO 取消上传队列中的piece
             }
             //Peers supporting the DHT set the last bit of the 8-byte reserved flags exchanged in the BitTorrent protocol handshake. Peer receiving a handshake indicating the remote peer supports the DHT should send a PORT message. It begins with byte 0x09 and has a two byte payload containing the UDP port of the DHT node in network byte order. Peers that receive this message should attempt to ping the node on the received port and IP address of the remote peer. If a response to the ping is recieved, the node should attempt to insert the new contact information into their routing table according to the usual rules.
             //https://www.bittorrent.org/beps/bep_0005.html#bittorrent-protocol-extension
@@ -297,6 +298,7 @@ public class PeerMessageHandler extends SimpleChannelInboundHandler<ByteBuf> {
                         .order(ByteOrder.BIG_ENDIAN);
                 int pieceIndex = buffer.getInt();  // 读取 4 字节 → pieceIndex
                 log.info("收到peer:{} suggest消息，推荐的pieceIndex:{}", peer.getIp(), pieceIndex);
+                //TODO 提高优先级
 
             }
             //https://www.bittorrent.org/beps/bep_0006.html
