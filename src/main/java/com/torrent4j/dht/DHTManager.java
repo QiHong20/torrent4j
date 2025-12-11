@@ -92,7 +92,7 @@ public class DHTManager {
     }
 
     public LinkedBlockingQueue<Peer> getFilePeersQueue(String fileInfoHash) {
-        return searchedPeers.computeIfAbsent(fileInfoHash, k -> new LinkedBlockingQueue<>());
+        return searchedPeers.computeIfAbsent(fileInfoHash.toUpperCase(), k -> new LinkedBlockingQueue<>());
     }
 
     /**

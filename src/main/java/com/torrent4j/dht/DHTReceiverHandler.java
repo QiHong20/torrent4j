@@ -211,7 +211,7 @@ public class DHTReceiverHandler extends SimpleChannelInboundHandler<DatagramPack
             //前20字节为nodeid 后四字为ipv4 最后两个字节为端口号
 
             DhtNode node = DhtNode.parse(nodeData);
-            log.info("收到节点: {}", node);
+            log.info("收到node: {}", node);
             //添加到路由表中
             dhtManager.addNode(node);
             dhtManager.asyncPing(node);

@@ -44,7 +44,7 @@ public class TaskManager {
     public TorrentHandle addMagnetUrl(String magnetUrl, File savePath) {
         //暂时忽略tracker相关
         //获取任务infoHash
-        String infoHash = getMagnetInfoHash(magnetUrl);
+        String infoHash = getMagnetInfoHash(magnetUrl).toUpperCase();
 
 //        Task task = new Task(infoHash, pieceManager, metadataPieceManager, peersConnectionManager);
         Task task = new Task(infoHash, savePath);
@@ -71,7 +71,7 @@ public class TaskManager {
 
 
     public Task getTask(String infoHash) {
-        return this.tasks.get(infoHash);
+        return this.tasks.get(infoHash.toUpperCase());
     }
 
 
