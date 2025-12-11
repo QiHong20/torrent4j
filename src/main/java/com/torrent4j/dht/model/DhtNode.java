@@ -2,7 +2,7 @@ package com.torrent4j.dht.model;
 
 import com.torrent4j.kad.KadNode;
 import com.torrent4j.utils.ByteUtils;
-import lombok.Data;
+import lombok.Getter;
 
 import java.net.InetSocketAddress;
 import java.util.Arrays;
@@ -10,19 +10,28 @@ import java.util.Arrays;
 /**
  * dht 网络node
  */
-@Data
 public class DhtNode extends KadNode {
-    private String ip;
-    private int port;
-    private String type; // "IPv4" 或 "IPv6"
+    @Getter
+    private final String ip;
+    @Getter
+    private final int port;
+    @Getter
+    private final String type; // "IPv4" 或 "IPv6"
 
-    public DhtNode(byte[] nodeId, String ip, int port, String type) {
+    private final byte[] nodeData;
+
+
+    public DhtNode(byte[] nodeId, String ip, int port, String type, byte[] nodeData) {
         super(nodeId);
         this.ip = ip;
         this.port = port;
         this.type = type;
+        this.nodeData = nodeData;
     }
 
+    public byte[] toNodeData() {
+        return nodeData;
+    }
     public static DhtNode parse(byte[] nodeData) {
         if (nodeData.length == 26) {
             String ip = String.format("%d.%d.%d.%d",
@@ -33,7 +42,8 @@ public class DhtNode extends KadNode {
                     Arrays.copyOfRange(nodeData, 0, 20),
                     ip,
                     port,
-                    "IPv4"
+                    "IPv4",
+                    nodeData
             );
         } else {
             String ip = String.format("%02x%02x:%02x%02x:%02x%02x:%02x%02x:%02x%02x:%02x%02x:%02x%02x:%02x%02x",
@@ -51,7 +61,8 @@ public class DhtNode extends KadNode {
                     Arrays.copyOfRange(nodeData, 0, 20),
                     ip,
                     port,
-                    "IPv6"
+                    "IPv6",
+                    nodeData
             );
         }
     }
@@ -68,5 +79,13 @@ public class DhtNode extends KadNode {
                 ", type='" + type +
                 ", nodeId='0x" + ByteUtils.bytes2HexString(nodeId.getId())
                 + "}";
+    }
+
+    public boolean isIpv6() {
+        return "IPv6".equalsIgnoreCase(type);
+    }
+
+    public boolean isIpv4() {
+        return "IPv4".equalsIgnoreCase(type);
     }
 }

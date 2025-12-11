@@ -51,7 +51,7 @@ public class PeerMessage {
         if (metaInfo != null) {
             handshakeDict.put("metadata_size", metaInfo.getMetadataSize());
         }
-        byte[] handshakeBody = Bencoding.encode(handshakeDict);
+        byte[] handshakeBody = BencodingParser.encode(handshakeDict);
         // -------------------------- 4. 封装 BEP-3 标准消息结构 --------------------------
         // BEP-3 结构：4字节长度前缀（大端） + 1字节 Type(20) + 1字节 子类型(0) + Bencode 负载
         // 计算总长度：Type(1) + 子类型(1) + Bencode 负载长度
@@ -88,7 +88,7 @@ public class PeerMessage {
         // 0 request 1 data  2 reject
         requestData.put("msg_type", 0);
         requestData.put("piece", pieceIndex);
-        byte[] requestBody = Bencoding.encode(requestData);
+        byte[] requestBody = BencodingParser.encode(requestData);
 
         // -------------------------- 2. 封装 BEP-3+BEP-10 消息结构 --------------------------
         // 结构：4字节长度前缀（大端） + 1字节 Type=20（扩展消息） + 1字节 子类型ID + Bencode 负载

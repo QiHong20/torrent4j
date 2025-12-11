@@ -431,7 +431,9 @@ public class BencodingParser {
     }
 
     public static void encode(Object obj, OutputStream output) throws IOException {
-        if (obj instanceof String) {
+        if (obj == null) {
+            throw new RuntimeException("obj 不能为null");
+        } else if (obj instanceof String) {
             encodeString((String) obj, output);
         } else if (obj instanceof byte[]) {
             encodeBytes((byte[]) obj, output);

@@ -23,7 +23,6 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.LinkedBlockingQueue;
-import java.util.function.Consumer;
 
 import static com.torrent4j.dht.contants.DHTConstants.DHT_NODES;
 
@@ -36,6 +35,7 @@ public class DHTManager {
     /**
      * 路由表
      */
+    @Getter
     private final RoutingTable<DhtNode> routingTable = new RoutingTable<>(localId, 20);
 
     //peer 列表
@@ -46,7 +46,6 @@ public class DHTManager {
 
 
     private DatagramSocket socket;
-    private final Map<String, String> pendingQueries = new HashMap<>();
     private volatile boolean running = true;
     /**
      * 接受数据线程池
@@ -87,11 +86,9 @@ public class DHTManager {
      * 启动DHT节点
      *  开始建立路由表(find_node)
      *   获取的node加入路由表 => 异步调用ping =>  收到响应后继续find_node
-     *
      * </pre>
      * <p>
-     * 参考资料<br>
-     * https://www.bittorrent.org/beps/bep_0005.html
+     * <a href="https://www.bittorrent.org/beps/bep_0005.html">参考资料</a>
      */
 
     public void start() {
@@ -111,6 +108,7 @@ public class DHTManager {
         this.startFindNode(getNodeId());
 
     }
+
     /**
      * 查询指定infohash的peer列表
      * <pre>
@@ -122,13 +120,9 @@ public class DHTManager {
      *    获取的peer则加入peer列表（infoHash 的一个peer桶）
      *     尝试连接每个peer
      * </pre>
-     *
-     * <br>
-     * 参考资料<br>
-     * https://www.bittorrent.org/beps/bep_0005.html
+     * <a href="https://www.bittorrent.org/beps/bep_0005.html">参考资料</a>
      *
      * @param infoHashHex 种子infohash的16进制字符串
-     * @return
      */
     public void queryPeers(String infoHashHex) {
 
@@ -139,7 +133,7 @@ public class DHTManager {
 
         for (DhtNode closestNode : closestNodes) {
             try {
-                Map<String, Object> query = DhtMessage.buildGetPeersQuery("aa", closestNode.getNodeId().getId(),target.getId());
+                Map<String, Object> query = DhtMessage.buildGetPeersQuery("aa", closestNode.getNodeId().getId(), target.getId());
                 byte[] data = BencodingParser.encode(query);
                 InetAddress address = InetAddress.getByName(closestNode.getIp());
                 DatagramPacket packet = new DatagramPacket(data, data.length, address, closestNode.getPort());
@@ -150,9 +144,6 @@ public class DHTManager {
 
         }
     }
-
-
-
 
 
     private void receiveLoop() {
@@ -193,7 +184,7 @@ public class DHTManager {
      */
 
     public void stop() {
-        // 停止DHT
+        //TODO 停止DHT
     }
 
     public byte[] getNodeId() {
@@ -209,7 +200,7 @@ public class DHTManager {
      */
 
     public void announcePeer(String infoHashHex, int port) {
-
+        //TODO
     }
 
     /**
@@ -222,6 +213,7 @@ public class DHTManager {
      */
 
     public boolean store(String key, String value, boolean isMutable) {
+        //TODO
         return false;
     }
 
@@ -283,27 +275,6 @@ public class DHTManager {
         return this.routingTable.getBucketNodes(bucketIndex);
     }
 
-    /**
-     * 获取本地存储的数据项数量
-     *
-     * @return 存储数量
-     */
-
-    public int getLocalStorageSize() {
-        return 0;
-    }
-
-    /**
-     * 清理过期的存储数据
-     *
-     * @return 清理的数量
-     */
-
-    public int cleanupStorage() {
-        return 0;
-    }
-
-
     public void updateConfig(DHTConfig config) {
 
     }
@@ -329,7 +300,7 @@ public class DHTManager {
                 Map<String, Object> findNodeQuery = DhtMessage.buildPingQuery("aa", this.getNodeId());
 
                 byte[] data = BencodingParser.encode(findNodeQuery);
-                log.info("开始ping节点: {}", new String(data));
+                log.info("ping node: {}", new String(data));
                 try {
                     InetAddress address = InetAddress.getByName(node.getIp());
                     DatagramPacket packet = new DatagramPacket(data, data.length, address, node.getPort());
@@ -368,7 +339,7 @@ public class DHTManager {
 
     public void addPeer(Peer peer) {
         String infoHash = ByteUtils.bytes2HexString(peer.getFileNodeId());
-        Task task=taskManager.getTask(infoHash);
+        Task task = taskManager.getTask(infoHash);
         // 注入pieceManager
         peer.setPieceManager(task.getPieceManager());
         // 注入metadataPieceManager

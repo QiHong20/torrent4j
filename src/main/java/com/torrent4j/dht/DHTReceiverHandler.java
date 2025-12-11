@@ -2,13 +2,16 @@ package com.torrent4j.dht;
 
 import com.torrent4j.dht.model.DhtNode;
 import com.torrent4j.dht.model.Peer;
+import com.torrent4j.kad.NodeId;
 import com.torrent4j.utils.BencodingParser;
 import lombok.extern.slf4j.Slf4j;
 
+import java.io.ByteArrayOutputStream;
 import java.net.DatagramPacket;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -27,7 +30,6 @@ public class DHTReceiverHandler {
             InetSocketAddress sender = new InetSocketAddress(
                     packet.getAddress(), packet.getPort()
             );
-            log.info("收到响应: {}", new String(data, StandardCharsets.US_ASCII));
             // 解码Bencode消息
             BencodingParser.BEncodeElement decode = BencodingParser.decode(data);
             if (decode instanceof BencodingParser.DictBEncodeElement message) {
@@ -69,7 +71,6 @@ public class DHTReceiverHandler {
      * @param sender  发送者
      */
     private void handleResponse(BencodingParser.DictBEncodeElement message, InetSocketAddress sender) {
-        log.info("收到响应: {}", message);
 
         if (message.get("r") instanceof BencodingParser.DictBEncodeElement response) {
 //            if (response.containsKey("nodes") && response.containsKey("token")) {
@@ -118,13 +119,13 @@ public class DHTReceiverHandler {
         byte[] infoHashBytes = BencodingParser.getBytes(response, "id");
         if (values instanceof BencodingParser.ArrayBEncodeElement valuesList) {
             for (BencodingParser.BEncodeElement value : valuesList.getList()) {
-                if(value instanceof BencodingParser.StringBEncodeElement valueString){
+                if (value instanceof BencodingParser.StringBEncodeElement valueString) {
                     byte[] nodeData = valueString.getStringBytes();
                     Peer peer = Peer.parse(nodeData, infoHashBytes);
                     log.info("寻找到节点: {}", peer);
                     //保存到dhtManager
                     dhtManager.addPeer(peer);
-                }else{
+                } else {
                     log.error("values类型错误: {}", value);
                 }
 
@@ -148,7 +149,7 @@ public class DHTReceiverHandler {
             System.arraycopy(nodes, i, nodeData, 0, 38);
             //前20字节为nodeid 后四字为ipv4 最后两个字节为端口号
             DhtNode node = DhtNode.parse(nodeData);
-            log.info("收到节点: {}", node);
+            log.info("findNodes: {}", node);
             //添加到路由表中
             dhtManager.addNode(node);
             dhtManager.asyncPing(node);
@@ -160,7 +161,7 @@ public class DHTReceiverHandler {
      */
     private void handleFindNodesResponse(BencodingParser.DictBEncodeElement response) {
 
-        byte[] nodes =   BencodingParser.getBytes(response, "nodes");
+        byte[] nodes = BencodingParser.getBytes(response, "nodes");
 
         if (nodes.length % 26 > 0) {
             log.error("nodes长度错误: {}", nodes.length);
@@ -181,7 +182,6 @@ public class DHTReceiverHandler {
 
 
     private void handleQuery(BencodingParser.DictBEncodeElement message, InetSocketAddress sender) {
-        log.info("收到查询: {}", message);
 
         String queryType = BencodingParser.getString(message, "q", StandardCharsets.US_ASCII);
 
@@ -191,48 +191,112 @@ public class DHTReceiverHandler {
 
         switch (queryType) {
             case "ping":
-                response = this.handlePing(message, sender);
+                log.info("收到ping: {}", message);
+                response = this.handlePingRequest(message, sender);
                 break;
             case "find_node":
-                response = this.handleFindNode(message, sender);
+                log.info("收到find_node: {}", message);
+                response = this.handleFindNodeRequest(message, sender);
                 break;
             case "get_peers":
-                response = this.handleGetPeers(message, sender);
+                log.info("收到get_peers: {}", message);
+                response = this.handleGetPeersRequest(message, sender);
                 break;
             case "announce_peer":
-                response = this.handleAnnouncePeer(message, sender);
+                log.info("收到announce_peer: {}", message);
+                response = this.handleAnnouncePeerRequest(message, sender);
                 break;
             default:
-                response = this.createError(tid, 204, "Method Unknown");
+                response = this.createErrorResponse(tid, 204, "Method Unknown");
         }
 
         // 发送响应
-        dhtManager.sendResponse(sender, response);
+        if (response != null) {
+            dhtManager.sendResponse(sender, response);
+        }
     }
 
-    private Map<String, Object> createError(String tid, int i, String methodUnknown) {
+    private Map<String, Object> createErrorResponse(String tid, int i, String methodUnknown) {
+        //TODO
         return null;
     }
 
-    private Map<String, Object> handleAnnouncePeer(BencodingParser.DictBEncodeElement message, InetSocketAddress sender) {
+    private Map<String, Object> handleAnnouncePeerRequest(BencodingParser.DictBEncodeElement message, InetSocketAddress sender) {
+        //TODO
+        // TODO 校验token
+        //TODO 将该node添加至peer表
         return null;
     }
 
-    private Map<String, Object> handleGetPeers(BencodingParser.DictBEncodeElement message, InetSocketAddress sender) {
-        return null;
+    private Map<String, Object> handleGetPeersRequest(BencodingParser.DictBEncodeElement message, InetSocketAddress sender) {
+        //当前正在查询的nodeid
+        byte[] queryingNodeId = BencodingParser.getBytes(message, "id");
+        this.addNode(queryingNodeId, sender);
+        byte[] queryId = BencodingParser.getBytes(message, "info_hash");
+        //TODO 生成一个token
+        //TODO 先查询peer表没有则查询节点表
+        List<DhtNode> closestNodes = this.dhtManager.getRoutingTable().findClosestNodes(new NodeId(queryId), 8);
+        Map<String, Object> map = new HashMap<>();
+        map.put("id", dhtManager.getNodeId());
+        ByteArrayOutputStream buf = new ByteArrayOutputStream();
+        closestNodes.stream().filter(DhtNode::isIpv4).forEach(node -> {
+            buf.writeBytes(node.toNodeData());
+        });
+        byte[] byteArray4 = buf.toByteArray();
+        if (byteArray4.length > 0) {
+            map.put("nodes", byteArray4);
+        }
+        ByteArrayOutputStream buf6 = new ByteArrayOutputStream();
+        closestNodes.stream().filter(DhtNode::isIpv6).forEach(node -> {
+            buf6.writeBytes(node.toNodeData());
+        });
+        byte[] byteArray = buf6.toByteArray();
+        if (byteArray.length > 0) {
+            map.put("nodes6", buf6.toByteArray());
+        }
+        return map;
     }
 
-    private Map<String, Object> handleFindNode(BencodingParser.DictBEncodeElement message, InetSocketAddress sender) {
+    private Map<String, Object> handleFindNodeRequest(BencodingParser.DictBEncodeElement message, InetSocketAddress sender) {
+        //当前正在查询的nodeid
+        byte[] queryingNodeId = BencodingParser.getBytes(message, "id");
+        this.addNode(queryingNodeId, sender);
+        byte[] queryId = BencodingParser.getBytes(message, "target");
+        List<DhtNode> closestNodes = this.dhtManager.getRoutingTable().findClosestNodes(new NodeId(queryId), 8);
+        Map<String, Object> map = new HashMap<>();
+        map.put("id", dhtManager.getNodeId());
+        ByteArrayOutputStream buf = new ByteArrayOutputStream();
+        closestNodes.stream().filter(DhtNode::isIpv4).forEach(node -> {
+            buf.writeBytes(node.toNodeData());
+        });
+        byte[] byteArray4 = buf.toByteArray();
+        if (byteArray4.length > 0) {
+            map.put("nodes", byteArray4);
+        }
+        ByteArrayOutputStream buf6 = new ByteArrayOutputStream();
+        closestNodes.stream().filter(DhtNode::isIpv6).forEach(node -> {
+            buf6.writeBytes(node.toNodeData());
+        });
+        byte[] byteArray = buf6.toByteArray();
+        if (byteArray.length > 0) {
+            map.put("nodes6", buf6.toByteArray());
+        }
+        return map;
 
+    }
 
-        return null;
+    public void addNode(byte[] nodeId, InetSocketAddress address) {
+        //TODO 直接添加至node网络
+        // dhtManager.addNode();
 
     }
 
     /**
      * 处理PING请求
      */
-    private Map<String, Object> handlePing(BencodingParser.DictBEncodeElement message, InetSocketAddress sender) {
-        return null;
+    private Map<String, Object> handlePingRequest(BencodingParser.DictBEncodeElement message, InetSocketAddress sender) {
+        Map<String, Object> map = new HashMap<>();
+        map.put("id", dhtManager.getNodeId());
+        return map;
     }
 }
