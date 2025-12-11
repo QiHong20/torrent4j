@@ -53,6 +53,8 @@ public class PeerSessionManager {
         channel.attr(Keys.INTERESTED_BY_PEER).set(false);
         peer.setChannel(channel);
 //        channel.attr(Keys.REQUEST_QUEUE).set(new ConcurrentLinkedQueue<>());
+
+        //TODO 初始化peer
     }
 
     public static byte[] getInfoHash(Channel channel) {
