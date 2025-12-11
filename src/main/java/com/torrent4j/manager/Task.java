@@ -2,16 +2,25 @@ package com.torrent4j.manager;
 
 import com.torrent4j.dht.DHTManager;
 import com.torrent4j.dht.model.Peer;
+import com.torrent4j.manager.event.TorrentDownloadSpeedEvent;
+import com.torrent4j.manager.event.TorrentEventData;
+import com.torrent4j.manager.event.TorrentListener;
+import com.torrent4j.manager.event.TorrentUploadSpeedEvent;
 import com.torrent4j.model.MetadataInfo;
+import com.torrent4j.utils.SlidingWindowSpeedCalculator;
 import lombok.Getter;
+import lombok.Setter;
+import lombok.extern.slf4j.Slf4j;
 
 import java.io.File;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
  * 任务实体
  */
+@Slf4j
 public class Task {
 
     @Getter
@@ -19,12 +28,17 @@ public class Task {
     /**
      * 元数据
      */
+    @Getter
+    @Setter
     private MetadataInfo metadataInfo;
     /**
      * piece 管理器
      */
     @Getter
     private final PieceManager pieceManager;
+
+    private final SlidingWindowSpeedCalculator downloadSpeedCalculator = new SlidingWindowSpeedCalculator(2000, 100);
+    private final SlidingWindowSpeedCalculator uploadSpeedCalculator = new SlidingWindowSpeedCalculator(2000, 100);
 
     /**
      * 元数据管理器
@@ -41,16 +55,87 @@ public class Task {
     private final ExecutorService queryPeerExecutor = Executors.newSingleThreadExecutor();
     private final ExecutorService foundPeerExecutor = Executors.newSingleThreadExecutor();
 
-//    public Task(String infoHash, PieceManager pieceManager, MetadataPieceManager metadataPieceManager, PeersConnectionManager peersConnectionManager) {
-//        this.infoHash = infoHash;
-//        this.pieceManager = pieceManager;
-//        pieceManager.setTask( this);
-//        this.metadataPieceManager = metadataPieceManager;
-//        metadataPieceManager.setTask( this);
-//        this.peersConnectionManager = peersConnectionManager;
-//        peersConnectionManager.setTask( this);
-//
-//    }
+
+    /**
+     * 监听器
+     */
+    private static final CopyOnWriteArrayList<TorrentListener> listeners = new CopyOnWriteArrayList<>();
+
+    // 固定大小多线程池（核心线程=最大线程=EVENT_THREAD_COUNT，队列容量1000）
+    private static final ExecutorService eventExecutor = Executors.newFixedThreadPool(
+            4,
+            r -> {
+                Thread thread = new Thread(r);
+                thread.setName("torrent-event-dispatcher-" + thread.getId());
+                thread.setDaemon(true); // 守护线程，不阻塞程序退出
+                thread.setPriority(Thread.NORM_PRIORITY - 1); // 降低线程优先级，避免抢占下载核心线程的CPU
+                return thread;
+            }
+    );
+
+
+    public void addListener(TorrentListener listener) {
+        listeners.add(listener);
+    }
+
+    public void removeListener(TorrentListener listener) {
+        listeners.remove(listener);
+    }
+
+    /**
+     * 通知又下载多少数据
+     *
+     * @param dataLength 数据长度
+     */
+    public void emitDownloadData(long dataLength) {
+        eventExecutor.submit(() -> {
+            downloadSpeedCalculator.addRecord(dataLength);
+            if (downloadSpeedCalculator.needCalc()) {
+                for (TorrentListener listener : listeners) {
+                    try {
+                        listener.onTaskEvent(new TorrentDownloadSpeedEvent(this, downloadSpeedCalculator.getCurrentSpeed(), this.pieceManager.getDownloadedLength().get(), this.metadataInfo.getTotalLength()));
+                    } catch (Exception e) {
+                        log.error("emitDownloadData error is ", e);
+                    }
+                }
+            }
+        });
+    }
+
+    /**
+     * 通知又上传了多少数据
+     *
+     * @param dataLength 数据长度
+     */
+    public void emitUploadData(long dataLength) {
+        eventExecutor.submit(() -> {
+            uploadSpeedCalculator.addRecord(dataLength);
+            if (uploadSpeedCalculator.needCalc()) {
+                for (TorrentListener listener : listeners) {
+                    try {
+                        listener.onTaskEvent(new TorrentUploadSpeedEvent(this, uploadSpeedCalculator.getCurrentSpeed(), this.pieceManager.getUploadedLength().get()));
+                    } catch (Exception e) {
+                        log.error("emitUploadData error is ", e);
+                    }
+                }
+            }
+        });
+
+    }
+
+    /**
+     * 推送事件，一般由内部触发
+     *
+     * @param torrentEventData 事件
+     */
+    public void emitEvent(TorrentEventData torrentEventData) {
+        eventExecutor.submit(() -> {
+            for (TorrentListener listener : listeners) {
+                listener.onTaskEvent(torrentEventData);
+            }
+        });
+    }
+
 
     public Task(String infoHash, File savePath) {
         this.metadataPieceManager = new MetadataPieceManager(this, infoHash, new File(savePath, infoHash + ".torrent"));
@@ -63,7 +148,7 @@ public class Task {
         this.infoHash = this.metadataInfo.getInfoHashHex();
         this.metadataPieceManager = new MetadataPieceManager(this, infoHash, new File(savePath, infoHash + ".torrent"));
         this.pieceManager = new PieceManager(this, infoHash, savePath);
-        this.pieceManager.init(this.metadataInfo);
+        this.pieceManager.init();
     }
 
     public void initPeerManager(TcpConnectionManager tcpConnectionManager) {

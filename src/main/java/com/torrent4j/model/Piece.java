@@ -9,6 +9,7 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * piece对象
@@ -30,7 +31,6 @@ public class Piece {
     /**
      * 是否已经存储
      */
-    @Getter
     private final AtomicBoolean isStore = new AtomicBoolean(false);
 
     /**
@@ -51,6 +51,7 @@ public class Piece {
     /**
      * 当前pieceLength
      */
+    @Getter
     private final int length;
     /**
      * 已接收的block
@@ -61,6 +62,16 @@ public class Piece {
      * 正在下载
      */
     private final AtomicBoolean isDownloading = new AtomicBoolean(false);
+    /**
+     * 下载开始时间
+     */
+    private final AtomicLong downloadTime = new AtomicLong(0);
+    /**
+     * 下载结束时间
+     */
+    @Getter
+    private final AtomicLong downloadedTime = new AtomicLong(0);
+
 
     /**
      * block 已经请求的map
@@ -76,6 +87,7 @@ public class Piece {
 
     public void setIsDownloading() {
         isDownloading.set(true);
+        this.downloadTime.set(System.currentTimeMillis());
         this.data = new byte[length];
     }
 
@@ -157,7 +169,7 @@ public class Piece {
 
     public boolean isComplete() {
         // 检查是否所有块都已接收
-        if (getIsStore().get()) {
+        if (isStore.get()) {
             return true;
         }
         if (data == null) {

@@ -2,6 +2,8 @@ package com.torrent4j.dht.model;
 
 import com.torrent4j.manager.MetadataPieceManager;
 import com.torrent4j.manager.PieceManager;
+import com.torrent4j.manager.Task;
+import com.torrent4j.manager.event.*;
 import com.torrent4j.model.*;
 import com.torrent4j.utils.BitfieldUtils;
 import com.torrent4j.utils.ByteUtils;
@@ -66,6 +68,7 @@ public class Peer {
     @Getter
     @Setter
     private PieceManager pieceManager;
+
     /**
      * 外部传进来的一个metadataPieceManager(每个任务一个元数据块管理器)
      */
@@ -132,12 +135,10 @@ public class Peer {
     /**
      * 是否握手已完成
      */
-    @Getter
     private final AtomicBoolean isHandShakeDone = new AtomicBoolean(false);
     /**
      * 是否metadata扩展握手已完成
      */
-    @Getter
     private final AtomicBoolean isMetadataHandShakeDone = new AtomicBoolean(false);
 
     /**
@@ -145,6 +146,25 @@ public class Peer {
      */
     @Setter
     private byte[] bitfield;
+
+    public boolean isMetadataHandShakeDone() {
+        return this.isMetadataHandShakeDone.get();
+    }
+
+    public void metadataHandShakeDone() {
+        this.isMetadataHandShakeDone.set(true);
+        pieceManager.getTask().emitEvent(new PeerMetadataHandshakeSuccessEvent(this, getTask()));
+    }
+
+    public boolean isHandShakeDone() {
+        return this.isHandShakeDone.get();
+    }
+
+    public void handShakeDone() {
+        this.isHandShakeDone.set(true);
+        pieceManager.getTask().emitEvent(new PeerConnectedEvent(this, getTask()));
+
+    }
 
 
     public void initHavePieces() {
@@ -174,14 +194,21 @@ public class Peer {
      */
     public void onRequestPieceBlock(int pieceIndex, int blockIndex) {
         pieceBlockRequestTimestampMap.put((long) pieceIndex << 32 | blockIndex, System.currentTimeMillis());
+        this.emitEvent(new BlockRequestedEvent(this, getTask(), pieceIndex, blockIndex));
     }
 
 
     /**
      * 请求pieceBlock完成
      */
-    public void onCompleteRequestPieceBlock(int pieceIndex, int blockIndex) {
+    public void onReceivedPieceBlock(int pieceIndex, int blockIndex, int blockLength) {
         pieceBlockRequestTimestampMap.remove((long) pieceIndex << 32 | blockIndex);
+        this.emitEvent(new BlockReceivedEvent(this, getTask(), pieceIndex, blockIndex));
+        this.pieceManager.getTask().emitDownloadData(blockLength);
+    }
+
+    private Task getTask() {
+        return pieceManager.getTask();
     }
 
     public void checkPieceBlockRequestTimeout() {
@@ -263,7 +290,7 @@ public class Peer {
         boolean isWrite = false;
         // 发送bitfield消息
         this.initHavePieces();
-        if (!getIsHandShakeDone().get()) {
+        if (!isHandShakeDone()) {
             return;
         }
         PieceManager pieceManager = this.getPieceManager();
@@ -385,10 +412,16 @@ public class Peer {
         int blockOffset = buf.readInt();
         int blockLength = buf.readInt();
 
-        log.info("peer:{},请求分片:{},分片块索引:{},分片块长度:{}", ip, pieceIndex, blockOffset, blockLength);
+        log.debug("peer:{},请求分片:{},分片块索引:{},分片块长度:{}", ip, pieceIndex, blockOffset, blockLength);
 
+        this.emitEvent(new BlockRequestedByPeerEvent(this, pieceIndex, blockOffset, blockLength));
         pieceManager.uploadPieceBlockData(this, pieceIndex, blockOffset, blockLength);
+        this.pieceManager.getTask().emitUploadData(blockLength);
 
+    }
+
+    private void emitEvent(TorrentEventData event) {
+        this.getPieceManager().getTask().emitEvent(event);
     }
 
 

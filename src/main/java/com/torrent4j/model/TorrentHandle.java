@@ -1,23 +1,23 @@
 package com.torrent4j.model;
 
-import com.torrent4j.enums.TorrentStatus;
 import com.torrent4j.manager.Task;
-import lombok.Getter;
+import com.torrent4j.manager.event.TorrentListener;
 import lombok.Setter;
 
 public class TorrentHandle {
-    // ============== 核心标识 ==============
-    private final String infoHash;      // 种子唯一标识
-    private TorrentStatus status;   // 当前状态
-
     @Setter
-    @Getter
-    private Task task;
+    private final Task task;
 
-    public TorrentHandle(String infoHash, TorrentStatus status) {
-        this.infoHash = infoHash;
+    public TorrentHandle(Task task) {
+        this.task = task;
+    }
 
-        this.status = status;
+    public void addListener(TorrentListener listener) {
+        this.task.addListener(listener);
+    }
+
+    public void removeListener(TorrentListener listener) {
+        this.task.removeListener(listener);
     }
 
     /**

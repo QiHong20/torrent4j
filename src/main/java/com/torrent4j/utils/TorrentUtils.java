@@ -178,6 +178,7 @@ public class TorrentUtils {
          * 已下载的分片数量
          */
         private AtomicInteger downloadedPieces;
+
     }
 
     @Data

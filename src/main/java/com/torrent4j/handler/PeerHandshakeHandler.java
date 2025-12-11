@@ -1,5 +1,6 @@
 package com.torrent4j.handler;
 
+import com.torrent4j.dht.model.Peer;
 import com.torrent4j.dht.model.PeerSessionManager;
 import com.torrent4j.utils.ByteUtils;
 import io.netty.buffer.ByteBuf;
@@ -55,7 +56,7 @@ public class PeerHandshakeHandler extends ChannelInboundHandlerAdapter {
 
     private void toMessageHandler(ChannelHandlerContext ctx, ByteBuf buf) {
 
-        PeerSessionManager.getPeer(ctx.channel()).getIsHandShakeDone().set(true);
+        PeerSessionManager.getPeer(ctx.channel()).handShakeDone();
         ctx.pipeline().addLast(
                 new LengthFieldBasedFrameDecoder(Integer.MAX_VALUE, 0, 4, 0, 0, true),
                 new PeerMessageHandler());
@@ -176,7 +177,8 @@ public class PeerHandshakeHandler extends ChannelInboundHandlerAdapter {
         byte[] theirPeerId = new byte[20];
         buf.readBytes(theirPeerId);
         //保存对方的peerId
-        PeerSessionManager.getPeer(ctx.channel()).setPeerId(theirPeerId);
+        Peer peer = PeerSessionManager.getPeer(ctx.channel());
+        peer.setPeerId(theirPeerId);
 
         // 验证info hash是否匹配
         byte[] infoHash = PeerSessionManager.getInfoHash(ctx.channel());
@@ -198,15 +200,6 @@ public class PeerHandshakeHandler extends ChannelInboundHandlerAdapter {
             sendHandshake(ctx);
             handshakeSent = true;
         }
-
-        //检测是否有torrentInfo的信息，没有则先请求metadata
-//
-//
-//        // 发送bitfield消息（告诉对方我们拥有哪些分片）
-//        sendBitfield(ctx);
-//
-//        // 发送interested消息（表示我们对对方的数据感兴趣）
-//        sendInterested(ctx);
     }
 
 

@@ -363,6 +363,7 @@ public class DHTManager {
         Task task = taskManager.getTask(infoHash);
         // 注入pieceManager
         peer.setPieceManager(task.getPieceManager());
+
         // 注入metadataPieceManager
         peer.setMetadataPieceManager(task.getMetadataPieceManager());
         Map<String, Peer> peerMap = infoHash2Ip2PeersMap.computeIfAbsent(infoHash, v -> new HashMap<>());

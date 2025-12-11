@@ -5,6 +5,10 @@ import com.google.common.cache.CacheLoader;
 import com.google.common.cache.LoadingCache;
 import com.google.common.cache.Weigher;
 import com.torrent4j.dht.model.Peer;
+import com.torrent4j.manager.event.PieceDownloadedEvent;
+import com.torrent4j.manager.event.PieceVerifiedEvent;
+import com.torrent4j.manager.event.PieceVerifyFailedEvent;
+import com.torrent4j.manager.event.TorrentDownloadProgressEvent;
 import com.torrent4j.model.MetadataInfo;
 import com.torrent4j.model.Piece;
 import com.torrent4j.model.TorrentFile;
@@ -14,7 +18,6 @@ import com.torrent4j.utils.TorrentUtils;
 import io.netty.buffer.ByteBuf;
 import io.netty.channel.Channel;
 import lombok.Getter;
-import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
 
 import java.io.File;
@@ -22,6 +25,7 @@ import java.util.*;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * 分片管理器
@@ -33,12 +37,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 @Slf4j
 public class PieceManager {
 
-    /**
-     * 存储的元数据
-     */
-    @Getter
-    @Setter
-    private MetadataInfo metadataInfo;
+
     /**
      * 已有的分片
      */
@@ -103,6 +102,11 @@ public class PieceManager {
     @Getter
     private final AtomicBoolean verifyed = new AtomicBoolean(false);
 
+    @Getter
+    private final AtomicLong downloadedLength = new AtomicLong(0);
+
+    @Getter
+    private final AtomicLong uploadedLength = new AtomicLong(0);
 
     @Getter
     private final Task task;
@@ -129,7 +133,7 @@ public class PieceManager {
                         if (!havePieces.get(pieceIndex)) {
                             return null;
                         }
-                        Callable<byte[]> runnable = () -> TorrentUtils.getPieceData(metadataInfo, savePath, pieceIndex);
+                        Callable<byte[]> runnable = () -> TorrentUtils.getPieceData(getMetadataInfo(), savePath, pieceIndex);
                         Future<byte[]> submit = fileOperationSingleThreadPool.submit(runnable);
                         return submit.get();
                     }
@@ -144,10 +148,9 @@ public class PieceManager {
     /**
      * 初始化 metadataInfo  => 检查文件
      *
-     * @param metadataInfo 元数据
      */
-    public synchronized void init(MetadataInfo metadataInfo) {
-        this.metadataInfo = metadataInfo;
+    public synchronized void init() {
+        MetadataInfo metadataInfo = getTask().getMetadataInfo();
         this.requestedPieces = new BitSet(metadataInfo.getPieceCount());
         //检测文件piece是否存在
 
@@ -161,10 +164,11 @@ public class PieceManager {
 
                 //初始化所有piece
                 for (int i = 0; i < metadataInfo.getPieceCount(); i++) {
-//                    log.info("初始化第{}个piece状态", i);
+//                    log.debug("初始化第{}个piece状态", i);
                     Piece piece = new Piece(i, PeerMessage.calculatePieceActualLength(i, metadataInfo.getPieceLength(), metadataInfo.getTotalLength()));
                     if (havePieces.get(i)) {
-                        piece.getIsStore().set(true);
+                        piece.setIsStore();
+                        this.downloadedLength.addAndGet(piece.getLength());
                     }
                     pieces.put(i, piece);
                 }
@@ -186,7 +190,7 @@ public class PieceManager {
         if (metadataInfo.getPieceCount() - this.downloadedPieces.intValue() < 10) {
             for (int i = 0; i < metadataInfo.getPieceCount(); i++) {
                 if (!fileVerifyResult.getHavePieces().get(i)) {
-                    log.info("分片 {} 错误!", i);
+                    log.debug("分片 {} 错误!", i);
                 }
             }
         }
@@ -212,22 +216,38 @@ public class PieceManager {
         pieces.get(pieceIndex).getPeersHaveAmount().decrementAndGet();
     }
 
+    public MetadataInfo getMetadataInfo() {
+        if (getTask() == null) {
+            return null;
+        }
+        return getTask().getMetadataInfo();
+    }
+
+
+    /**
+     * 当piece完成
+     */
     private void onPieceCompleted(int pieceIndex) {
         Piece piece = pieces.get(pieceIndex);
 
-        if (!piece.verifyHash(metadataInfo.getPieceSha1(pieceIndex))) {
+        if (!piece.verifyHash(getMetadataInfo().getPieceSha1(pieceIndex))) {
             log.error("分片 {} 校验失败!", pieceIndex);
+            this.task.emitEvent(new PieceVerifyFailedEvent(task, pieceIndex));
             return;
         }
+        //上报总下载数量
+        this.task.emitEvent(new TorrentDownloadProgressEvent(task, this.downloadedLength.addAndGet(piece.getLength()), getMetadataInfo().getTotalLength()));
 
+        this.task.emitEvent(new PieceVerifiedEvent(task, pieceIndex));
         //标记piece完成
         havePieces.set(pieceIndex);
+        piece.getDownloadedTime().set(System.currentTimeMillis());
         //标记该piece已经没有请求了
         requestedPieces.clear(pieceIndex);
         downloadedPieces.incrementAndGet();
-        log.info("分片 {}/{} 下载完成! ({}%%)\n",
-                downloadedPieces.get(), metadataInfo.getPieceCount(),
-                (downloadedPieces.get() * 100) / metadataInfo.getPieceCount());
+        log.debug("分片 {}/{} 下载完成! ({}%%)\n",
+                downloadedPieces.get(), getMetadataInfo().getPieceCount(),
+                (downloadedPieces.get() * 100) / getMetadataInfo().getPieceCount());
         try {
             completedPieces.put(piece);
             fileOperationSingleThreadPool.submit(this::checkPiecesFlush);
@@ -237,13 +257,13 @@ public class PieceManager {
     }
 
     private void checkPiecesFlush() {
-        if ((metadataInfo.getPieceCount() - downloadedPieces.intValue()) > 16 && !(completedPieces.size() >= 16)) {
+        if ((getMetadataInfo().getPieceCount() - downloadedPieces.intValue()) > 16 && !(completedPieces.size() >= 16)) {
             return;
         }
         List<Piece> pieces = new ArrayList<>();
         completedPieces.drainTo(pieces, 100);
         //将piece批量写入
-        List<TorrentFile> files = this.metadataInfo.getFiles();
+        List<TorrentFile> files = this.getMetadataInfo().getFiles();
 
         files.forEach(file -> pieces.forEach(piece -> {
             try {
@@ -263,17 +283,18 @@ public class PieceManager {
 
         Piece piece = pieces.get(pieceIndex);
         int blockIndex = offset / (16 * 1024);
-        log.debug("收到分片 {} 的块数据, 偏移: {}, 大小: {},第{}/{}块,{}%", pieceIndex, offset, data.length, blockIndex, metadataInfo.getPieceLength() / (16 * 1024) - 1, piece.getCompletedRate() * 100);
+        log.debug("收到分片 {} 的块数据, 偏移: {}, 大小: {},第{}/{}块,{}%", pieceIndex, offset, data.length, blockIndex, getMetadataInfo().getPieceLength() / (16 * 1024) - 1, piece.getCompletedRate() * 100);
         piece.storeBlock(offset, data);
         if (piece.isComplete()) {
             this.onPieceCompleted(pieceIndex);
+            this.task.emitEvent(new PieceDownloadedEvent(task, pieceIndex, piece.getLength(), piece.getBlockAmount(getMetadataInfo().getPieceLength()), System.currentTimeMillis() - piece.getDownloadedTime().get()));
         }
 
     }
 
 
     public boolean isHaveAll() {
-        return havePieces.cardinality() == metadataInfo.getPieceCount();
+        return havePieces.cardinality() == getMetadataInfo().getPieceCount();
     }
 
     public boolean isHaveNone() {
@@ -295,7 +316,7 @@ public class PieceManager {
             return null;
         }
         // 判断元数据是否初始化
-        if (this.metadataInfo == null) {
+        if (this.getMetadataInfo() == null) {
             return null;
         }
         if (!this.verifyed.get()) {
@@ -355,8 +376,7 @@ public class PieceManager {
                 } else {
                     piece.setBlockRequesting(nextDownloadBlockIndex);
                     peer.onRequestPieceBlock(piece.getIndex(), nextDownloadBlockIndex);
-
-                    log.info("请求peer:{}分片块: pieceIndex: {}, blockIndex: {}", peer.getIp(), piece.getIndex(), nextDownloadBlockIndex);
+                    log.debug("请求peer:{}分片块: pieceIndex: {}, blockIndex: {}", peer.getIp(), piece.getIndex(), nextDownloadBlockIndex);
                     bufList.add(PeerMessage.createRequestPieceMessage(piece.getIndex(), nextDownloadBlockIndex, peer.getMetaInfo().getTotalLength(), peer.getMetaInfo().getPieceLength()));
                 }
             }
@@ -411,7 +431,7 @@ public class PieceManager {
         Integer selectedIndex = null; // 存储最终选中的索引
         int matchCount = 0; // 符合条件的 Piece 计数
 
-        for (int i = 0; i < metadataInfo.getPieceCount(); i++) {
+        for (int i = 0; i < getMetadataInfo().getPieceCount(); i++) {
             // 核心条件：本端有 && Peer 无
             if (havePieces.get(i) && !peer.havePiece(i)) {
                 matchCount++; // 符合条件的计数+1
@@ -442,7 +462,7 @@ public class PieceManager {
                 byte[] bytes = pieceCache.get(pieceIndex);
                 byte[] blockData = Arrays.copyOfRange(bytes, blockOffset, blockOffset + blockLength);
 
-                log.info("发送分片块至peer:{}: pieceIndex: {}, blockIndex: {}, blockLength: {}", peer.getIp(), pieceIndex, blockOffset, blockLength);
+                log.debug("发送分片块至peer:{}: pieceIndex: {}, blockIndex: {}, blockLength: {}", peer.getIp(), pieceIndex, blockOffset, blockLength);
                 //TODO 统一发送
                 channel.writeAndFlush(PeerMessage.createPieceMessage(pieceIndex, blockOffset, blockData));
 

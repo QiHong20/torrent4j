@@ -2,6 +2,7 @@ package com.torrent4j.manager;
 
 import com.torrent4j.dht.model.Peer;
 import com.torrent4j.dht.model.PeerSessionManager;
+import com.torrent4j.manager.event.PeerTcpConnectedEvent;
 import io.netty.buffer.ByteBuf;
 import io.netty.channel.ChannelFuture;
 import lombok.Getter;
@@ -81,14 +82,13 @@ public class PeersConnectionManager {
             return;
         }
 
-
-
         tcpConnectionManager.getConnectBootstrap().connect(peer.getIp(), peer.getPort())
                 .addListener((ChannelFuture future) -> {
                     if (future.isSuccess()) {
                         //初始化会话
                         PeerSessionManager.initSession(future.channel(), peer);
                         this.peerList.add(peer);
+                        task.emitEvent(new PeerTcpConnectedEvent(peer, task));
                         log.info("成功连接到peer: {}", peer);
                     } else {
                         log.info("连接peer失败: {}, 原因: {}", peer, future.cause().getMessage());

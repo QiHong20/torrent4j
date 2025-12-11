@@ -129,7 +129,8 @@ public class PeerMessageHandler extends SimpleChannelInboundHandler<ByteBuf> {
         Peer peer = PeerSessionManager.getPeer(ctx.channel());
 
         metadataHandshakeCompleted = true;
-        peer.getIsMetadataHandShakeDone().set(true);
+        peer.metadataHandShakeDone();
+
 
         peer.sendInitMessage();
 
@@ -423,7 +424,7 @@ public class PeerMessageHandler extends SimpleChannelInboundHandler<ByteBuf> {
         buffer.get(blockData);
 
         Peer peer = PeerSessionManager.getPeer(ctx.channel());
-        peer.onCompleteRequestPieceBlock(pieceIndex, offset / (16 * 1024));
+        peer.onReceivedPieceBlock(pieceIndex, offset / (16 * 1024), payload.length - 8);
         peer.getPieceManager().onBlockReceived(pieceIndex, offset, blockData);
 
 

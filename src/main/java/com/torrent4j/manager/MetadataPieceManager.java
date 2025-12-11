@@ -66,9 +66,6 @@ public class MetadataPieceManager {
     private final String infoHash;
 
 
-    @Getter
-    @Setter
-    private MetadataInfo metadataInfo;
 
     protected MetadataPieceManager(Task task, String infoHash, File savePath) {
         this.infoHash = infoHash;
@@ -99,6 +96,15 @@ public class MetadataPieceManager {
 
     }
 
+    public MetadataInfo getMetadataInfo() {
+        if (getTask() == null) {
+            return null;
+        }
+        return getTask().getMetadataInfo();
+    }
+
+
+
     /**
      * 获取几个（按照metadata扩展握手协商reqq来确定）请求metadata piece 分片数组 <br>
      * 内部维护缺少哪些piece 没有则返回空数组，表示已经全部获取
@@ -109,7 +115,7 @@ public class MetadataPieceManager {
 
         //TODO 维护一个动态的请求队列，避免重复请求
         //尝试初始化metadataSize
-        if (metadataInfo == null && this.metadataSize < 0) {
+        if (getMetadataInfo() == null && this.metadataSize < 0) {
             if (peer.getMetadataExtendInfo().getMetadataSize() > 0) {
                 this.setMetadataSize(peer.getMetadataExtendInfo().getMetadataSize());
             }
@@ -172,9 +178,8 @@ public class MetadataPieceManager {
 
                 byte[] bytes = ByteUtils.byteBuf2Bytes(buf);
 
-                this.metadataInfo = new MetadataInfo(bytes);
-
-                peer.getPieceManager().init(this.metadataInfo);
+                task.setMetadataInfo(new MetadataInfo(bytes));
+                peer.getPieceManager().init();
             } else {
                 log.error("Metadata data 校验失败");
                 //TODO 判断是否丢弃重新获取
@@ -184,6 +189,7 @@ public class MetadataPieceManager {
         }
 
     }
+
 
     /**
      * 处理接受到的 Metadata 请求（请求、数据、reject) <br>
@@ -212,7 +218,7 @@ public class MetadataPieceManager {
                         byte[] pieceBytes = infoMap.getRestBytes();
                         //缓存分片数据
                         this.saveMetadataPieceData(pieceIndex, pieceBytes, peer);
-                        if (this.metadataInfo != null) {
+                        if (this.getMetadataInfo() != null) {
                             //发送请求piece消息
                             return peer.getPieceManager().getRequestPieceMessages(peer);
                         } else {
