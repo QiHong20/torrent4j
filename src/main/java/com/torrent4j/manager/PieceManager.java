@@ -101,7 +101,7 @@ public class PieceManager {
      * 是否校验完成
      */
     @Getter
-    private AtomicBoolean verifyed = new AtomicBoolean(false);
+    private final AtomicBoolean verifyed = new AtomicBoolean(false);
 
 
     @Getter
@@ -152,24 +152,30 @@ public class PieceManager {
         //检测文件piece是否存在
 
         fileOperationSingleThreadPool.submit(() -> {
-            TorrentUtils.FileVerifyResult fileVerifyResult = TorrentUtils.verifyFile(this.getSavePath(), metadataInfo);
+            try {
+                TorrentUtils.FileVerifyResult fileVerifyResult = TorrentUtils.verifyFile(this.getSavePath(), metadataInfo);
 
-            this.havePieces = fileVerifyResult.getHavePieces();
-            this.downloadedPieces = fileVerifyResult.getDownloadedPieces();
-            this.onlyLog(metadataInfo, fileVerifyResult);
+                this.havePieces = fileVerifyResult.getHavePieces();
+                this.downloadedPieces = fileVerifyResult.getDownloadedPieces();
+                this.onlyLog(metadataInfo, fileVerifyResult);
 
-            //初始化所有piece
-            for (int i = 0; i < metadataInfo.getPieceCount(); i++) {
-                Piece piece = new Piece(i, PeerMessage.calculatePieceActualLength(i, metadataInfo.getPieceLength(), metadataInfo.getTotalLength()));
-                if (havePieces.get(i)) {
-                    piece.getIsStore().set(true);
+                //初始化所有piece
+                for (int i = 0; i < metadataInfo.getPieceCount(); i++) {
+//                    log.info("初始化第{}个piece状态", i);
+                    Piece piece = new Piece(i, PeerMessage.calculatePieceActualLength(i, metadataInfo.getPieceLength(), metadataInfo.getTotalLength()));
+                    if (havePieces.get(i)) {
+                        piece.getIsStore().set(true);
+                    }
+                    pieces.put(i, piece);
                 }
-                pieces.put(i, piece);
-            }
 
-            //校验完成
-            this.verifyed.set(true);
-            this.task.getPeersConnectionManager().batchOperation(Peer::sendInitMessage);
+                //校验完成
+                this.verifyed.set(true);
+                this.task.getPeersConnectionManager().batchOperation(Peer::sendInitMessage);
+            } catch (Exception e) {
+                log.error("文件校验异常", e);
+                throw new RuntimeException(e);
+            }
         });
     }
 
@@ -239,16 +245,14 @@ public class PieceManager {
         //将piece批量写入
         List<TorrentFile> files = this.metadataInfo.getFiles();
 
-        files.forEach(file -> pieces.forEach(v -> {
+        files.forEach(file -> pieces.forEach(piece -> {
             try {
-                file.writePieceData(v, this);
+                file.writePieceData(piece, this);
             } catch (Exception e) {
                 log.error("写入文件失败!", e);
             }
-            //表示已经写入
-            v.getIsStore().set(true);
-            //释放内存
-            v.setData(null);
+            //表示已经写入并释放内存
+            piece.setIsStore();
         }));
 
 
@@ -304,7 +308,7 @@ public class PieceManager {
         //获取正在下载的piece
         List<Piece> list = new ArrayList<>(pieces.values().stream()
                 .filter(v -> !v.isComplete())
-                .filter(v -> v.getIsDownloading().get())
+                .filter(Piece::isDownloading)
 
                 .toList());
 
@@ -326,10 +330,12 @@ public class PieceManager {
             Piece piece;
             if (index >= list.size()) {
                 piece = this.findNewPiece(peer);
+
                 if (piece == null) {
                     //没有可下载的piece了（至少对于该peer来说
                     break;
                 }
+                piece.setIsDownloading();
             } else {
                 piece = list.get(index++);
             }
@@ -349,7 +355,7 @@ public class PieceManager {
                 } else {
                     piece.setBlockRequesting(nextDownloadBlockIndex);
                     peer.onRequestPieceBlock(piece.getIndex(), nextDownloadBlockIndex);
-                    piece.getIsDownloading().set(true);
+
                     log.info("请求分片块: pieceIndex: {}, blockIndex: {}", piece.getIndex(), nextDownloadBlockIndex);
                     bufList.add(PeerMessage.createRequestPieceMessage(piece.getIndex(), nextDownloadBlockIndex, peer.getMetaInfo().getTotalLength(), peer.getMetaInfo().getPieceLength()));
                 }
@@ -372,7 +378,7 @@ public class PieceManager {
         //获取没有正在下载的piece
         List<Piece> list = new ArrayList<>(pieces.values().stream()
                 .filter(v -> !v.isComplete())
-                .filter(v -> !v.getIsDownloading().get())
+                .filter(v -> !v.isDownloading())
 //                .filter(v -> v.getPeersHaveAmount().get() > 0)
                 .filter(v -> peer.havePiece(v.getIndex()))
                 .toList());
@@ -436,6 +442,7 @@ public class PieceManager {
                 byte[] bytes = pieceCache.get(pieceIndex);
                 byte[] blockData = Arrays.copyOfRange(bytes, blockOffset, blockOffset + blockLength);
 
+                log.info("发送分片块至peer:{}: pieceIndex: {}, blockIndex: {}, blockLength: {}", peer.getIp(), pieceIndex, blockOffset, blockLength);
                 //TODO 统一发送
                 channel.writeAndFlush(PeerMessage.createPieceMessage(pieceIndex, blockOffset, blockData));
 

@@ -32,6 +32,16 @@ public class DhtNode extends KadNode {
     public byte[] toNodeData() {
         return nodeData;
     }
+
+    public static DhtNode parse(byte[] nodeIdData, InetSocketAddress sender) {
+        return new DhtNode(
+                Arrays.copyOfRange(nodeIdData, 0, 20),
+                sender.getAddress().getHostAddress(),
+                sender.getPort(),
+                "IPv4",
+                nodeIdData
+        );
+    }
     public static DhtNode parse(byte[] nodeData) {
         if (nodeData.length == 26) {
             String ip = String.format("%d.%d.%d.%d",

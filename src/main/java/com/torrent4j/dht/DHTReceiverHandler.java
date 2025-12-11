@@ -105,19 +105,22 @@ public class DHTReceiverHandler extends SimpleChannelInboundHandler<DatagramPack
             //find_node
             if (response.containsKey("nodes")) {
                 //收到nodes
-                log.info("收到nodes: {}", response.get("nodes"));
                 this.handleFindNodesResponse(response);
             }
             if (response.containsKey("nodes6")) {
                 //收到nodes6
-                log.info("收到nodes6: {}", response.get("nodes6"));
+                log.info("收到nodes6: {}", new String(response.get("nodes6").getData(), StandardCharsets.US_ASCII));
                 this.handleFindNodes6Response(response);
             }
             //没有任何有效数据则是pong
             if (!response.containsKey("values") && !response.containsKey("nodes") && !response.containsKey("nodes6")) {
                 //ping response
-                log.info("收到pong: {}", response.get("id"));
-                DhtNode node = dhtManager.getNode(BencodingParser.getBytes(response, "id"));
+                log.info("收到 node: {} pong message", ByteUtils.bytes2HexString(response.get("id").getData()));
+                byte[] nodeId = BencodingParser.getBytes(response, "id");
+                DhtNode node = dhtManager.getNode(nodeId);
+                if (node == null) {
+                    node = DhtNode.parse(nodeId, sender);
+                }
                 //添加或更新节点
                 dhtManager.addNode(node);
                 //检测路由表大小是否需要find_node
@@ -157,7 +160,7 @@ public class DHTReceiverHandler extends SimpleChannelInboundHandler<DatagramPack
                 if (value instanceof BencodingParser.StringBEncodeElement valueString) {
                     byte[] nodeData = valueString.getStringBytes();
                     Peer peer = Peer.parse(nodeData, infoHashBytes);
-                    log.info("寻找到节点: {}", peer);
+                    log.info("寻找到peer: {}", peer);
                     //保存到dhtManager
                     dhtManager.addPeer(peer);
                 } else {
@@ -265,31 +268,35 @@ public class DHTReceiverHandler extends SimpleChannelInboundHandler<DatagramPack
 
     private Map<String, Object> handleGetPeersRequest(BencodingParser.DictBEncodeElement message, InetSocketAddress sender) {
         //当前正在查询的nodeid
-        byte[] queryingNodeId = BencodingParser.getBytes(message, "id");
-        this.addNode(queryingNodeId, sender);
-        byte[] queryId = BencodingParser.getBytes(message, "info_hash");
-        //TODO 生成一个token
-        //TODO 先查询peer表没有则查询节点表
-        List<DhtNode> closestNodes = this.dhtManager.getRoutingTable().findClosestNodes(new NodeId(queryId), 8);
-        Map<String, Object> map = new HashMap<>();
-        map.put("id", dhtManager.getNodeId());
-        ByteArrayOutputStream buf = new ByteArrayOutputStream();
-        closestNodes.stream().filter(DhtNode::isIpv4).forEach(node -> {
-            buf.writeBytes(node.toNodeData());
-        });
-        byte[] byteArray4 = buf.toByteArray();
-        if (byteArray4.length > 0) {
-            map.put("nodes", byteArray4);
+        if (message.get("a") instanceof BencodingParser.DictBEncodeElement a) {
+            byte[] queryingNodeId = BencodingParser.getBytes(a, "id");
+            this.addNode(queryingNodeId, sender);
+            byte[] queryId = BencodingParser.getBytes(a, "info_hash");
+            //TODO 生成一个token
+            //TODO 先查询peer表没有则查询节点表
+            List<DhtNode> closestNodes = this.dhtManager.getRoutingTable().findClosestNodes(new NodeId(queryId), 8);
+            Map<String, Object> map = new HashMap<>();
+            map.put("id", dhtManager.getNodeId());
+            ByteArrayOutputStream buf = new ByteArrayOutputStream();
+            closestNodes.stream().filter(DhtNode::isIpv4).forEach(node -> {
+                buf.writeBytes(node.toNodeData());
+            });
+            byte[] byteArray4 = buf.toByteArray();
+            if (byteArray4.length > 0) {
+                map.put("nodes", byteArray4);
+            }
+            ByteArrayOutputStream buf6 = new ByteArrayOutputStream();
+            closestNodes.stream().filter(DhtNode::isIpv6).forEach(node -> {
+                buf6.writeBytes(node.toNodeData());
+            });
+            byte[] byteArray = buf6.toByteArray();
+            if (byteArray.length > 0) {
+                map.put("nodes6", buf6.toByteArray());
+            }
+            return map;
+        } else {
+            return null;
         }
-        ByteArrayOutputStream buf6 = new ByteArrayOutputStream();
-        closestNodes.stream().filter(DhtNode::isIpv6).forEach(node -> {
-            buf6.writeBytes(node.toNodeData());
-        });
-        byte[] byteArray = buf6.toByteArray();
-        if (byteArray.length > 0) {
-            map.put("nodes6", buf6.toByteArray());
-        }
-        return map;
     }
 
     private Map<String, Object> handleFindNodeRequest(BencodingParser.DictBEncodeElement message, InetSocketAddress sender) {

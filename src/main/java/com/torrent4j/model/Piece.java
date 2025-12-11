@@ -25,7 +25,6 @@ public class Piece {
      * piece 数据
      */
     @Getter
-    @Setter
     private byte[] data;
 
     /**
@@ -50,6 +49,10 @@ public class Piece {
     @Setter
     private int priority = 5;
     /**
+     * 当前pieceLength
+     */
+    private final int length;
+    /**
      * 已接收的block
      */
     private final BitSet receivedBlocks;
@@ -57,7 +60,6 @@ public class Piece {
     /**
      * 正在下载
      */
-    @Getter
     private final AtomicBoolean isDownloading = new AtomicBoolean(false);
 
     /**
@@ -67,10 +69,24 @@ public class Piece {
 
     public Piece(int index, int length) {
         this.index = index;
-        this.data = new byte[length];
+        this.data = null;
+        this.length = length;
         this.receivedBlocks = new BitSet(getBlockAmount(length));
     }
 
+    public void setIsDownloading() {
+        isDownloading.set(true);
+        this.data = new byte[length];
+    }
+
+    public boolean isDownloading() {
+        return isDownloading.get();
+    }
+
+    public synchronized void setIsStore() {
+        this.isStore.set(true);
+        this.data = null;
+    }
     /**
      * 获取一个下载的块索引
      */
@@ -141,7 +157,16 @@ public class Piece {
 
     public boolean isComplete() {
         // 检查是否所有块都已接收
-        return getIsStore().get() || receivedBlocks.cardinality() == (data.length + 16 * 1024 - 1) / (16 * 1024);
+        if (getIsStore().get()) {
+            return true;
+        }
+        if (data == null) {
+            return false;
+        }
+        if (data.length == 0) {
+            return false;
+        }
+        return receivedBlocks.cardinality() == (data.length + 16 * 1024 - 1) / (16 * 1024);
     }
 
     /**
