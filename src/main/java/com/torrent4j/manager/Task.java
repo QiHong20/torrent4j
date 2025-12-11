@@ -1,5 +1,6 @@
 package com.torrent4j.manager;
 
+import com.google.common.util.concurrent.AtomicDouble;
 import com.torrent4j.dht.DHTManager;
 import com.torrent4j.dht.model.Peer;
 import com.torrent4j.manager.event.TorrentDownloadSpeedEvent;
@@ -48,6 +49,8 @@ public class Task {
 
     @Getter
     private PeersConnectionManager peersConnectionManager;
+
+
 
     /**
      * 单线程池 用于查找peer
@@ -179,6 +182,13 @@ public class Task {
                 }
             }
         });
+    }
+
+    /**
+     * 获取当前下载进度
+     */
+    public Double getDownloadRate() {
+        return (double) (this.pieceManager.getDownloadedLength().get() / this.metadataInfo.getTotalLength());
     }
 
 

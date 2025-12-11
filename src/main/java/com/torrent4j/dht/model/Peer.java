@@ -383,12 +383,31 @@ public class Peer {
 
     /**
      * 标记该节点那个个piece已经完成（可以下载）
-     *
+     *TODO  待确认
+     * haveAll 和bitField 应该只累计一次
      * @param pieceIndex pieceIndex
      */
     public void markPieceAvailable(int pieceIndex) {
         log.info("peer:{},标记分片 {} 为可用", ip, pieceIndex);
-        havePieces.set(pieceIndex);
+        if (!this.fastExtendedInfo.getHaveAll()) {
+            havePieces.set(pieceIndex);
+            this.pieceManager.onPieceExist(pieceIndex);
+        }
+    }
+
+
+    /**
+     * 当peer断开连接时
+     * TODO 待确认
+     */
+    public void onDisconnect() {
+        log.info("peer:{}断开连接", ip);
+        for (int i = 0; i < this.pieceManager.getMetadataInfo().getPieceCount(); i++) {
+            if (this.havePiece(i) || this.fastExtendedInfo.getHaveAll()) {
+                this.pieceManager.onPieceNotExist(i);
+            }
+        }
+        this.emitEvent(new PeerDisconnectedEvent(this,getTask()));
     }
 
     public boolean havePiece(int index) {

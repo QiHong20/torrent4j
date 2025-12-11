@@ -11,17 +11,11 @@ public class PeerDisconnectedEvent extends TorrentEventData {
 
 
     @Getter
-    private final String disconnectReason; // 断开原因（如超时、主动关闭、网络异常等）
-    @Getter
-    private final Long connectionDurationMs; // 连接持续时间（毫秒）
-    @Getter
     private final Peer peer;
 
-    public PeerDisconnectedEvent(Peer peer, Task task, String disconnectReason, Long connectionDurationMs) {
+    public PeerDisconnectedEvent(Peer peer, Task task) {
         super(task);
-        this.disconnectReason = disconnectReason;
         this.peer = peer;
-        this.connectionDurationMs = connectionDurationMs;
     }
 
     @Override

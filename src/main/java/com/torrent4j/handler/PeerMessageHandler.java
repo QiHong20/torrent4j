@@ -40,7 +40,7 @@ public class PeerMessageHandler extends SimpleChannelInboundHandler<ByteBuf> {
         // 检查是否有metadata没有则先请求metadata数据
         if (!checkHaveMataData()) {
             if (!PeerSessionManager.isSupportMetadataExtension(ctx.channel())) {
-                log.info("对方不支持metadata扩展,关闭连接");
+                log.debug("对方不支持metadata扩展,关闭连接");
                 ctx.close();
             }
         }
@@ -73,7 +73,7 @@ public class PeerMessageHandler extends SimpleChannelInboundHandler<ByteBuf> {
             Peer peer = PeerSessionManager.getPeer(ctx.channel());
 
             if (!ctx.channel().isActive()) {
-                log.info("peer:{}连接已关闭", peer.getIp());
+                log.debug("peer:{}连接已关闭", peer.getIp());
                 PeerSessionManager.getTimer(ctx.channel()).cancel(true);
                 ctx.close();
 
@@ -85,7 +85,7 @@ public class PeerMessageHandler extends SimpleChannelInboundHandler<ByteBuf> {
             if ((System.currentTimeMillis() - lastLifeTime) > 60 * 1000) {
                 lastLifeTime = System.currentTimeMillis();
                 ctx.write(PeerMessage.createKeepAliveMessage());
-                log.info("发送 peer:{}心跳", peer.getIp());
+                log.debug("发送 peer:{}心跳", peer.getIp());
                 isWrite = true;
             }
             PieceManager pieceManager = peer.getPieceManager();
@@ -93,7 +93,7 @@ public class PeerMessageHandler extends SimpleChannelInboundHandler<ByteBuf> {
             //随机发送一个have
             Integer pieceIndex = pieceManager.getOneNotHavePieceIndex(peer);
             if (pieceIndex != null) {
-                log.info("发送peer :{},have: {}", peer.getIp(), pieceIndex);
+                log.debug("发送peer :{},have: {}", peer.getIp(), pieceIndex);
                 ctx.write(PeerMessage.createHaveMessage(pieceIndex));
                 isWrite = true;
             }
@@ -169,7 +169,7 @@ public class PeerMessageHandler extends SimpleChannelInboundHandler<ByteBuf> {
 
 //            byte[] lengthBytes=new byte[4];
 //            buf.readBytes(lengthBytes);
-//            log.info("消息长度:{}", ByteUtils.bytesToHexString(lengthBytes));
+//            log.debug("消息长度:{}", ByteUtils.bytesToHexString(lengthBytes));
 //
 //            int length= ByteUtils.bytes2Int(lengthBytes);
 
@@ -179,14 +179,14 @@ public class PeerMessageHandler extends SimpleChannelInboundHandler<ByteBuf> {
             if (length == 0) {
                 // Keep-alive消息，忽略
                 PeerSessionManager.getPeer(ctx.channel()).setLifeTime(System.currentTimeMillis());
-                log.info("收到peer:{} keep-alive消息", PeerSessionManager.getPeer(ctx.channel()).getIp());
+                log.debug("收到peer:{} keep-alive消息", PeerSessionManager.getPeer(ctx.channel()).getIp());
                 continue;
             }
 
             if (buf.readableBytes() < length) {
                 // 数据不完整，重置并等待更多数据
                 buf.resetReaderIndex();
-                log.info("复位后 buf 引用计数: {}", buf.refCnt()); // 打印计数
+                log.debug("复位后 buf 引用计数: {}", buf.refCnt()); // 打印计数
                 break;
             }
 
@@ -201,6 +201,13 @@ public class PeerMessageHandler extends SimpleChannelInboundHandler<ByteBuf> {
 
             this.handleMessage(ctx, messageType, payload);
         }
+    }
+
+    @Override
+    public void channelInactive(ChannelHandlerContext ctx) throws Exception {
+        Peer peer = PeerSessionManager.getPeer(ctx.channel());
+        peer.onDisconnect();
+        super.channelInactive(ctx);
     }
 
     /**
@@ -225,13 +232,13 @@ public class PeerMessageHandler extends SimpleChannelInboundHandler<ByteBuf> {
         switch (messageType) {
             // choke
             case 0 -> {
-                log.info("收到peer:{} Choke消息,节点阻塞", peer.getIp());
+                log.debug("收到peer:{} Choke消息,节点阻塞", peer.getIp());
 //                pieceManager.onChoked();
                 PeerSessionManager.getPeer(ctx.channel()).getPeerSessionInfo().setIsChoked(true);
             }
             // unchoke
             case 1 -> {
-                log.info("收到peer:{} Unchoke消息, 节点非阻塞", peer.getIp());
+                log.debug("收到peer:{} Unchoke消息, 节点非阻塞", peer.getIp());
                 PeerSessionManager.getPeer(ctx.channel()).getPeerSessionInfo().setIsChoked(false);
 //                if (!this.metadataHandshakeCompleted) {
 //                    ctx.write(PeerMessage.createMetadataHandshakeMessage(ctx));
@@ -244,44 +251,44 @@ public class PeerMessageHandler extends SimpleChannelInboundHandler<ByteBuf> {
             }
             // interested
             case 2 -> {
-                log.info("收到peer:{} Interested消息", peer.getIp());
+                log.debug("收到peer:{} Interested消息", peer.getIp());
                 peer.getPeerSessionInfo().setIsInterested(true);
             }
             // not interested
             case 3 -> {
-                log.info("收到peer:{} NotInterested消息", peer.getIp());
+                log.debug("收到peer:{} NotInterested消息", peer.getIp());
                 PeerSessionManager.getPeer(ctx.channel()).getPeerSessionInfo().setIsInterested(false);
             }
             // have
             case 4 -> {
                 int pieceIndex = ByteBuffer.wrap(payload).getInt();
-                log.info("收到peer:{} Have 消息: {}", peer.getIp(), pieceIndex);
+                log.debug("收到peer:{} Have 消息: {}", peer.getIp(), pieceIndex);
                 peer.markPieceAvailable(pieceIndex);
                 peer.sendInitMessage();
             }
             // bitfield
             case 5 -> {
-                log.info("收到peer:{} Bitfield消息", peer.getIp());
+                log.debug("收到peer:{} Bitfield消息", peer.getIp());
                 peer.setBitfield(payload);
                 peer.initHavePieces();
                 peer.sendInitMessage();
             }
             //request 6 - 请求
             case 6 -> {
-                log.info("收到peer:{} request消息", peer.getIp());
+                log.debug("收到peer:{} request消息", peer.getIp());
                 peer.handleRequestPieceMessage(payload);
 
 
             }
             // piece 7
             case 7 -> {
-                log.info("收到peer:{} piece数据消息", peer.getIp());
+                log.debug("收到peer:{} piece数据消息", peer.getIp());
                 this.handlePieceMessage(ctx, payload);
                 this.pushNewRequestPieceMessage(ctx);
             }
             //cancel 8
             case 8 -> {
-                log.info("收到peer:{} cancel消息", peer.getIp());
+                log.debug("收到peer:{} cancel消息", peer.getIp());
                 //TODO 取消上传队列中的piece
             }
             //Peers supporting the DHT set the last bit of the 8-byte reserved flags exchanged in the BitTorrent protocol handshake. Peer receiving a handshake indicating the remote peer supports the DHT should send a PORT message. It begins with byte 0x09 and has a two byte payload containing the UDP port of the DHT node in network byte order. Peers that receive this message should attempt to ping the node on the received port and IP address of the remote peer. If a response to the ping is recieved, the node should attempt to insert the new contact information into their routing table according to the usual rules.
@@ -289,7 +296,7 @@ public class PeerMessageHandler extends SimpleChannelInboundHandler<ByteBuf> {
             case 9 -> {
 
                 int port = ByteUtils.bytes2Int(payload) & 0xffff;
-                log.info("收到peer:{}DhtPort  message:{}", peer.getIp(), port);
+                log.debug("收到peer:{}DhtPort  message:{}", peer.getIp(), port);
             }
             //suggest
             //https://www.bittorrent.org/beps/bep_0004.html
@@ -298,20 +305,20 @@ public class PeerMessageHandler extends SimpleChannelInboundHandler<ByteBuf> {
                 ByteBuffer buffer = ByteBuffer.wrap(payload)
                         .order(ByteOrder.BIG_ENDIAN);
                 int pieceIndex = buffer.getInt();  // 读取 4 字节 → pieceIndex
-                log.info("收到peer:{} suggest消息，推荐的pieceIndex:{}", peer.getIp(), pieceIndex);
+                log.debug("收到peer:{} suggest消息，推荐的pieceIndex:{}", peer.getIp(), pieceIndex);
                 //TODO 提高优先级
 
             }
             //https://www.bittorrent.org/beps/bep_0006.html
             case 14 -> {
                 PeerSessionManager.getPeer(ctx.channel()).getFastExtendedInfo().setHaveAll(true);
-                log.info("收到peer:{}Have All消息", peer.getIp());
+                log.debug("收到peer:{}Have All消息", peer.getIp());
             }
             //https://www.bittorrent.org/beps/bep_0006.html
             //have none
             case 15 -> {
                 PeerSessionManager.getPeer(ctx.channel()).getFastExtendedInfo().setHaveNone(true);
-                log.info("收到peer:{} Have None消息", peer.getIp());
+                log.debug("收到peer:{} Have None消息", peer.getIp());
             }
             case 16 -> {
                 //https://www.bittorrent.org/beps/bep_0004.html
@@ -322,14 +329,14 @@ public class PeerMessageHandler extends SimpleChannelInboundHandler<ByteBuf> {
                 int blockOffset = buffer.getInt();  // 读取 4 字节 → blockIndex（偏移量）
                 int length = buffer.getInt();      // 读取 4 字节 → 块长度
 
-                log.info("收到peer:{} 拒绝请求 | pieceIndex={}, blockIndex={}, length={}", peer.getIp(), pieceIndex, blockOffset / length, length);
+                log.debug("收到peer:{} 拒绝请求 | pieceIndex={}, blockIndex={}, length={}", peer.getIp(), pieceIndex, blockOffset / length, length);
             }
 
             case 17 -> {
                 //Allowed Fast
                 //https://www.bittorrent.org/beps/bep_0006.html
                 //https://www.bittorrent.org/beps/bep_0004.html
-                log.info("收到peer:{} 允许快速消息", peer.getIp());
+                log.debug("收到peer:{} 允许快速消息", peer.getIp());
             }
 
 
@@ -365,10 +372,10 @@ public class PeerMessageHandler extends SimpleChannelInboundHandler<ByteBuf> {
                             }
                             this.pushNewRequestPieceMessage(ctx);
                         } /*else if (Objects.equals(subType, peer.getMetadataExtendInfo().getUtPex())) {
-                            log.info("收到utPex消息");
+                            log.debug("收到utPex消息");
                             //处理utPex
                         } */ else {
-                            log.info("未知metadata消息类型: {}", subType);
+                            log.debug("未知metadata消息类型: {}", subType);
                         }
                         break;
                 }
@@ -377,7 +384,7 @@ public class PeerMessageHandler extends SimpleChannelInboundHandler<ByteBuf> {
             }
 
             default -> {
-                log.info("未知消息类型: {}", messageType);
+                log.debug("未知消息类型: {}", messageType);
 
             }
         }
@@ -406,7 +413,7 @@ public class PeerMessageHandler extends SimpleChannelInboundHandler<ByteBuf> {
         msg.writeInt(length);
 
         ctx.write(msg);
-        log.info("请求分片 " + pieceIndex + " 偏移 " + begin);
+        log.debug("请求分片 " + pieceIndex + " 偏移 " + begin);
     }
 
     /**
