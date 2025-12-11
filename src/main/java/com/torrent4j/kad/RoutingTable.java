@@ -41,6 +41,7 @@ public class RoutingTable<T extends KadNode> {
 
 
         // 不添加自身
+        //TODO node==null的情况
         if (node.getNodeId().equals(localNodeId)) {
             return;
         }
