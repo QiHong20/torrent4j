@@ -12,6 +12,7 @@ import io.netty.channel.Channel;
 import lombok.extern.slf4j.Slf4j;
 
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
 
@@ -31,7 +32,7 @@ public class PeerHandler {
      *
      * @param payload subType 后面的具体数据
      */
-    public void onMetadataRequestMessage(byte[] payload) {
+    public void onMetadataExtendMessage(byte[] payload) {
         if (peer.getChannel() == null || !peer.getChannel().isActive()) {
             return;
         }
@@ -44,9 +45,8 @@ public class PeerHandler {
         switch (subType) {
             // 0 = 扩展握手
             case 0:
-
                 // 保存metadata握手信息
-                handleMetadataHandShakeMessage(data);
+                this.handleMetadataHandShakeMessage(data);
                 if (!peer.isMetadataHandShakeDone()) {
                     if (PeerSessionManager.isSupportMetadataExtension(channel)) {
                         // 发送metadata扩展信息
@@ -59,7 +59,7 @@ public class PeerHandler {
             default:
                 //我方的metadata消息类型
                 if (Objects.equals(subType, MetadataExtendContants.utMetadataId)) {
-                    List<ByteBuf> byteBufList = handleReceivedMetadataDataMessage(peer, data);
+                    List<ByteBuf> byteBufList = this.onMetadataExtendOperationMessage(data);
                     if (byteBufList != null) {
                         for (ByteBuf buf : byteBufList) {
                             channel.write(buf);
@@ -84,13 +84,12 @@ public class PeerHandler {
     }
 
     /**
-     * 处理接受到的 Metadata 请求（请求、数据、reject) <br>
+     * 处理接受到的 Metadata 操作请求（请求、数据、reject) <br>
      * metadata 获取到后 metadatainfo !=null
      *
-     * @param peer 发来数据的peer
      * @param data 数据Bencode包
      */
-    public List<ByteBuf> handleReceivedMetadataDataMessage(Peer peer, byte[] data) {
+    public List<ByteBuf> onMetadataExtendOperationMessage(byte[] data) {
 
         BEncodeElement decode = BEncodeParser.decode(data);
         if (decode instanceof DictBEncodeElement infoMap) {
@@ -99,26 +98,10 @@ public class PeerHandler {
                 Integer pieceIndex = BEncodeParser.getInt(infoMap, "piece");
                 //参考资料https://www.bittorrent.org/beps/bep_0009.html
                 switch (msgType) {
-                    case 0 -> {
-                        // 请求 request
-                        peer.getPeerHandler().onMetadataRequestMessage(data);
-                        return null;
-                    }
+                    // 请求 request
+                    case 0 -> this.onMetadataPieceRequestMessage(pieceIndex);
                     case 1 -> {
-                        //数据 data
-                        long totalSize = BEncodeParser.getLong(infoMap, "total_size");
-                        log.info("收到 Metadata piece: piece Index: {},totalSize:{}", pieceIndex, totalSize);
-                        byte[] pieceBytes = infoMap.getRestBytes();
-                        //缓存分片数据
-                        peer.getMetadataPieceManager().onMetadataPieceData(pieceIndex, pieceBytes, peer);
-                        if (peer.getMetadataInfo() != null) {
-                            //发送请求piece消息
-                            return peer.getPieceManager().getRequestPieceMessages(peer);
-                        } else {
-                            return null;
-                        }
-
-
+                        return this.onMetadataPieceDataMessage(infoMap, pieceIndex);
                     }
                     case 2 -> {
                         // 拒绝 reject
@@ -134,6 +117,49 @@ public class PeerHandler {
             log.info("收到未知的 Metadata请求: {}", decode);
         }
         return null;
+    }
+
+    /**
+     * 收到metadata pieceData 消息
+     */
+    private List<ByteBuf> onMetadataPieceDataMessage(DictBEncodeElement infoMap, Integer pieceIndex) {
+        //数据 data
+        long totalSize = BEncodeParser.getLong(infoMap, "total_size");
+        log.info("收到 Metadata piece: piece Index: {},totalSize:{}", pieceIndex, totalSize);
+        byte[] pieceBytes = infoMap.getRestBytes();
+        //缓存分片数据
+        peer.getMetadataPieceManager().onMetadataPieceData(pieceIndex, pieceBytes, peer);
+        if (peer.getMetadataInfo() != null) {
+            //发送请求piece消息
+            return peer.getPieceManager().getRequestPieceMessages(peer);
+        } else {
+            return null;
+        }
+    }
+
+    /**
+     * 处理 Metadata piece 请求
+     *
+     * @param pieceIndex 请求的pieceIndex
+     */
+    private void onMetadataPieceRequestMessage(Integer pieceIndex) {
+
+        log.info("peer:{} 请求metadata piece data，pieceIndex is {}", peer.getIp(), pieceIndex);
+        if (peer.getMetadataInfo() == null) {
+            if (peer.getChannel() != null && peer.getChannel().isActive()) {
+                peer.getChannel().writeAndFlush(PeerMessageEncode.createMetadataRejectMessage(peer, pieceIndex));
+            }
+            return;
+        }
+
+
+        byte[] data = peer.getMetadataInfo().getMetadata().getData();
+        byte[] pieceData = Arrays.copyOfRange(data, pieceIndex * (16 * 1024), Math.min(((pieceIndex + 1) * (16 * 1024)), data.length));
+        if (peer.getChannel() != null && peer.getChannel().isActive()) {
+            peer.getChannel().writeAndFlush(PeerMessageEncode.createMetadataPieceMessage(peer, pieceIndex, pieceData));
+        }
+
+
     }
 
     /**
@@ -178,11 +204,9 @@ public class PeerHandler {
      * 检测是否需要修改非阻塞和感兴趣
      */
     private void checkAndSetStatus() {
-
         if (!peer.isMetadataHandShakeDone()) {
             return;
         }
-
         peer.sendInitMessage();
 
 

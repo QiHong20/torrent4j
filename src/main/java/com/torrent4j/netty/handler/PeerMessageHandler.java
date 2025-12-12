@@ -269,6 +269,7 @@ public class PeerMessageHandler extends SimpleChannelInboundHandler<ByteBuf> {
 
             }
             //https://www.bittorrent.org/beps/bep_0006.html
+            //Have All
             case 14 -> {
                 PeerSessionManager.getPeer(ctx.channel()).getFastExtendedInfo().setHaveAll(true);
                 log.debug("收到peer:{}Have All消息", peer.getIp());
@@ -300,7 +301,7 @@ public class PeerMessageHandler extends SimpleChannelInboundHandler<ByteBuf> {
 
             //扩展协议 metadata
             //参考资料https://www.bittorrent.org/beps/bep_0010.html
-            case 20 -> peer.getPeerHandler().onMetadataRequestMessage(payload);
+            case 20 -> peer.getPeerHandler().onMetadataExtendMessage(payload);
 
             default -> {
                 log.debug("未知消息类型: {}", messageType);

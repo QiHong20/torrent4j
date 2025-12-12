@@ -364,6 +364,74 @@ public class PeerMessageEncode {
         return requestBuf;
     }
 
+    public static ByteBuf createMetadataPieceMessage(Peer peer, Integer pieceIndex, byte[] pieceData) {
+
+        Map<String, Object> map = new HashMap<>();
+        map.put("msg_type", 1);
+        map.put("piece", pieceIndex);
+        map.put("total_size", peer.getMetadataInfo().getMetadataSize());
+
+        byte[] encode = BEncodeParser.encode(map);
+
+
+        return Unpooled.buffer(4 + 1 + 1 + pieceData.length + encode.length)
+                .writeInt(pieceData.length + 2 + encode.length)
+                .writeByte(20)
+                .writeByte(peer.getMetadataExtendInfo().getUtMetadata())
+                .writeBytes(encode)
+                .writeBytes(pieceData);
+    }
+
+    /**
+     * 构建 BEP-0009 规范的 Metadata Reject 消息
+     * 用途：拒绝对方的 Metadata 分片请求（无该分片、未获取完整 Metadata、触发限流等）
+     * 协议参考：https://www.bittorrent.org/beps/bep_0009.html
+     *
+     * @param peer       发送方 Peer（持有协商的 ut_metadata 扩展ID）
+     * @param pieceIndex 被拒绝的分片索引（必须与对方请求的索引一致）
+     * @return 完整的 BitTorrent 扩展消息 ByteBuf（Netty 发送后自动释放，或调用方手动释放）
+     * @throws IllegalArgumentException 非法参数（Peer为空、分片索引为负等）
+     */
+    public static ByteBuf createMetadataRejectMessage(Peer peer, Integer pieceIndex) {
+        // 1. 参数校验（避免非法数据）
+        if (peer == null || peer.getMetadataExtendInfo() == null) {
+            throw new IllegalArgumentException("Peer or its metadata extend info cannot be null");
+        }
+        if (pieceIndex == null || pieceIndex < 0) {
+            throw new IllegalArgumentException("Rejected piece index must be non-negative");
+        }
+
+        // 2. 构建 BEncode 字典（BEP-0009 规定 reject 消息的结构）
+        Map<String, Object> map = new HashMap<>();
+        map.put("msg_type", 2); // reject 消息固定 msg_type=2（BEP-0009 规范）
+        map.put("piece", pieceIndex); // 必须返回对方请求的分片索引，让对方对应
+
+        // 3. BEncode 序列化（复用你的 BEncodeParser，确保标准实现）
+        byte[] encode = BEncodeParser.encode(map);
+
+        // 4. 计算长度（和 data 消息逻辑一致，只是无分片数据）
+        int extendIdLength = 1; // ut_metadata 扩展ID（1字节）
+        int bencodedDictLength = encode.length;
+        // 消息长度字段的值 = 扩展ID(1) + BEncode字典长度（无分片数据）
+        int messageBodyLength = extendIdLength + bencodedDictLength;
+        // 缓冲区总大小 = 4(长度字段) + 1(扩展标识) + 1(扩展ID) + BEncode字典长度
+        int bufferSize = 4 + 1 + extendIdLength + bencodedDictLength;
+
+        // 5. 构建完整消息
+        ByteBuf message = Unpooled.buffer(bufferSize);
+        try {
+            message.writeInt(messageBodyLength); // 4字节大端长度（后续所有字节总长度）
+            message.writeByte(20); // 扩展协议标识（BEP-0010 固定为20）
+            message.writeByte(peer.getMetadataExtendInfo().getUtMetadata()); // 协商的扩展ID
+            message.writeBytes(encode); // BEncode 字典（无分片数据，这是 reject 和 data 的核心区别）
+
+            return message;
+        } catch (Exception e) {
+            message.release();
+            throw new RuntimeException("Failed to create metadata reject message for piece " + pieceIndex, e);
+        }
+    }
+
     /**
      * 计算单个 Piece 的实际长度（处理最后一个 Piece 小于定义长度的情况）
      */

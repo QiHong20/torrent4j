@@ -119,7 +119,7 @@ public class DHTReceiverHandler extends SimpleChannelInboundHandler<DatagramPack
             //没有任何有效数据则是pong
             if (!response.containsKey("values") && !response.containsKey("nodes") && !response.containsKey("nodes6")) {
                 //ping response
-                log.info("收到 node: {} pong message", ByteUtils.bytes2HexString(response.get("id").getData()));
+                log.info("收到 node: {}:{} pong message", sender.getHostName(), sender.getPort());
                 byte[] nodeId = BEncodeParser.getBytes(response, "id");
                 DhtNode node = dhtManager.getNode(nodeId);
                 if (node == null) {

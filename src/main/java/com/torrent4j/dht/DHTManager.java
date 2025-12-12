@@ -318,7 +318,7 @@ public class DHTManager {
 
                 byte[] data = BEncodeParser.encode(findNodeQuery);
                 ByteBuf byteBuf = Unpooled.wrappedBuffer(data);
-                log.info("ping node: {}", new String(data));
+                log.info("ping node: {}:{}", node.getIp(), node.getPort());
                 try {
                     DatagramPacket packet = new DatagramPacket(byteBuf, new InetSocketAddress(node.getIp(), node.getPort()));
                     this.channel.writeAndFlush(packet);
