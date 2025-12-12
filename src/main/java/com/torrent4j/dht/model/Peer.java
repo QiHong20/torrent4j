@@ -14,10 +14,7 @@ import lombok.Getter;
 import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
 
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.BitSet;
-import java.util.List;
+import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 
@@ -559,5 +556,10 @@ public class Peer {
             return false;
         }
         return this.getPeerExtendedSupportInfo().getSupportMetadataExtension();
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hash(Arrays.hashCode(ipBytes), Arrays.hashCode(portBytes));
     }
 }

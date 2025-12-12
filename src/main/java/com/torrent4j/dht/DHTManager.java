@@ -5,7 +5,7 @@ import com.google.common.cache.CacheBuilder;
 import com.torrent4j.dht.config.DHTConfig;
 import com.torrent4j.dht.model.DhtNode;
 import com.torrent4j.dht.model.Peer;
-import com.torrent4j.dht.utils.DhtMessage;
+import com.torrent4j.dht.utils.DhtMessageEncode;
 import com.torrent4j.kad.NodeId;
 import com.torrent4j.kad.RoutingTable;
 import com.torrent4j.manager.Task;
@@ -16,7 +16,7 @@ import io.netty.bootstrap.Bootstrap;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
 import io.netty.channel.*;
-import io.netty.channel.nio.NioEventLoopGroup;
+import io.netty.channel.nio.NioIoHandler;
 import io.netty.channel.socket.DatagramPacket;
 import io.netty.channel.socket.nio.NioDatagramChannel;
 import lombok.Getter;
@@ -43,7 +43,6 @@ public class DHTManager {
     private final RoutingTable<DhtNode> routingTable = new RoutingTable<>(localId, 20);
 
 
-
     // bootstrap dht node
 
 
@@ -66,7 +65,7 @@ public class DHTManager {
      */
     private final TaskManager taskManager;
 
-    private NioEventLoopGroup group;
+    private MultiThreadIoEventLoopGroup group;
     private Bootstrap bootstrap;
     private Channel channel;
 
@@ -114,7 +113,7 @@ public class DHTManager {
 
     private void startDhtServer() {
         // 1. 初始化 EventLoopGroup（线程池），Netty 自动管理线程
-        group = new NioEventLoopGroup(); // 单线程组（UDP 接收无需多线程）
+        group = new MultiThreadIoEventLoopGroup(NioIoHandler.newFactory()); // 单线程组（UDP 接收无需多线程）
         // 2. Bootstrap 配置 UDP 服务端
         bootstrap = new Bootstrap()
                 .group(group)
@@ -137,7 +136,7 @@ public class DHTManager {
             log.info("Netty DHT UDP 服务启动，监听端口：{}", port);
             this.channel = future.channel();
 //                future.channel().closeFuture().sync(); // 阻塞直到通道关闭
-            log.info("Netty UDP 发送通道初始化完成，绑定端口：" + future.channel().localAddress());
+            log.info("Netty UDP 发送通道初始化完成，绑定端口：{}", future.channel().localAddress());
         } catch (Exception e) {
 
         }
@@ -167,8 +166,8 @@ public class DHTManager {
 
         for (DhtNode closestNode : closestNodes) {
             try {
-                byte[] transactionId = DhtMessage.getTransactionId();
-                byte[] msg = DhtMessage.buildGetPeersQuery(transactionId, closestNode, target);
+                byte[] transactionId = DhtMessageEncode.getTransactionId();
+                byte[] msg = DhtMessageEncode.buildGetPeersQuery(transactionId, closestNode, target);
                 ByteBuf byteBuf = Unpooled.wrappedBuffer(msg);
                 cache.put(ByteUtils.bytes2HexString(transactionId), msg);
                 InetSocketAddress address = new InetSocketAddress(closestNode.getIp(), closestNode.getPort());
@@ -178,6 +177,7 @@ public class DHTManager {
             }
         }
     }
+
 
 
     protected void sendResponse(InetSocketAddress target, Map<String, Object> response) {
@@ -232,9 +232,10 @@ public class DHTManager {
 
     public void findNode(DhtNode dhtNode, byte[] targetId) {
         try {
-            Map<String, Object> findNodeQuery = DhtMessage.buildFindNodeQuery("aa", targetId, targetId);
-            byte[] data = BEncodeParser.encode(findNodeQuery);
-            ByteBuf byteBuf = Unpooled.wrappedBuffer(data);
+            byte[] transactionId =DhtMessageEncode. getTransactionId();
+            byte[] findNodeQuery = DhtMessageEncode.buildFindNodeQuery(transactionId, targetId, targetId);
+            cache.put(ByteUtils.bytes2HexString(transactionId), findNodeQuery);
+            ByteBuf byteBuf = Unpooled.wrappedBuffer(findNodeQuery);
             DatagramPacket packet = new DatagramPacket(byteBuf, new InetSocketAddress(dhtNode.getIp(), dhtNode.getPort()));
             this.channel.writeAndFlush(packet);
         } catch (Exception e) {
@@ -246,15 +247,21 @@ public class DHTManager {
 
     public void startFindNode(byte[] targetId) {
         log.info("开始查询节点: {}", ByteUtils.bytes2HexString(targetId));
-        Map<String, Object> findNodeQuery = DhtMessage.buildFindNodeQuery("aa", this.getNodeId(), targetId);
 
-        byte[] data = BEncodeParser.encode(findNodeQuery);
+        byte[] transactionId =DhtMessageEncode. getTransactionId();
 
-        ByteBuf byteBuf = Unpooled.wrappedBuffer(data);
+        byte[] findNodeQueryData = DhtMessageEncode.buildFindNodeQuery(transactionId, this.getNodeId(), targetId);
+
+        cache.put(ByteUtils.bytes2HexString(transactionId), findNodeQueryData);
+
+        ByteBuf byteBuf = Unpooled.wrappedBuffer(findNodeQueryData);
         for (String node : DHT_NODES) {
             try {
                 String[] parts = node.split(":");
-                DatagramPacket packet = new DatagramPacket(byteBuf.copy(), new InetSocketAddress(parts[0], Integer.parseInt(parts[1])));
+                String ip = parts[0];
+                String port = parts[1];
+                DatagramPacket packet = new DatagramPacket(byteBuf.copy(), new InetSocketAddress(ip, Integer.parseInt(port)));
+                log.info("发送查询节点请求: {}:{}", ip, port);
                 this.channel.writeAndFlush(packet);
 //                        .addListener(future -> {
 //                    if (!future.isSuccess()) {
@@ -314,10 +321,10 @@ public class DHTManager {
     public void asyncPing(DhtNode node) {
         sendThreadPool.submit(() -> {
             try {
-                Map<String, Object> findNodeQuery = DhtMessage.buildPingQuery("aa", this.getNodeId());
-
-                byte[] data = BEncodeParser.encode(findNodeQuery);
-                ByteBuf byteBuf = Unpooled.wrappedBuffer(data);
+                byte[] transactionId =DhtMessageEncode. getTransactionId();
+                byte[] findNodeQueryData = DhtMessageEncode.buildPingQuery(transactionId, this.getNodeId());
+//                cache.put(ByteUtils.bytes2HexString(transactionId), findNodeQueryData);
+                ByteBuf byteBuf = Unpooled.wrappedBuffer(findNodeQueryData);
                 log.info("ping node: {}:{}", node.getIp(), node.getPort());
                 try {
                     DatagramPacket packet = new DatagramPacket(byteBuf, new InetSocketAddress(node.getIp(), node.getPort()));

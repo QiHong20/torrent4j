@@ -71,7 +71,13 @@ public class DHTReceiverHandler extends SimpleChannelInboundHandler<DatagramPack
                     List<BEncodeElement> e = BEncodeParser.getList(message, "e");
 
                     if (e.get(1) instanceof StringBEncodeElement stringBEncodeElement) {
-                        log.info("收到错误: {}", stringBEncodeElement.getString(StandardCharsets.UTF_8));
+                        log.error("收到错误: {},address:{}:{}", stringBEncodeElement.getString(StandardCharsets.UTF_8), sender.getAddress().getHostAddress(), sender.getPort());
+                        byte[] requestData = this.dhtManager.getCache().getIfPresent(ByteUtils.bytes2HexString(BEncodeParser.getBytes(message, "t")));
+                        if (requestData != null) {
+                            BEncodeElement decode1 = BEncodeParser.decode(requestData);
+                            log.error("错误的请求为：{}", decode1);
+                        }
+
                     } else {
                         log.error("错误码错误: {}", e.get(0));
                     }
@@ -104,18 +110,18 @@ public class DHTReceiverHandler extends SimpleChannelInboundHandler<DatagramPack
             if (response.containsKey("values")) {
                 //收到get_peers
                 log.info("收到get_peers: {}", response.get("values"));
-                this.handleGetPeersResponse(message, response);
+                this.onGetPeersResponse(message, response);
             }
 
             //find_node
             if (response.containsKey("nodes")) {
                 //收到nodes
-                this.handleFindNodesResponse(response);
+                this.onFindNodesResponse(response);
             }
             if (response.containsKey("nodes6")) {
                 //收到nodes6
                 log.info("收到nodes6: {}", new String(response.get("nodes6").getData(), StandardCharsets.US_ASCII));
-                this.handleFindNodes6Response(response);
+                this.onFindNodes6Response(response);
             }
             //没有任何有效数据则是pong
             if (!response.containsKey("values") && !response.containsKey("nodes") && !response.containsKey("nodes6")) {
@@ -137,7 +143,7 @@ public class DHTReceiverHandler extends SimpleChannelInboundHandler<DatagramPack
 
     }
 
-    private void handleGetPeersResponse(DictBEncodeElement root, DictBEncodeElement response) {
+    private void onGetPeersResponse(DictBEncodeElement root, DictBEncodeElement response) {
         BEncodeElement values = response.get("values");
         //被查询的id
         byte[] nodeId = BEncodeParser.getBytes(response, "id");
@@ -178,7 +184,7 @@ public class DHTReceiverHandler extends SimpleChannelInboundHandler<DatagramPack
 
     }
 
-    private void handleFindNodes6Response(DictBEncodeElement response) {
+    private void onFindNodes6Response(DictBEncodeElement response) {
         byte[] nodes = BEncodeParser.getBytes(response, "nodes6");
 
         if (nodes.length % 38 > 0) {
@@ -199,7 +205,7 @@ public class DHTReceiverHandler extends SimpleChannelInboundHandler<DatagramPack
     /**
      * 处理find_node的响应
      */
-    private void handleFindNodesResponse(DictBEncodeElement response) {
+    private void onFindNodesResponse(DictBEncodeElement response) {
 
         byte[] nodes = BEncodeParser.getBytes(response, "nodes");
 
@@ -218,7 +224,7 @@ public class DHTReceiverHandler extends SimpleChannelInboundHandler<DatagramPack
             DhtNode node = DhtNode.parse(nodeData);
 //            log.info("found node: {}:{}", node.getIp(), node.getPort());
 //            //添加到路由表中
-//            dhtManager.addNode(node);
+            dhtManager.addNode(node);
             dhtManager.asyncPing(node);
         }
     }

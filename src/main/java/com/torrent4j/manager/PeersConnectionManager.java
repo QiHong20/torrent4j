@@ -28,7 +28,6 @@ public class PeersConnectionManager {
     private final Map<Integer, Peer> peerMap = new ConcurrentHashMap<>(); // 线程安全哈希表
 
 
-
     /**
      * 广播消息
      *
@@ -99,7 +98,7 @@ public class PeersConnectionManager {
                     } else {
                         //TODO
                         this.peerMap.remove(finalPeer.hashCode());
-                        log.info("连接peer失败: {}, 原因: {}", finalPeer, future.cause().getMessage());
+                        log.info("连接peer失败: {}, 原因: {},now PeerSize={}", finalPeer, future.cause().getMessage(), peerMap.size());
                     }
                 });
     }

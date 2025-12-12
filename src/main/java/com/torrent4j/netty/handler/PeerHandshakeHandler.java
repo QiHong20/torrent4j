@@ -148,6 +148,7 @@ public class PeerHandshakeHandler extends ChannelInboundHandlerAdapter {
 
 
     private void handleHandshake(ChannelHandlerContext ctx, ByteBuf buf) {
+        Peer peer = PeerSessionManager.getPeer(ctx.channel());
         buf.markReaderIndex();
         log.info("收到握手消息: {}", ByteUtils.bytes2HexString(ByteUtils.byteBuf2Bytes(buf)));
 
@@ -186,7 +187,6 @@ public class PeerHandshakeHandler extends ChannelInboundHandlerAdapter {
         byte[] theirPeerId = new byte[20];
         buf.readBytes(theirPeerId);
         //保存对方的peerId
-        Peer peer = PeerSessionManager.getPeer(ctx.channel());
         peer.setPeerId(theirPeerId);
 
         // 验证info hash是否匹配
