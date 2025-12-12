@@ -125,16 +125,8 @@ public class DHTReceiverHandler extends SimpleChannelInboundHandler<DatagramPack
             }
             //没有任何有效数据则是pong
             if (!response.containsKey("values") && !response.containsKey("nodes") && !response.containsKey("nodes6")) {
-                //ping response
-                log.info("pong node: {}:{} ", sender.getAddress().getHostAddress(), sender.getPort());
-                byte[] nodeId = BEncodeParser.getBytes(response, "id");
-                DhtNode node = new DhtNode(nodeId, sender.getAddress().getHostAddress(), sender.getPort());
-                //添加或更新节点
-                dhtManager.addNode(node);
-                //检测路由表大小是否需要find_node
-                if (dhtManager.getNodeAmount() < 100) {
-                    dhtManager.findNode(node, dhtManager.getNodeId());
-                }
+
+                this.onPingResponse(response, sender);
             }
 
 
@@ -142,6 +134,23 @@ public class DHTReceiverHandler extends SimpleChannelInboundHandler<DatagramPack
 
 
     }
+
+    private void onPingResponse(DictBEncodeElement response, InetSocketAddress sender) {
+        //ping response
+        log.info("pong node: {}:{} ", sender.getAddress().getHostAddress(), sender.getPort());
+        byte[] nodeId = BEncodeParser.getBytes(response, "id");
+        DhtNode node = new DhtNode(nodeId, sender.getAddress().getHostAddress(), sender.getPort());
+        //添加或更新节点
+        if (dhtManager.getRoutingTable().addNode(node)) {
+            log.info("添加节点成功: {}", node);
+        }
+        DhtNode containDhtNode = dhtManager.isContainDhtNode(new NodeId(nodeId));
+        //检测路由表大小是否需要find_node
+        if (dhtManager.getNodeAmount() < 100) {
+            dhtManager.findNode(containDhtNode, dhtManager.getNodeId());
+        }
+    }
+
 
     private void onGetPeersResponse(DictBEncodeElement root, DictBEncodeElement response) {
         BEncodeElement values = response.get("values");
@@ -184,6 +193,9 @@ public class DHTReceiverHandler extends SimpleChannelInboundHandler<DatagramPack
 
     }
 
+    /**
+     * 处理find_nodes6的响应
+     */
     private void onFindNodes6Response(DictBEncodeElement response) {
         byte[] nodes = BEncodeParser.getBytes(response, "nodes6");
 
@@ -194,11 +206,17 @@ public class DHTReceiverHandler extends SimpleChannelInboundHandler<DatagramPack
             byte[] nodeData = new byte[38];
             System.arraycopy(nodes, i, nodeData, 0, 38);
             //前20字节为nodeid 后四字为ipv4 最后两个字节为端口号
-            DhtNode node = DhtNode.parse(nodeData);
-            log.info("findNodes: {}", node);
             //添加到路由表中
-            dhtManager.addNode(node);
-            dhtManager.asyncPing(node);
+            NodeId nodeId = new NodeId(Arrays.copyOfRange(nodeData, 0, 20));
+            DhtNode dhtNode = dhtManager.isContainDhtNode(nodeId);
+            if (dhtNode == null) {
+                dhtNode = DhtNode.parse(nodeData);
+                //仅发送ping请求，不加入路由表
+                dhtManager.asyncPing(dhtNode.getIp(), dhtNode.getPort());
+            } else if (dhtNode.canRequest()) {
+                dhtNode.updateRequestTime();
+                dhtManager.asyncPing(dhtNode.getIp(), dhtNode.getPort());
+            }
         }
     }
 
@@ -221,11 +239,17 @@ public class DHTReceiverHandler extends SimpleChannelInboundHandler<DatagramPack
             System.arraycopy(nodes, i, nodeData, 0, 26);
             //前20字节为nodeid 后四字为ipv4 最后两个字节为端口号
 
-            DhtNode node = DhtNode.parse(nodeData);
+            NodeId nodeId = new NodeId(Arrays.copyOfRange(nodeData, 0, 20));
 //            log.info("found node: {}:{}", node.getIp(), node.getPort());
-//            //添加到路由表中
-            dhtManager.addNode(node);
-            dhtManager.asyncPing(node);
+            DhtNode node = dhtManager.isContainDhtNode(nodeId);
+            if (node == null) {
+                node = DhtNode.parse(nodeData);
+                //仅发送ping请求，不加入路由表
+                dhtManager.asyncPing(node.getIp(), node.getPort());
+            } else if (node.canRequest()) {
+                node.updateRequestTime();
+                dhtManager.asyncPing(node.getIp(), node.getPort());
+            }
         }
     }
 
@@ -241,19 +265,19 @@ public class DHTReceiverHandler extends SimpleChannelInboundHandler<DatagramPack
         switch (queryType) {
             case "ping":
                 log.info("收到ping: {}", message);
-                response = this.handlePingRequest(message, sender);
+                response = this.onPingRequest(message, sender);
                 break;
             case "find_node":
                 log.info("收到find_node: {}", message);
-                response = this.handleFindNodeRequest(message, sender);
+                response = this.onFindNodeRequest(message, sender);
                 break;
             case "get_peers":
                 log.info("收到get_peers: {}", message);
-                response = this.handleGetPeersRequest(message, sender);
+                response = this.onGetPeersRequest(message, sender);
                 break;
             case "announce_peer":
                 log.info("收到announce_peer: {}", message);
-                response = this.handleAnnouncePeerRequest(message, sender);
+                response = this.onAnnouncePeerRequest(message, sender);
                 break;
             default:
                 response = this.createErrorResponse(tid, 204, "Method Unknown");
@@ -270,14 +294,14 @@ public class DHTReceiverHandler extends SimpleChannelInboundHandler<DatagramPack
         return null;
     }
 
-    private Map<String, Object> handleAnnouncePeerRequest(DictBEncodeElement message, InetSocketAddress sender) {
+    private Map<String, Object> onAnnouncePeerRequest(DictBEncodeElement message, InetSocketAddress sender) {
         //TODO
         // TODO 校验token
         //TODO 将该node添加至peer表
         return null;
     }
 
-    private Map<String, Object> handleGetPeersRequest(DictBEncodeElement message, InetSocketAddress sender) {
+    private Map<String, Object> onGetPeersRequest(DictBEncodeElement message, InetSocketAddress sender) {
         //当前正在查询的nodeid
         if (message.get("a") instanceof DictBEncodeElement a) {
             byte[] queryingNodeId = BEncodeParser.getBytes(a, "id");
@@ -310,7 +334,7 @@ public class DHTReceiverHandler extends SimpleChannelInboundHandler<DatagramPack
         }
     }
 
-    private Map<String, Object> handleFindNodeRequest(DictBEncodeElement message, InetSocketAddress sender) {
+    private Map<String, Object> onFindNodeRequest(DictBEncodeElement message, InetSocketAddress sender) {
         //当前正在查询的nodeid
         DictBEncodeElement a = BEncodeParser.getDict(message, "a");
         byte[] queryingNodeId = BEncodeParser.getBytes(a, "id");
@@ -343,14 +367,24 @@ public class DHTReceiverHandler extends SimpleChannelInboundHandler<DatagramPack
 
     public void addNode(byte[] nodeId, InetSocketAddress address) {
         // 直接添加至node网络
-        dhtManager.addNode(new DhtNode(nodeId, address.getAddress().getHostAddress(), address.getPort()));
+
+        NodeId nodeIdObj = new NodeId(nodeId);
+
+        DhtNode dhtNode = dhtManager.isContainDhtNode(nodeIdObj);
+        if (dhtNode == null) {
+            //仅发送ping请求，不加入路由表
+            dhtManager.asyncPing(address.getAddress().getHostAddress(), address.getPort());
+        } else if (dhtNode.canRequest()) {
+            dhtNode.updateRequestTime();
+            dhtManager.asyncPing(dhtNode.getIp(), dhtNode.getPort());
+        }
 
     }
 
     /**
      * 处理PING请求
      */
-    private Map<String, Object> handlePingRequest(DictBEncodeElement message, InetSocketAddress sender) {
+    private Map<String, Object> onPingRequest(DictBEncodeElement message, InetSocketAddress sender) {
         Map<String, Object> map = new HashMap<>();
         map.put("id", dhtManager.getNodeId());
         return map;

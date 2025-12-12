@@ -1,8 +1,10 @@
 package com.torrent4j.handler;
 
 import com.torrent4j.contants.MetadataExtendContants;
+import com.torrent4j.dht.DHTManager;
 import com.torrent4j.dht.model.DhtNode;
 import com.torrent4j.dht.model.Peer;
+import com.torrent4j.kad.NodeId;
 import com.torrent4j.manager.TaskManager;
 import com.torrent4j.manager.event.BlockRequestedByPeerEvent;
 import com.torrent4j.utils.BEncodeParser;
@@ -324,12 +326,17 @@ public class PeerHandler {
         //TODO 取消上传队列中的piece
     }
 
+    /**
+     * type =9  dht port  扩展消息，相当于这个peer的某个端口也是dht的node
+     */
     public void onDhtPortMessage(byte[] payload) {
         int port = ByteUtils.bytes2Int(payload) & 0xffff;
         log.debug("收到peer:{} DhtPort  message:{}", peer.getIp(), port);
         TaskManager taskManager = peer.getTask().getTaskManager();
         if (taskManager != null) {
-            taskManager.getDhtManager().asyncPing(new DhtNode(peer.getPeerId(), peer.getIp(), port));
+            DHTManager dhtManager = taskManager.getDhtManager();
+            //仅发送ping
+            dhtManager.asyncPing(peer.getIp(), port);
         }
 
     }

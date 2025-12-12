@@ -37,19 +37,21 @@ public class RoutingTable<T extends KadNode> {
     /**
      * 添加节点到路由表
      */
-    public void addNode(T node) {
+    public boolean addNode(T node) {
 
 
         // 不添加自身
         //TODO node==null的情况
         if (node.getNodeId().equals(localNodeId)) {
-            return;
+            return false;
         }
 
         int bucketIndex = localNodeId.getBucketIndex(node.getNodeId());
         if (buckets[bucketIndex].addNode(node)) {
             nodeCount.incrementAndGet();
+            return true;
         }
+        return false;
     }
 
     /**
@@ -70,19 +72,24 @@ public class RoutingTable<T extends KadNode> {
      */
     public List<T> findClosestNodes(NodeId target, int count) {
         List<T> allNodes = new ArrayList<>();
-
         // 收集所有节点
         for (KBucket<T> bucket : buckets) {
             allNodes.addAll(bucket.getNodes());
         }
-
         // 按与目标的XOR距离排序
         allNodes.sort(Comparator.comparing(
                 node -> node.getNodeId().xorDistance(target)
         ));
-
         // 返回最近的count个节点
         return allNodes.subList(0, Math.min(count, allNodes.size()));
+    }
+
+    public T isContainDhtNode(NodeId nodeId) {
+        List<T> closestNodes = findClosestNodes(nodeId, 1);
+        if (closestNodes.isEmpty()) {
+            return null;
+        }
+        return Arrays.equals(closestNodes.get(0).nodeId.id, nodeId.id) ? closestNodes.get(0) : null;
     }
 
 

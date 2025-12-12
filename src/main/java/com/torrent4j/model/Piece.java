@@ -35,8 +35,8 @@ public class Piece {
 
     /**
      * 存在于当前peers列表的数量 （所有peer的bitfield 的当前piece的累计
-     * TODO peer断开连接回调 -1
-     * TODO peer have 回调 +1
+     *  peer断开连接回调 -1
+     *  peer have 回调 +1
      */
     @Getter
     private final AtomicInteger peersHaveAmount = new AtomicInteger(0);

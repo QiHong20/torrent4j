@@ -3,6 +3,7 @@ package com.torrent4j.dht.model;
 import com.torrent4j.kad.KadNode;
 import com.torrent4j.utils.ByteUtils;
 import com.torrent4j.utils.NetUtils;
+import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
 
 import java.io.ByteArrayOutputStream;
@@ -17,7 +18,9 @@ public class DhtNode extends KadNode {
     private final byte[] ipBytes;
     private final byte[] portBytes;
 
-
+    // 新增：记录“上次向该节点发送请求的时间戳”（频率控制核心字段）
+    @Getter
+    private long lastRequestTime = 0;
     public DhtNode(byte[] nodeId, String ip, Integer port) {
         super(nodeId);
 
@@ -110,5 +113,14 @@ public class DhtNode extends KadNode {
                 + "}";
     }
 
+    /**
+     *
+     */
+    public boolean canRequest() {
+        return (System.currentTimeMillis() - getLastRequestTime()) >10 * 1000;
+    }
 
+    public void updateRequestTime() {
+        this.lastRequestTime = System.currentTimeMillis();
+    }
 }

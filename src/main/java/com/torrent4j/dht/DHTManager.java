@@ -165,19 +165,23 @@ public class DHTManager {
         List<DhtNode> closestNodes = this.routingTable.findClosestNodes(target, 5);
 
         for (DhtNode closestNode : closestNodes) {
+            if (!closestNode.canRequest()) {
+                continue;
+            }
             try {
                 byte[] transactionId = DhtMessageEncode.getTransactionId();
                 byte[] msg = DhtMessageEncode.buildGetPeersQuery(transactionId, closestNode, target);
                 ByteBuf byteBuf = Unpooled.wrappedBuffer(msg);
                 cache.put(ByteUtils.bytes2HexString(transactionId), msg);
                 InetSocketAddress address = new InetSocketAddress(closestNode.getIp(), closestNode.getPort());
+                log.info("向 {} 发送 get_peers 请求", address);
+                closestNode.updateRequestTime();
                 this.channel.writeAndFlush(new DatagramPacket(byteBuf, address));
             } catch (Exception e) {
                 log.error("queryPeers error is {}", e.getMessage());
             }
         }
     }
-
 
 
     protected void sendResponse(InetSocketAddress target, Map<String, Object> response) {
@@ -232,11 +236,13 @@ public class DHTManager {
 
     public void findNode(DhtNode dhtNode, byte[] targetId) {
         try {
-            byte[] transactionId =DhtMessageEncode. getTransactionId();
+            byte[] transactionId = DhtMessageEncode.getTransactionId();
             byte[] findNodeQuery = DhtMessageEncode.buildFindNodeQuery(transactionId, targetId, targetId);
             cache.put(ByteUtils.bytes2HexString(transactionId), findNodeQuery);
             ByteBuf byteBuf = Unpooled.wrappedBuffer(findNodeQuery);
             DatagramPacket packet = new DatagramPacket(byteBuf, new InetSocketAddress(dhtNode.getIp(), dhtNode.getPort()));
+            log.info("向 {} 发送 find_node 请求", dhtNode.getAddress());
+            dhtNode.updateRequestTime();
             this.channel.writeAndFlush(packet);
         } catch (Exception e) {
             log.error("find node error is {}", e.getMessage());
@@ -248,7 +254,7 @@ public class DHTManager {
     public void startFindNode(byte[] targetId) {
         log.info("开始查询节点: {}", ByteUtils.bytes2HexString(targetId));
 
-        byte[] transactionId =DhtMessageEncode. getTransactionId();
+        byte[] transactionId = DhtMessageEncode.getTransactionId();
 
         byte[] findNodeQueryData = DhtMessageEncode.buildFindNodeQuery(transactionId, this.getNodeId(), targetId);
 
@@ -263,6 +269,8 @@ public class DHTManager {
                 DatagramPacket packet = new DatagramPacket(byteBuf.copy(), new InetSocketAddress(ip, Integer.parseInt(port)));
                 log.info("发送查询节点请求: {}:{}", ip, port);
                 this.channel.writeAndFlush(packet);
+                log.info("发送查询节点ping: {}:{}", ip, port);
+                this.asyncPing(ip, Integer.parseInt(port));
 //                        .addListener(future -> {
 //                    if (!future.isSuccess()) {
 //                        log.error("startFindNode error is {}");
@@ -278,9 +286,7 @@ public class DHTManager {
     }
 
 
-    public void addNode(DhtNode node) {
-        this.routingTable.addNode(node);
-    }
+
 
 
     public void refreshRoutingTable() {
@@ -309,25 +315,22 @@ public class DHTManager {
     }
 
 
-    public void setCustomNodeId(String nodeIdHex) {
-
-    }
 
 
     /**
      * 异步ping node 是否存活
      */
 
-    public void asyncPing(DhtNode node) {
+    public void asyncPing(String ip, int port) {
         sendThreadPool.submit(() -> {
             try {
-                byte[] transactionId =DhtMessageEncode. getTransactionId();
+                byte[] transactionId = DhtMessageEncode.getTransactionId();
                 byte[] findNodeQueryData = DhtMessageEncode.buildPingQuery(transactionId, this.getNodeId());
 //                cache.put(ByteUtils.bytes2HexString(transactionId), findNodeQueryData);
                 ByteBuf byteBuf = Unpooled.wrappedBuffer(findNodeQueryData);
-                log.info("ping node: {}:{}", node.getIp(), node.getPort());
+                log.info("ping node: {}:{}",ip, port);
                 try {
-                    DatagramPacket packet = new DatagramPacket(byteBuf, new InetSocketAddress(node.getIp(), node.getPort()));
+                    DatagramPacket packet = new DatagramPacket(byteBuf, new InetSocketAddress(ip, port));
                     this.channel.writeAndFlush(packet);
                 } catch (Exception e) {
                     log.error("error is {}", e.getMessage());
@@ -337,21 +340,6 @@ public class DHTManager {
             }
 
         });
-
-    }
-
-
-    public DhtNode getNode(byte[] nodeId) {
-
-        NodeId target = new NodeId(nodeId);
-        List<DhtNode> closestNodes = routingTable.findClosestNodes(target, 1);
-
-        if (closestNodes.isEmpty()) {
-            return null;
-        } else {
-            return closestNodes.get(0).getNodeId().equals(target) ? closestNodes.get(0) : null;
-        }
-
 
     }
 
@@ -375,5 +363,9 @@ public class DHTManager {
             log.error("添加peer失败: {}", e.getMessage());
 
         }
+    }
+
+    public DhtNode isContainDhtNode(NodeId nodeId) {
+        return this.routingTable.isContainDhtNode(nodeId);
     }
 }

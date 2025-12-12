@@ -137,19 +137,6 @@ public class MetadataPieceManager {
         return byteBufList;
     }
 
-//    /**
-//     * 获取count个未获取的piece索引（最小尝试次数，防止堆在同一个pieceIndex中）
-//     * TODO 优化
-//     *
-//     * @param count
-//     */
-//    private List<Integer> getNotHavePiecesIndex(Peer peer, int count) {
-////        pieceIndex2PeerIdTryCount
-//        this.getHavePieces().nextClearBit(0)
-//
-//
-//    }
-
     /**
      * 保存piece 数据
      */

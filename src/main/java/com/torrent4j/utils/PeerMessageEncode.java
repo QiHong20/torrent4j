@@ -40,8 +40,7 @@ public class PeerMessageEncode {
         //是否纯做种
         handshakeDict.put("upload_only", 0);
         handshakeDict.put("v", clientVersion.getBytes(StandardCharsets.UTF_8));
-        //TODO 端口
-//        handshakeDict.put("yourip", new byte[]{(byte) 192, (byte) 168,3,53});
+        handshakeDict.put("yourip", NetUtils.parseIpToBytes(peer.getIp()));
 
         // 如果有metadata，则添加metadataSize
         MetadataInfo metaInfo = peer.getMetadataInfo();
