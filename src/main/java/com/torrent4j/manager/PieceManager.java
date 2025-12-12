@@ -203,7 +203,10 @@ public class PieceManager {
      */
     public void onPieceExist(int pieceIndex) {
 
-        pieces.get(pieceIndex).getPeersHaveAmount().incrementAndGet();
+        Piece piece = pieces.get(pieceIndex);
+        if (piece != null) {
+            piece.getPeersHaveAmount().incrementAndGet();
+        }
 
     }
 
@@ -213,7 +216,10 @@ public class PieceManager {
      * @param pieceIndex pieceIndex
      */
     public void onPieceNotExist(int pieceIndex) {
-        pieces.get(pieceIndex).getPeersHaveAmount().decrementAndGet();
+        Piece piece = pieces.get(pieceIndex);
+        if (piece != null) {
+            piece.getPeersHaveAmount().decrementAndGet();
+        }
     }
 
     public MetadataInfo getMetadataInfo() {
@@ -465,6 +471,7 @@ public class PieceManager {
                 log.debug("发送分片块至peer:{}: pieceIndex: {}, blockIndex: {}, blockLength: {}", peer.getIp(), pieceIndex, blockOffset, blockLength);
                 //TODO 统一发送
                 channel.writeAndFlush(PeerMessageEncode.createPieceMessage(pieceIndex, blockOffset, blockData));
+                getTask().emitUploadData(blockLength);
 
             } catch (Exception e) {
                 log.error("获取piece失败:", e);

@@ -296,7 +296,6 @@ public class PeerHandler {
         log.debug("peer:{},请求分片:{},分片块索引:{},分片块长度:{}", peer.getIp(), pieceIndex, blockOffset, blockLength);
         this.peer.getTask().emitEvent(new BlockRequestedByPeerEvent(peer, pieceIndex, blockOffset, blockLength));
         peer.getPieceManager().uploadPieceBlockData(peer, pieceIndex, blockOffset, blockLength);
-        this.peer.getTask().emitUploadData(blockLength);
     }
 
     /**

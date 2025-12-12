@@ -18,6 +18,7 @@ import lombok.extern.slf4j.Slf4j;
 import java.io.ByteArrayOutputStream;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -119,12 +120,9 @@ public class DHTReceiverHandler extends SimpleChannelInboundHandler<DatagramPack
             //没有任何有效数据则是pong
             if (!response.containsKey("values") && !response.containsKey("nodes") && !response.containsKey("nodes6")) {
                 //ping response
-                log.info("收到 node: {}:{} pong message", sender.getHostName(), sender.getPort());
+                log.info("pong node: {}:{} ", sender.getAddress().getHostAddress(), sender.getPort());
                 byte[] nodeId = BEncodeParser.getBytes(response, "id");
-                DhtNode node = dhtManager.getNode(nodeId);
-                if (node == null) {
-                    node = DhtNode.parse(nodeId, sender);
-                }
+                DhtNode node = new DhtNode(nodeId, sender.getAddress().getHostAddress(), sender.getPort());
                 //添加或更新节点
                 dhtManager.addNode(node);
                 //检测路由表大小是否需要find_node
@@ -205,6 +203,9 @@ public class DHTReceiverHandler extends SimpleChannelInboundHandler<DatagramPack
 
         byte[] nodes = BEncodeParser.getBytes(response, "nodes");
 
+        if (nodes == null) {
+            return;
+        }
         if (nodes.length % 26 > 0) {
             log.error("nodes长度错误: {}", nodes.length);
         }
@@ -215,9 +216,9 @@ public class DHTReceiverHandler extends SimpleChannelInboundHandler<DatagramPack
             //前20字节为nodeid 后四字为ipv4 最后两个字节为端口号
 
             DhtNode node = DhtNode.parse(nodeData);
-            log.info("收到node: {}", node);
-            //添加到路由表中
-            dhtManager.addNode(node);
+//            log.info("found node: {}:{}", node.getIp(), node.getPort());
+//            //添加到路由表中
+//            dhtManager.addNode(node);
             dhtManager.asyncPing(node);
         }
     }
@@ -312,9 +313,11 @@ public class DHTReceiverHandler extends SimpleChannelInboundHandler<DatagramPack
         Map<String, Object> map = new HashMap<>();
         map.put("id", dhtManager.getNodeId());
         ByteArrayOutputStream buf = new ByteArrayOutputStream();
-        closestNodes.stream().filter(DhtNode::isIpv4).forEach(node -> {
-            buf.writeBytes(node.toNodeData());
-        });
+        closestNodes.stream().filter(DhtNode::isIpv4)
+                .filter(v -> !Arrays.equals(v.getNodeId().getId(), queryingNodeId))
+                .forEach(node -> {
+                    buf.writeBytes(node.toNodeData());
+                });
         byte[] byteArray4 = buf.toByteArray();
         if (byteArray4.length > 0) {
             map.put("nodes", byteArray4);
@@ -332,8 +335,8 @@ public class DHTReceiverHandler extends SimpleChannelInboundHandler<DatagramPack
     }
 
     public void addNode(byte[] nodeId, InetSocketAddress address) {
-        //TODO 直接添加至node网络
-        // dhtManager.addNode();
+        // 直接添加至node网络
+        dhtManager.addNode(new DhtNode(nodeId, address.getAddress().getHostAddress(), address.getPort()));
 
     }
 

@@ -435,9 +435,11 @@ public class Peer {
      */
     public void onDisconnect() {
         log.info("peer:{}断开连接", getIp());
-        for (int i = 0; i < this.pieceManager.getMetadataInfo().getPieceCount(); i++) {
-            if (this.havePiece(i) || this.fastExtendedInfo.getHaveAll()) {
-                this.pieceManager.onPieceNotExist(i);
+        if (this.getMetadataInfo() != null) {
+            for (int i = 0; i < this.pieceManager.getMetadataInfo().getPieceCount(); i++) {
+                if (this.havePiece(i) || this.fastExtendedInfo.getHaveAll()) {
+                    this.pieceManager.onPieceNotExist(i);
+                }
             }
         }
         this.emitEvent(new PeerDisconnectedEvent(this, getTask()));

@@ -2,11 +2,13 @@ package com.torrent4j.netty.handler;
 
 import com.torrent4j.dht.model.Peer;
 import com.torrent4j.dht.model.PeerSessionManager;
+import com.torrent4j.manager.TcpConnectionManager;
 import com.torrent4j.utils.ByteUtils;
 import io.netty.buffer.ByteBuf;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.ChannelInboundHandlerAdapter;
 import io.netty.handler.codec.LengthFieldBasedFrameDecoder;
+import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
 
 import java.nio.charset.StandardCharsets;
@@ -24,9 +26,13 @@ public class PeerHandshakeHandler extends ChannelInboundHandlerAdapter {
     private boolean handshakeSent = false;
     private boolean handshakeCompleted = false;
 
+    @Getter
+    private final TcpConnectionManager tcpConnectionManager;
 
-    public PeerHandshakeHandler(byte[] peerId, boolean isServer) {
+
+    public PeerHandshakeHandler(byte[] peerId, boolean isServer, TcpConnectionManager tcpConnectionManager) {
         this.peerId = peerId;
+        this.tcpConnectionManager = tcpConnectionManager;
         this.isServer = isServer;
     }
 
@@ -56,10 +62,14 @@ public class PeerHandshakeHandler extends ChannelInboundHandlerAdapter {
 
     private void toMessageHandler(ChannelHandlerContext ctx, ByteBuf buf) {
 
-        PeerSessionManager.getPeer(ctx.channel()).handShakeDone();
+        Peer peer = PeerSessionManager.getPeer(ctx.channel());
+        peer.handShakeDone();
         ctx.pipeline().addLast(
+                getTcpConnectionManager().getGLOBAL_TRAFFIC_HANDLER(),
                 new LengthFieldBasedFrameDecoder(Integer.MAX_VALUE, 0, 4, 0, 0, true),
-                new PeerMessageHandler());
+                new PeerMessageHandler()
+//               , peer.getTask().getTaskManager().getTcpConnectionManager().getGLOBAL_TRAFFIC_HANDLER()
+        );
         ctx.fireChannelRead(buf);
         // 握手完成后，移除自己从pipeline
         ctx.pipeline().remove(this);
