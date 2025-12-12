@@ -10,7 +10,7 @@ import com.torrent4j.kad.NodeId;
 import com.torrent4j.kad.RoutingTable;
 import com.torrent4j.manager.Task;
 import com.torrent4j.manager.TaskManager;
-import com.torrent4j.utils.BencodingParser;
+import com.torrent4j.utils.BEncodeParser;
 import com.torrent4j.utils.ByteUtils;
 import io.netty.bootstrap.Bootstrap;
 import io.netty.buffer.ByteBuf;
@@ -24,7 +24,6 @@ import lombok.extern.slf4j.Slf4j;
 
 import java.net.InetSocketAddress;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.*;
@@ -43,8 +42,6 @@ public class DHTManager {
     @Getter
     private final RoutingTable<DhtNode> routingTable = new RoutingTable<>(localId, 20);
 
-    //peer 列表
-    private final ConcurrentHashMap<String, Map<String, Peer>> infoHash2Ip2PeersMap = new ConcurrentHashMap<>();
 
 
     // bootstrap dht node
@@ -185,7 +182,7 @@ public class DHTManager {
 
     protected void sendResponse(InetSocketAddress target, Map<String, Object> response) {
         try {
-            byte[] data = BencodingParser.encode(response);
+            byte[] data = BEncodeParser.encode(response);
             ByteBuf byteBuf = Unpooled.wrappedBuffer(data);
             DatagramPacket packet = new DatagramPacket(byteBuf, target);
             this.channel.writeAndFlush(packet);
@@ -236,7 +233,7 @@ public class DHTManager {
     public void findNode(DhtNode dhtNode, byte[] targetId) {
         try {
             Map<String, Object> findNodeQuery = DhtMessage.buildFindNodeQuery("aa", targetId, targetId);
-            byte[] data = BencodingParser.encode(findNodeQuery);
+            byte[] data = BEncodeParser.encode(findNodeQuery);
             ByteBuf byteBuf = Unpooled.wrappedBuffer(data);
             DatagramPacket packet = new DatagramPacket(byteBuf, new InetSocketAddress(dhtNode.getIp(), dhtNode.getPort()));
             this.channel.writeAndFlush(packet);
@@ -251,7 +248,7 @@ public class DHTManager {
         log.info("开始查询节点: {}", ByteUtils.bytes2HexString(targetId));
         Map<String, Object> findNodeQuery = DhtMessage.buildFindNodeQuery("aa", this.getNodeId(), targetId);
 
-        byte[] data = BencodingParser.encode(findNodeQuery);
+        byte[] data = BEncodeParser.encode(findNodeQuery);
 
         ByteBuf byteBuf = Unpooled.wrappedBuffer(data);
         for (String node : DHT_NODES) {
@@ -319,7 +316,7 @@ public class DHTManager {
             try {
                 Map<String, Object> findNodeQuery = DhtMessage.buildPingQuery("aa", this.getNodeId());
 
-                byte[] data = BencodingParser.encode(findNodeQuery);
+                byte[] data = BEncodeParser.encode(findNodeQuery);
                 ByteBuf byteBuf = Unpooled.wrappedBuffer(data);
                 log.info("ping node: {}", new String(data));
                 try {
@@ -365,11 +362,8 @@ public class DHTManager {
 
         // 注入metadataPieceManager
         peer.setMetadataPieceManager(task.getMetadataPieceManager());
-        Map<String, Peer> peerMap = infoHash2Ip2PeersMap.computeIfAbsent(infoHash, v -> new HashMap<>());
-        // 如果不存在则添加
-        peerMap.putIfAbsent(peer.getIp(), peer);
         try {
-            getFilePeersQueue(infoHash).put(peer);
+            this.getFilePeersQueue(infoHash).put(peer);
         } catch (Exception e) {
             log.error("添加peer失败: {}", e.getMessage());
 

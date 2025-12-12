@@ -13,7 +13,7 @@ import com.torrent4j.model.MetadataInfo;
 import com.torrent4j.model.Piece;
 import com.torrent4j.model.TorrentFile;
 import com.torrent4j.utils.ByteUtils;
-import com.torrent4j.utils.PeerMessage;
+import com.torrent4j.utils.PeerMessageEncode;
 import com.torrent4j.utils.TorrentUtils;
 import io.netty.buffer.ByteBuf;
 import io.netty.channel.Channel;
@@ -165,7 +165,7 @@ public class PieceManager {
                 //初始化所有piece
                 for (int i = 0; i < metadataInfo.getPieceCount(); i++) {
 //                    log.debug("初始化第{}个piece状态", i);
-                    Piece piece = new Piece(i, PeerMessage.calculatePieceActualLength(i, metadataInfo.getPieceLength(), metadataInfo.getTotalLength()));
+                    Piece piece = new Piece(i, PeerMessageEncode.calculatePieceActualLength(i, metadataInfo.getPieceLength(), metadataInfo.getTotalLength()));
                     if (havePieces.get(i)) {
                         piece.setIsStore();
                         this.downloadedLength.addAndGet(piece.getLength());
@@ -377,7 +377,7 @@ public class PieceManager {
                     piece.setBlockRequesting(nextDownloadBlockIndex);
                     peer.onRequestPieceBlock(piece.getIndex(), nextDownloadBlockIndex);
                     log.debug("请求peer:{}分片块: pieceIndex: {}, blockIndex: {}", peer.getIp(), piece.getIndex(), nextDownloadBlockIndex);
-                    bufList.add(PeerMessage.createRequestPieceMessage(piece.getIndex(), nextDownloadBlockIndex, peer.getMetaInfo().getTotalLength(), peer.getMetaInfo().getPieceLength()));
+                    bufList.add(PeerMessageEncode.createRequestPieceMessage(piece.getIndex(), nextDownloadBlockIndex, peer.getMetaInfo().getTotalLength(), peer.getMetaInfo().getPieceLength()));
                 }
             }
 
@@ -464,7 +464,7 @@ public class PieceManager {
 
                 log.debug("发送分片块至peer:{}: pieceIndex: {}, blockIndex: {}, blockLength: {}", peer.getIp(), pieceIndex, blockOffset, blockLength);
                 //TODO 统一发送
-                channel.writeAndFlush(PeerMessage.createPieceMessage(pieceIndex, blockOffset, blockData));
+                channel.writeAndFlush(PeerMessageEncode.createPieceMessage(pieceIndex, blockOffset, blockData));
 
             } catch (Exception e) {
                 log.error("获取piece失败:", e);

@@ -1,7 +1,9 @@
 package com.torrent4j.dht.model;
 
 import com.torrent4j.model.PeerExtendedSupportInfo;
-import com.torrent4j.utils.BencodingParser;
+import com.torrent4j.utils.BEncodeParser;
+import com.torrent4j.utils.bencode.BEncodeElement;
+import com.torrent4j.utils.bencode.DictBEncodeElement;
 import io.netty.channel.Channel;
 import io.netty.util.AttributeKey;
 import io.netty.util.concurrent.ScheduledFuture;
@@ -89,33 +91,33 @@ public class PeerSessionManager {
      * 处理Metadata握手消息
      */
     public static void handleMetadataHandShake(Channel channel, byte[] data) {
-        BencodingParser.BEncodeElement decode = BencodingParser.decode(data);
+        BEncodeElement decode = BEncodeParser.decode(data);
         log.info("收到Metadata消息: ");
         Peer peer = getPeer(channel);
 
         // peer的metadata信息保存
-        if (decode instanceof BencodingParser.DictBEncodeElement dictBEncodeElement) {
+        if (decode instanceof DictBEncodeElement dictBEncodeElement) {
 
 
-            Integer e = BencodingParser.getInt(dictBEncodeElement, "e");
+            Integer e = BEncodeParser.getInt(dictBEncodeElement, "e");
             peer.getMetadataExtendInfo().setE(e);
             log.info("peer 加密类型={}", e);
 
-            peer.getMetadataExtendInfo().setV(BencodingParser.getString(dictBEncodeElement, "v", StandardCharsets.UTF_8));
+            peer.getMetadataExtendInfo().setV(BEncodeParser.getString(dictBEncodeElement, "v", StandardCharsets.UTF_8));
             log.info("peer v={}", peer.getMetadataExtendInfo().getV());
-            peer.getMetadataExtendInfo().setMetadataSize(BencodingParser.getInt(dictBEncodeElement, "metadata_size"));
+            peer.getMetadataExtendInfo().setMetadataSize(BEncodeParser.getInt(dictBEncodeElement, "metadata_size"));
 
             log.info("peer metadata_size={}", peer.getMetadataExtendInfo().getMetadataSize());
 
-            peer.getMetadataExtendInfo().setReqq(BencodingParser.getInt(dictBEncodeElement, "reqq"));
+            peer.getMetadataExtendInfo().setReqq(BEncodeParser.getInt(dictBEncodeElement, "reqq"));
             log.info("peer reqq={}", peer.getMetadataExtendInfo().getReqq());
 
-            if (dictBEncodeElement.get("m") instanceof BencodingParser.DictBEncodeElement mDictBEncodeElement) {
+            if (dictBEncodeElement.get("m") instanceof DictBEncodeElement mDictBEncodeElement) {
 
-                peer.getMetadataExtendInfo().setUtMetadata(BencodingParser.getInt(mDictBEncodeElement, "ut_metadata"));
+                peer.getMetadataExtendInfo().setUtMetadata(BEncodeParser.getInt(mDictBEncodeElement, "ut_metadata"));
                 log.info("peer utMetadata={}", peer.getMetadataExtendInfo().getUtMetadata());
 
-                peer.getMetadataExtendInfo().setUtPex(BencodingParser.getInt(mDictBEncodeElement, "ut_pex"));
+                peer.getMetadataExtendInfo().setUtPex(BEncodeParser.getInt(mDictBEncodeElement, "ut_pex"));
                 log.info("peer utPex={}", peer.getMetadataExtendInfo().getUtPex());
             }
         }

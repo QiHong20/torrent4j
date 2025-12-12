@@ -8,8 +8,8 @@ import io.netty.channel.ChannelFuture;
 import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
 
-import java.util.List;
-import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 
@@ -24,10 +24,9 @@ public class PeersConnectionManager {
     @Getter
     private final Task task;
 
-//    private final List<Peer> peerList = Collections.synchronizedList(new ArrayList<>());
 
-    // 1. 替换为 CopyOnWriteArrayList（读多写少+迭代安全，替代 synchronizedList）
-    private final List<Peer> peerList = new CopyOnWriteArrayList<>();
+    private final Map<Integer, Peer> peerMap = new ConcurrentHashMap<>(); // 线程安全哈希表
+
 
 
     /**
@@ -37,7 +36,7 @@ public class PeersConnectionManager {
      * @param predicate 筛选条件
      */
     public void broadcastMessage(ByteBuf message, Predicate<Peer> predicate) {
-        peerList.stream()
+        peerMap.values().stream()
                 .filter(predicate)
                 .filter(v -> v.getChannel() != null)
                 .filter(v -> v.getChannel().isActive())
@@ -51,7 +50,7 @@ public class PeersConnectionManager {
      * @param consumer 消费者
      */
     public void batchOperation(Consumer<Peer> consumer) {
-        peerList.stream()
+        peerMap.values().stream()
                 .filter(v -> v.getChannel() != null)
                 .filter(v -> v.getChannel().isActive())
                 .forEach(consumer);
@@ -71,28 +70,56 @@ public class PeersConnectionManager {
     }
 
     public void stop() {
-        peerList.forEach(v -> v.getChannel().close());
+        peerMap.values().forEach(v -> v.getChannel().close());
     }
 
+
     /**
-     * 连接 peer
+     * 连接 peer <br>
+     * 判断是否要连接
+     *
      */
     public void connectToPeer(Peer peer) {
         if (peer.getChannel() != null && peer.getChannel().isActive()) {
             return;
         }
-
+        peer = checkOrExistedPeer(peer);
+        if (!this.canConnectThisPeer(peer)) {
+            return;
+        }
+        this.peerMap.put(peer.hashCode(), peer);
+        Peer finalPeer = peer;
         tcpConnectionManager.getConnectBootstrap().connect(peer.getIp(), peer.getPort())
                 .addListener((ChannelFuture future) -> {
                     if (future.isSuccess()) {
                         //初始化会话
-                        PeerSessionManager.initSession(future.channel(), peer);
-                        this.peerList.add(peer);
-                        task.emitEvent(new PeerTcpConnectedEvent(peer, task));
-                        log.info("成功连接到peer: {}", peer);
+                        PeerSessionManager.initSession(future.channel(), finalPeer);
+                        task.emitEvent(new PeerTcpConnectedEvent(finalPeer, task));
+                        log.info("成功连接到peer: {}", finalPeer);
                     } else {
-                        log.info("连接peer失败: {}, 原因: {}", peer, future.cause().getMessage());
+                        log.info("连接peer失败: {}, 原因: {}", finalPeer, future.cause().getMessage());
                     }
                 });
+    }
+
+    /**
+     * 检测是否已存在，已存在则返回已存在的peer
+     */
+    private Peer checkOrExistedPeer(Peer peer) {
+        if (peerMap.containsKey(peer.hashCode())) {
+            return peerMap.get(peer.hashCode());
+        }
+        return peer;
+    }
+
+    /**
+     * 判断是否能连这个peer
+     */
+    private boolean canConnectThisPeer(Peer peer) {
+        if (peer.getChannel() != null && peer.getChannel().isActive()) {
+            return false;
+        }
+        return true;
+        //TODO
     }
 }

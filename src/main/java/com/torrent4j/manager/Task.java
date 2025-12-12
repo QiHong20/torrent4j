@@ -186,7 +186,8 @@ public class Task {
             while (true) {
                 try {
                     Peer take = dhtManager.getFilePeersQueue(infoHash).take();
-                    //TODO 判断是否要连接
+
+
                     peersConnectionManager.connectToPeer(take);
                 } catch (InterruptedException e) {
                     break;

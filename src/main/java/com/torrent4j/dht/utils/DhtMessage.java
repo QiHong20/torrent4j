@@ -2,7 +2,7 @@ package com.torrent4j.dht.utils;
 
 import com.torrent4j.dht.model.DhtNode;
 import com.torrent4j.kad.NodeId;
-import com.torrent4j.utils.BencodingParser;
+import com.torrent4j.utils.BEncodeParser;
 
 import java.util.List;
 import java.util.Map;
@@ -53,7 +53,7 @@ public class DhtMessage {
                             "info_hash", targetNode.getId() // 获取的资源ID
                     )
             );
-            byte[] data = BencodingParser.encode(query);
+            byte[] data = BEncodeParser.encode(query);
 
             return data;
         } catch (Exception e) {

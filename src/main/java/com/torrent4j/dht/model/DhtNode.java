@@ -70,7 +70,7 @@ public class DhtNode extends KadNode {
 
 
     public Integer getPort() {
-        return ((portBytes[0] & 0xFF) << 8) | (portBytes[1] & 0xFF);
+        return NetUtils.convertPort(portBytes);
     }
 
     public static DhtNode parse(byte[] nodeIdData, InetSocketAddress sender) {

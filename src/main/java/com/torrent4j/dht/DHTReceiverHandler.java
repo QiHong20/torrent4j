@@ -3,8 +3,12 @@ package com.torrent4j.dht;
 import com.torrent4j.dht.model.DhtNode;
 import com.torrent4j.dht.model.Peer;
 import com.torrent4j.kad.NodeId;
-import com.torrent4j.utils.BencodingParser;
+import com.torrent4j.utils.BEncodeParser;
 import com.torrent4j.utils.ByteUtils;
+import com.torrent4j.utils.bencode.ArrayBEncodeElement;
+import com.torrent4j.utils.bencode.BEncodeElement;
+import com.torrent4j.utils.bencode.DictBEncodeElement;
+import com.torrent4j.utils.bencode.StringBEncodeElement;
 import io.netty.buffer.ByteBuf;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.SimpleChannelInboundHandler;
@@ -50,11 +54,11 @@ public class DHTReceiverHandler extends SimpleChannelInboundHandler<DatagramPack
         try {
 
             // 解码Bencode消息
-            BencodingParser.BEncodeElement decode = BencodingParser.decode(data);
-            if (decode instanceof BencodingParser.DictBEncodeElement message) {
+            BEncodeElement decode = BEncodeParser.decode(data);
+            if (decode instanceof DictBEncodeElement message) {
 
                 // 根据消息类型处理
-                String type = BencodingParser.getString(message, "y", StandardCharsets.US_ASCII);
+                String type = BEncodeParser.getString(message, "y", StandardCharsets.US_ASCII);
 
                 if ("q".equals(type)) {
                     this.handleQuery(message, sender);
@@ -63,9 +67,9 @@ public class DHTReceiverHandler extends SimpleChannelInboundHandler<DatagramPack
                     this.handleResponse(message, sender);
                 } else if ("e".equals(type)) {
 
-                    List<BencodingParser.BEncodeElement> e = BencodingParser.getList(message, "e");
+                    List<BEncodeElement> e = BEncodeParser.getList(message, "e");
 
-                    if (e.get(1) instanceof BencodingParser.StringBEncodeElement stringBEncodeElement) {
+                    if (e.get(1) instanceof StringBEncodeElement stringBEncodeElement) {
                         log.info("收到错误: {}", stringBEncodeElement.getString(StandardCharsets.UTF_8));
                     } else {
                         log.error("错误码错误: {}", e.get(0));
@@ -89,9 +93,9 @@ public class DHTReceiverHandler extends SimpleChannelInboundHandler<DatagramPack
      * @param message 消息
      * @param sender  发送者
      */
-    private void handleResponse(BencodingParser.DictBEncodeElement message, InetSocketAddress sender) {
+    private void handleResponse(DictBEncodeElement message, InetSocketAddress sender) {
 
-        if (message.get("r") instanceof BencodingParser.DictBEncodeElement response) {
+        if (message.get("r") instanceof DictBEncodeElement response) {
 //            if (response.containsKey("nodes") && response.containsKey("token")) {
 //                this.handleFindNode(response, sender);
 //            }
@@ -116,7 +120,7 @@ public class DHTReceiverHandler extends SimpleChannelInboundHandler<DatagramPack
             if (!response.containsKey("values") && !response.containsKey("nodes") && !response.containsKey("nodes6")) {
                 //ping response
                 log.info("收到 node: {} pong message", ByteUtils.bytes2HexString(response.get("id").getData()));
-                byte[] nodeId = BencodingParser.getBytes(response, "id");
+                byte[] nodeId = BEncodeParser.getBytes(response, "id");
                 DhtNode node = dhtManager.getNode(nodeId);
                 if (node == null) {
                     node = DhtNode.parse(nodeId, sender);
@@ -135,29 +139,29 @@ public class DHTReceiverHandler extends SimpleChannelInboundHandler<DatagramPack
 
     }
 
-    private void handleGetPeersResponse(BencodingParser.DictBEncodeElement root, BencodingParser.DictBEncodeElement response) {
-        BencodingParser.BEncodeElement values = response.get("values");
+    private void handleGetPeersResponse(DictBEncodeElement root, DictBEncodeElement response) {
+        BEncodeElement values = response.get("values");
         //被查询的id
-        byte[] nodeId = BencodingParser.getBytes(response, "id");
+        byte[] nodeId = BEncodeParser.getBytes(response, "id");
 //        byte[] infoHashBytes = BencodingParser.getBytes(response, "id");
-        byte[] bytes = this.dhtManager.getCache().getIfPresent(ByteUtils.bytes2HexString(BencodingParser.getBytes(root, "t")));
+        byte[] bytes = this.dhtManager.getCache().getIfPresent(ByteUtils.bytes2HexString(BEncodeParser.getBytes(root, "t")));
         if (bytes == null) {
             log.error("缓存不存在: {}", bytes);
             return;
         }
-        BencodingParser.DictBEncodeElement decode = (BencodingParser.DictBEncodeElement) BencodingParser.decode(bytes);
-        if (!"get_peers".equals(BencodingParser.getString(decode, "q", StandardCharsets.US_ASCII))) {
+        DictBEncodeElement decode = (DictBEncodeElement) BEncodeParser.decode(bytes);
+        if (!"get_peers".equals(BEncodeParser.getString(decode, "q", StandardCharsets.US_ASCII))) {
             log.error("请求类型错误: {}", decode);
             return;
         }
 
-        BencodingParser.DictBEncodeElement a = BencodingParser.getDict(decode, "a");
-        byte[] infoHashBytes = BencodingParser.getBytes(a, "info_hash");
+        DictBEncodeElement a = BEncodeParser.getDict(decode, "a");
+        byte[] infoHashBytes = BEncodeParser.getBytes(a, "info_hash");
 
 
-        if (values instanceof BencodingParser.ArrayBEncodeElement valuesList) {
-            for (BencodingParser.BEncodeElement value : valuesList.getList()) {
-                if (value instanceof BencodingParser.StringBEncodeElement valueString) {
+        if (values instanceof ArrayBEncodeElement valuesList) {
+            for (BEncodeElement value : valuesList.getList()) {
+                if (value instanceof StringBEncodeElement valueString) {
                     byte[] nodeData = valueString.getStringBytes();
                     Peer peer = Peer.parse(nodeData, infoHashBytes);
                     log.info("寻找到peer: {}", peer);
@@ -176,8 +180,8 @@ public class DHTReceiverHandler extends SimpleChannelInboundHandler<DatagramPack
 
     }
 
-    private void handleFindNodes6Response(BencodingParser.DictBEncodeElement response) {
-        byte[] nodes = BencodingParser.getBytes(response, "nodes6");
+    private void handleFindNodes6Response(DictBEncodeElement response) {
+        byte[] nodes = BEncodeParser.getBytes(response, "nodes6");
 
         if (nodes.length % 38 > 0) {
             log.error("nodes6长度错误: {}", nodes.length);
@@ -197,9 +201,9 @@ public class DHTReceiverHandler extends SimpleChannelInboundHandler<DatagramPack
     /**
      * 处理find_node的响应
      */
-    private void handleFindNodesResponse(BencodingParser.DictBEncodeElement response) {
+    private void handleFindNodesResponse(DictBEncodeElement response) {
 
-        byte[] nodes = BencodingParser.getBytes(response, "nodes");
+        byte[] nodes = BEncodeParser.getBytes(response, "nodes");
 
         if (nodes.length % 26 > 0) {
             log.error("nodes长度错误: {}", nodes.length);
@@ -219,11 +223,11 @@ public class DHTReceiverHandler extends SimpleChannelInboundHandler<DatagramPack
     }
 
 
-    private void handleQuery(BencodingParser.DictBEncodeElement message, InetSocketAddress sender) {
+    private void handleQuery(DictBEncodeElement message, InetSocketAddress sender) {
 
-        String queryType = BencodingParser.getString(message, "q", StandardCharsets.US_ASCII);
+        String queryType = BEncodeParser.getString(message, "q", StandardCharsets.US_ASCII);
 
-        String tid = BencodingParser.getString(message, "t", StandardCharsets.US_ASCII);
+        String tid = BEncodeParser.getString(message, "t", StandardCharsets.US_ASCII);
 
         Map<String, Object> response;
 
@@ -259,19 +263,19 @@ public class DHTReceiverHandler extends SimpleChannelInboundHandler<DatagramPack
         return null;
     }
 
-    private Map<String, Object> handleAnnouncePeerRequest(BencodingParser.DictBEncodeElement message, InetSocketAddress sender) {
+    private Map<String, Object> handleAnnouncePeerRequest(DictBEncodeElement message, InetSocketAddress sender) {
         //TODO
         // TODO 校验token
         //TODO 将该node添加至peer表
         return null;
     }
 
-    private Map<String, Object> handleGetPeersRequest(BencodingParser.DictBEncodeElement message, InetSocketAddress sender) {
+    private Map<String, Object> handleGetPeersRequest(DictBEncodeElement message, InetSocketAddress sender) {
         //当前正在查询的nodeid
-        if (message.get("a") instanceof BencodingParser.DictBEncodeElement a) {
-            byte[] queryingNodeId = BencodingParser.getBytes(a, "id");
+        if (message.get("a") instanceof DictBEncodeElement a) {
+            byte[] queryingNodeId = BEncodeParser.getBytes(a, "id");
             this.addNode(queryingNodeId, sender);
-            byte[] queryId = BencodingParser.getBytes(a, "info_hash");
+            byte[] queryId = BEncodeParser.getBytes(a, "info_hash");
             //TODO 生成一个token
             //TODO 先查询peer表没有则查询节点表
             List<DhtNode> closestNodes = this.dhtManager.getRoutingTable().findClosestNodes(new NodeId(queryId), 8);
@@ -299,11 +303,11 @@ public class DHTReceiverHandler extends SimpleChannelInboundHandler<DatagramPack
         }
     }
 
-    private Map<String, Object> handleFindNodeRequest(BencodingParser.DictBEncodeElement message, InetSocketAddress sender) {
+    private Map<String, Object> handleFindNodeRequest(DictBEncodeElement message, InetSocketAddress sender) {
         //当前正在查询的nodeid
-        byte[] queryingNodeId = BencodingParser.getBytes(message, "id");
+        byte[] queryingNodeId = BEncodeParser.getBytes(message, "id");
         this.addNode(queryingNodeId, sender);
-        byte[] queryId = BencodingParser.getBytes(message, "target");
+        byte[] queryId = BEncodeParser.getBytes(message, "target");
         List<DhtNode> closestNodes = this.dhtManager.getRoutingTable().findClosestNodes(new NodeId(queryId), 8);
         Map<String, Object> map = new HashMap<>();
         map.put("id", dhtManager.getNodeId());
@@ -336,7 +340,7 @@ public class DHTReceiverHandler extends SimpleChannelInboundHandler<DatagramPack
     /**
      * 处理PING请求
      */
-    private Map<String, Object> handlePingRequest(BencodingParser.DictBEncodeElement message, InetSocketAddress sender) {
+    private Map<String, Object> handlePingRequest(DictBEncodeElement message, InetSocketAddress sender) {
         Map<String, Object> map = new HashMap<>();
         map.put("id", dhtManager.getNodeId());
         return map;

@@ -6,10 +6,7 @@ import com.torrent4j.manager.Task;
 import com.torrent4j.manager.TaskManager;
 import com.torrent4j.manager.event.*;
 import com.torrent4j.model.*;
-import com.torrent4j.utils.BitfieldUtils;
-import com.torrent4j.utils.ByteUtils;
-import com.torrent4j.utils.NetUtils;
-import com.torrent4j.utils.PeerMessage;
+import com.torrent4j.utils.*;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
 import io.netty.channel.Channel;
@@ -19,6 +16,7 @@ import lombok.extern.slf4j.Slf4j;
 
 import java.util.Arrays;
 import java.util.BitSet;
+import java.util.List;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 
@@ -26,6 +24,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 public class Peer {
     /**
      * 传输的torrent 的fileid
+     * TODO 所有peer共用同一个bytes,节省内存
      */
     @Getter
     private final byte[] fileNodeId;
@@ -312,16 +311,16 @@ public class Peer {
 
             if (pieceManager.isHaveAll()) {
                 log.info("发送至peer:{},fast扩展消息:have all", getIp());
-                this.channel.write(PeerMessage.createHaveAllMessage());
+                this.channel.write(PeerMessageEncode.createHaveAllMessage());
             }
             if (pieceManager.isHaveNone()) {
                 log.info("发送至peer:{},fast扩展消息:have none", getIp());
-                this.channel.write(PeerMessage.createHaveNoneMessage());
+                this.channel.write(PeerMessageEncode.createHaveNoneMessage());
             }
             isSendFastMessage.set(true);
         }
         if (!isSendBitFieldMessage.get()) {
-            ByteBuf bitfieldMessage = PeerMessage.createBitfieldMessage(pieceManager);
+            ByteBuf bitfieldMessage = PeerMessageEncode.createBitfieldMessage(pieceManager);
             log.info("发送至peer:{},bitfield 消息", getIp());
             this.channel.write(bitfieldMessage);
             isSendBitFieldMessage.set(true);
@@ -330,13 +329,13 @@ public class Peer {
         // 自身有数据则unchoke
         if (this.mySessionInfo.getIsChoked() && pieceManager.getDownloadedPieces().get() > 0) {
             log.info("发送 peer:{} unchoke message", getIp());
-            this.channel.write(PeerMessage.createUnchokeMessage());
+            this.channel.write(PeerMessageEncode.createUnchokeMessage());
             this.mySessionInfo.setIsChoked(false);
         }
         // 对方有没有的数据则发送interested
         if (!this.mySessionInfo.getIsInterested() && isInterested()) {
             log.info("发送 peer :{} interested message", getIp());
-            this.channel.write(PeerMessage.createInterestedMessage());
+            this.channel.write(PeerMessageEncode.createInterestedMessage());
             this.mySessionInfo.setIsInterested(true);
         }
 
@@ -458,6 +457,28 @@ public class Peer {
         TaskManager taskManager = getTask().getTaskManager();
         if (taskManager != null) {
             taskManager.getDhtManager().asyncPing(new DhtNode(getPeerId(), getIp(), port));
+        }
+
+    }
+
+    public void onPexMessage(byte[] payload) {
+        List<PexMessageItem> pexMessageItemList = PeerMessageDecode.decodePexMessage(payload);
+//        for (PexMessageItem pexMessageItem : pexMessageItemList) {
+//            if (pexMessageItem.isDropped()) {
+//                log.info("dropped peer:ip:{},port:{} ", pexMessageItem.getIp(), pexMessageItem.getPort());
+//            }
+//            else{
+//                log.info("new peer:ip:{},port:{} ", pexMessageItem.getIp(), pexMessageItem.getPort());
+//            }
+//        }
+        TaskManager taskManager = getTask().getTaskManager();
+
+        if (taskManager != null) {
+            pexMessageItemList.stream()
+                    .filter(v -> !v.isDropped())
+                    //TODO 判断当前是否加密（优先选择当前配置的加密模式的peer
+                    .forEach(v -> taskManager.getDhtManager()
+                            .addPeer(new Peer(this.fileNodeId, v.getIpBytes(), v.getPortBytes())));
         }
 
     }

@@ -5,7 +5,7 @@ import com.torrent4j.dht.model.Peer;
 import com.torrent4j.dht.model.PeerSessionManager;
 import com.torrent4j.manager.PieceManager;
 import com.torrent4j.utils.ByteUtils;
-import com.torrent4j.utils.PeerMessage;
+import com.torrent4j.utils.PeerMessageEncode;
 import io.netty.buffer.ByteBuf;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.SimpleChannelInboundHandler;
@@ -50,7 +50,7 @@ public class PeerMessageHandler extends SimpleChannelInboundHandler<ByteBuf> {
         //发送metadata扩展信息
         if (PeerSessionManager.isSupportMetadataExtension(ctx.channel())) {
             // 发送metadata扩展信息
-            ctx.write(PeerMessage.createMetadataHandshakeMessage(ctx));
+            ctx.write(PeerMessageEncode.createMetadataHandshakeMessage(ctx));
             metadataHandshakeCount.incrementAndGet();
         }
         Peer peer = PeerSessionManager.getPeer(ctx.channel());
@@ -85,7 +85,7 @@ public class PeerMessageHandler extends SimpleChannelInboundHandler<ByteBuf> {
 
             if ((System.currentTimeMillis() - lastLifeTime) > 60 * 1000) {
                 lastLifeTime = System.currentTimeMillis();
-                ctx.write(PeerMessage.createKeepAliveMessage());
+                ctx.write(PeerMessageEncode.createKeepAliveMessage());
                 log.debug("发送 peer:{}心跳", peer.getIp());
                 isWrite = true;
             }
@@ -95,7 +95,7 @@ public class PeerMessageHandler extends SimpleChannelInboundHandler<ByteBuf> {
             Integer pieceIndex = pieceManager.getOneNotHavePieceIndex(peer);
             if (pieceIndex != null) {
                 log.debug("发送peer :{},have: {}", peer.getIp(), pieceIndex);
-                ctx.write(PeerMessage.createHaveMessage(pieceIndex));
+                ctx.write(PeerMessageEncode.createHaveMessage(pieceIndex));
                 isWrite = true;
             }
 
@@ -356,7 +356,7 @@ public class PeerMessageHandler extends SimpleChannelInboundHandler<ByteBuf> {
                         if (!metadataHandshakeCompleted) {
                             if (PeerSessionManager.isSupportMetadataExtension(ctx.channel())) {
                                 // 发送metadata扩展信息
-                                ctx.write(PeerMessage.createMetadataHandshakeMessage(ctx));
+                                ctx.write(PeerMessageEncode.createMetadataHandshakeMessage(ctx));
                             }
                         }
                         this.checkAndSetStatus(ctx);
@@ -375,7 +375,8 @@ public class PeerMessageHandler extends SimpleChannelInboundHandler<ByteBuf> {
                             this.pushNewRequestPieceMessage(ctx);
                         } else if (Objects.equals(subType, MetadataExtendContants.utPex)) {
                             log.debug("收到utPex消息");
-                            //TODO 处理utPex
+                            // 处理utPex
+                            peer.onPexMessage(data);
                         } else {
                             log.debug("未知metadata消息类型: {}", subType);
                         }

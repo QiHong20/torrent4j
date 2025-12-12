@@ -1,8 +1,7 @@
 package com.torrent4j.utils;
 
+import com.torrent4j.utils.bencode.*;
 import lombok.Data;
-import lombok.Getter;
-import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
 
 import java.io.*;
@@ -14,149 +13,7 @@ import java.util.*;
  * https://www.bittorrent.org/beps/bep_0003.html
  */
 @Slf4j
-public class BencodingParser {
-
-
-    @Data
-    public static class BEncodeElement {
-
-        /**
-         * 数据
-         */
-        protected byte[] data;
-        /**
-         * 多余的字节，某些情况下会用到
-         */
-        protected byte[] restBytes;
-
-        public BEncodeElement(byte[] data) {
-            this.data = data;
-        }
-
-        public boolean equals(Object o) {
-            if (o instanceof String str) {
-                if ((this instanceof StringBEncodeElement stringBEncodeElement)) {
-                    return str.equals(stringBEncodeElement.getString(StandardCharsets.UTF_8));
-                } else {
-                    return false;
-                }
-            } else if (o instanceof Number number) {
-                if ((this instanceof NumberBEncodeElement numberBEncodeElement)) {
-                    return number.equals(numberBEncodeElement.getLong());
-                } else {
-                    return false;
-                }
-            } else if (o instanceof List<?> olist) {
-                if (this instanceof ArrayBEncodeElement arrayBEncodeElement) {
-                    for (int i = 0; i < olist.size(); i++) {
-
-                        if (!arrayBEncodeElement.getList().get(i).equals(olist.get(i))) {
-                            return false;
-                        }
-                    }
-                    return true;
-                } else {
-                    return false;
-                }
-
-            }
-            return super.equals(o);
-
-        }
-
-        /**
-         * 长度
-         */
-        public int getLength() {
-            return data.length;
-        }
-
-
-    }
-
-    /**
-     * 字典
-     */
-    public static class DictBEncodeElement extends BEncodeElement {
-        @Getter
-        @Setter
-        private Map<StringBEncodeElement, BEncodeElement> map;
-        private Map<String, StringBEncodeElement> keyMap;
-
-
-        public DictBEncodeElement(byte[] data, Map<StringBEncodeElement, BEncodeElement> map) {
-            super(data);
-            this.map = map;
-            keyMap = new HashMap<>();
-            for (Map.Entry<StringBEncodeElement, BEncodeElement> entry : map.entrySet()) {
-                keyMap.put(entry.getKey().getString(StandardCharsets.UTF_8), entry.getKey());
-            }
-        }
-
-        public BEncodeElement get(String key) {
-            StringBEncodeElement stringBEncodeElement = keyMap.get(key);
-            return map.get(stringBEncodeElement);
-        }
-
-        public boolean containsKey(String key) {
-            return keyMap.containsKey(key);
-        }
-    }
-
-    /**
-     * 字符串
-     */
-
-    public static class StringBEncodeElement extends BEncodeElement {
-
-        @Getter
-        @Setter
-        private byte[] stringBytes;
-
-        public StringBEncodeElement(byte[] data, byte[] stringBytes) {
-            super(data);
-            this.stringBytes = stringBytes;
-        }
-
-        public String getString(Charset charset) {
-            return new String(stringBytes, charset);
-        }
-    }
-
-    /**
-     * 数组
-     */
-    public static class ArrayBEncodeElement extends BEncodeElement {
-        @Getter
-        @Setter
-        private List<BEncodeElement> list;
-
-        public ArrayBEncodeElement(byte[] data, List<BEncodeElement> list) {
-            super(data);
-            this.list = list;
-        }
-    }
-
-    /**
-     * 数字
-     */
-    public static class NumberBEncodeElement extends BEncodeElement {
-        @Setter
-        private long number;
-
-        public NumberBEncodeElement(byte[] data, long number) {
-            super(data);
-            this.number = number;
-        }
-
-        public long getLong() {
-            return number;
-        }
-
-        public int getInt() {
-            return (int) number;
-        }
-    }
+public class BEncodeParser {
 
 
     //==============================
@@ -552,7 +409,7 @@ public class BencodingParser {
     }
 
     public static Integer getInt(DictBEncodeElement bEncodeElement, String property) {
-        if (bEncodeElement.get(property) instanceof BencodingParser.NumberBEncodeElement numberBEncodeElement) {
+        if (bEncodeElement.get(property) instanceof NumberBEncodeElement numberBEncodeElement) {
             return numberBEncodeElement.getInt();
         } else {
             return 0;
@@ -560,7 +417,7 @@ public class BencodingParser {
     }
 
     public static Long getLong(DictBEncodeElement bEncodeElement, String property) {
-        if (bEncodeElement.get(property) instanceof BencodingParser.NumberBEncodeElement numberBEncodeElement) {
+        if (bEncodeElement.get(property) instanceof NumberBEncodeElement numberBEncodeElement) {
             return numberBEncodeElement.getLong();
         } else {
             return 0L;
@@ -568,7 +425,7 @@ public class BencodingParser {
     }
 
     public static List<BEncodeElement> getList(DictBEncodeElement bEncodeElement, String property) {
-        if (bEncodeElement.get(property) instanceof BencodingParser.ArrayBEncodeElement name) {
+        if (bEncodeElement.get(property) instanceof ArrayBEncodeElement name) {
             return name.getList();
         } else {
             return new ArrayList<>();
@@ -577,7 +434,7 @@ public class BencodingParser {
 
 
     public static byte[] getBytes(DictBEncodeElement bEncodeElement, String property) {
-        if (bEncodeElement.get(property) instanceof BencodingParser.StringBEncodeElement name) {
+        if (bEncodeElement.get(property) instanceof StringBEncodeElement name) {
             return name.getStringBytes();
         } else {
             return null;
@@ -585,7 +442,7 @@ public class BencodingParser {
     }
 
     public static String getString(DictBEncodeElement bEncodeElement, String property, Charset charset) {
-        if (bEncodeElement.get(property) instanceof BencodingParser.StringBEncodeElement name) {
+        if (bEncodeElement.get(property) instanceof StringBEncodeElement name) {
             return name.getString(StandardCharsets.UTF_8);
         } else {
             return null;
@@ -593,7 +450,7 @@ public class BencodingParser {
     }
 
     public static DictBEncodeElement getDict(DictBEncodeElement bEncodeElement, String property) {
-        if (bEncodeElement.get(property) instanceof BencodingParser.DictBEncodeElement dictBEncodeElement) {
+        if (bEncodeElement.get(property) instanceof DictBEncodeElement dictBEncodeElement) {
             return dictBEncodeElement;
         } else {
             return null;
