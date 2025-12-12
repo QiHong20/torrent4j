@@ -2,13 +2,11 @@ package com.torrent4j.handler;
 
 import com.torrent4j.contants.MetadataExtendContants;
 import com.torrent4j.dht.model.Peer;
-import com.torrent4j.dht.model.PeerSessionManager;
 import com.torrent4j.utils.BEncodeParser;
 import com.torrent4j.utils.PeerMessageEncode;
 import com.torrent4j.utils.bencode.BEncodeElement;
 import com.torrent4j.utils.bencode.DictBEncodeElement;
 import io.netty.buffer.ByteBuf;
-import io.netty.channel.Channel;
 import lombok.extern.slf4j.Slf4j;
 
 import java.nio.charset.StandardCharsets;
@@ -37,7 +35,6 @@ public class PeerHandler {
             return;
         }
 
-        Channel channel = peer.getChannel();
 
         int subType = payload[0];
         byte[] data = new byte[payload.length - 1];
@@ -47,12 +44,7 @@ public class PeerHandler {
             case 0:
                 // 保存metadata握手信息
                 this.handleMetadataHandShakeMessage(data);
-                if (!peer.isMetadataHandShakeDone()) {
-                    if (PeerSessionManager.isSupportMetadataExtension(channel)) {
-                        // 发送metadata扩展信息
-                        channel.write(PeerMessageEncode.createMetadataHandshakeMessage(peer));
-                    }
-                }
+
                 this.checkAndSetStatus();
                 break;
 
@@ -62,9 +54,9 @@ public class PeerHandler {
                     List<ByteBuf> byteBufList = this.onMetadataExtendOperationMessage(data);
                     if (byteBufList != null) {
                         for (ByteBuf buf : byteBufList) {
-                            channel.write(buf);
+                            this.write(buf);
                         }
-                        channel.flush();
+                        this.flush();
                     }
                     peer.requestMorePiece();
                 } else if (Objects.equals(subType, MetadataExtendContants.utPex)) {
@@ -79,9 +71,6 @@ public class PeerHandler {
 
     }
 
-    private Channel getChannel() {
-        return peer.getChannel();
-    }
 
     /**
      * 处理接受到的 Metadata 操作请求（请求、数据、reject) <br>
@@ -146,18 +135,14 @@ public class PeerHandler {
 
         log.info("peer:{} 请求metadata piece data，pieceIndex is {}", peer.getIp(), pieceIndex);
         if (peer.getMetadataInfo() == null) {
-            if (peer.getChannel() != null && peer.getChannel().isActive()) {
-                peer.getChannel().writeAndFlush(PeerMessageEncode.createMetadataRejectMessage(peer, pieceIndex));
-            }
+            this.writeAndFlush(PeerMessageEncode.createMetadataRejectMessage(peer, pieceIndex));
             return;
         }
 
 
         byte[] data = peer.getMetadataInfo().getMetadata().getData();
         byte[] pieceData = Arrays.copyOfRange(data, pieceIndex * (16 * 1024), Math.min(((pieceIndex + 1) * (16 * 1024)), data.length));
-        if (peer.getChannel() != null && peer.getChannel().isActive()) {
-            peer.getChannel().writeAndFlush(PeerMessageEncode.createMetadataPieceMessage(peer, pieceIndex, pieceData));
-        }
+        this.writeAndFlush(PeerMessageEncode.createMetadataPieceMessage(peer, pieceIndex, pieceData));
 
 
     }
@@ -198,7 +183,14 @@ public class PeerHandler {
             }
             peer.metadataHandShakeReceived();
         }
+        if (!peer.isMetadataHandShakeDone()) {
+            if (peer.isSupportMetadataExtension()) {
+                // 发送metadata扩展信息
+                this.writeAndFlush(PeerMessageEncode.createMetadataHandshakeMessage(peer));
+            }
+        }
     }
+
 
     /**
      * 检测是否需要修改非阻塞和感兴趣
@@ -215,11 +207,32 @@ public class PeerHandler {
             List<ByteBuf> requestMetadataPieceMessages = peer.getMetadataPieceManager().getRequestMetadataPieceMessages(peer);
 
             for (ByteBuf byteBuf : requestMetadataPieceMessages) {
-                getChannel().write(byteBuf);
+                this.write(byteBuf);
             }
-            getChannel().flush();
+            this.flush();
         }
 
 
+    }
+
+    private void writeAndFlush(ByteBuf data) {
+        if (peer.getChannel() == null || !peer.getChannel().isActive()) {
+            return;
+        }
+        peer.getChannel().writeAndFlush(data);
+    }
+
+    private void write(ByteBuf data) {
+        if (peer.getChannel() == null || !peer.getChannel().isActive()) {
+            return;
+        }
+        peer.getChannel().write(data);
+    }
+
+    private void flush() {
+        if (peer.getChannel() == null || !peer.getChannel().isActive()) {
+            return;
+        }
+        peer.getChannel().flush();
     }
 }
