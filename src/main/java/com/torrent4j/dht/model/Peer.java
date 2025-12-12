@@ -9,7 +9,6 @@ import com.torrent4j.manager.event.*;
 import com.torrent4j.model.*;
 import com.torrent4j.utils.*;
 import io.netty.buffer.ByteBuf;
-import io.netty.buffer.Unpooled;
 import io.netty.channel.Channel;
 import lombok.Getter;
 import lombok.Setter;
@@ -239,7 +238,7 @@ public class Peer {
         this.getTask().emitDownloadData(blockLength);
     }
 
-    private Task getTask() {
+    public Task getTask() {
         return pieceManager.getTask();
     }
 
@@ -456,34 +455,14 @@ public class Peer {
 
     }
 
-    /**
-     * 处理该peer 请求分片消息
-     */
-    public void handleRequestPieceMessage(byte[] payload) {
-        ByteBuf buf = Unpooled.wrappedBuffer(payload);
-        int pieceIndex = buf.readInt();
-        int blockOffset = buf.readInt();
-        int blockLength = buf.readInt();
 
-        log.debug("peer:{},请求分片:{},分片块索引:{},分片块长度:{}", getIp(), pieceIndex, blockOffset, blockLength);
 
-        this.emitEvent(new BlockRequestedByPeerEvent(this, pieceIndex, blockOffset, blockLength));
-        pieceManager.uploadPieceBlockData(this, pieceIndex, blockOffset, blockLength);
-        this.getTask().emitUploadData(blockLength);
-
-    }
 
     private void emitEvent(TorrentEventData event) {
         this.getPieceManager().getTask().emitEvent(event);
     }
 
-    public void onDhtPortMessage(int port) {
-        TaskManager taskManager = getTask().getTaskManager();
-        if (taskManager != null) {
-            taskManager.getDhtManager().asyncPing(new DhtNode(getPeerId(), getIp(), port));
-        }
 
-    }
 
     public void onPexMessage(byte[] payload) {
         List<PexMessageItem> pexMessageItemList = PeerMessageDecode.decodePexMessage(payload);

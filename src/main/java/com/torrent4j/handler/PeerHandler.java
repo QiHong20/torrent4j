@@ -1,14 +1,21 @@
 package com.torrent4j.handler;
 
 import com.torrent4j.contants.MetadataExtendContants;
+import com.torrent4j.dht.model.DhtNode;
 import com.torrent4j.dht.model.Peer;
+import com.torrent4j.manager.TaskManager;
+import com.torrent4j.manager.event.BlockRequestedByPeerEvent;
 import com.torrent4j.utils.BEncodeParser;
+import com.torrent4j.utils.ByteUtils;
 import com.torrent4j.utils.PeerMessageEncode;
 import com.torrent4j.utils.bencode.BEncodeElement;
 import com.torrent4j.utils.bencode.DictBEncodeElement;
 import io.netty.buffer.ByteBuf;
+import io.netty.buffer.Unpooled;
 import lombok.extern.slf4j.Slf4j;
 
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.List;
@@ -234,5 +241,136 @@ public class PeerHandler {
             return;
         }
         peer.getChannel().flush();
+    }
+
+    public void onChokeMessage() {
+        log.debug("收到peer:{} Choke消息,节点阻塞", peer.getIp());
+        peer.getPeerSessionInfo().setIsChoked(true);
+    }
+
+    public void onUnchokeMessage() {
+        log.debug("收到peer:{} Unchoke消息, 节点非阻塞", peer.getIp());
+
+        peer.getPeerSessionInfo().setIsChoked(false);
+        //尝试请求
+        peer.requestMorePiece();
+    }
+
+    public void onInterestedMessage() {
+        log.debug("收到peer:{} Interested消息", peer.getIp());
+        peer.getPeerSessionInfo().setIsInterested(true);
+    }
+
+    public void onNotInterestedMessage() {
+        log.debug("收到peer:{} NotInterested消息", peer.getIp());
+
+        peer.getPeerSessionInfo().setIsInterested(false);
+    }
+
+    public void onHaveMessage(byte[] payload) {
+        int pieceIndex = ByteBuffer.wrap(payload).getInt();
+        log.debug("收到peer:{} Have 消息: {}", peer.getIp(), pieceIndex);
+        peer.markPieceAvailable(pieceIndex);
+        peer.sendInitMessage();
+    }
+
+    public void onBitfieldMessage(byte[] payload) {
+        log.debug("收到peer:{} Bitfield消息", peer.getIp());
+
+        peer.setBitfield(payload);
+        peer.initHavePieces();
+        peer.sendInitMessage();
+    }
+
+    /**
+     * 处理该peer 请求分片消息
+     */
+    public void onRequestMessage(byte[] payload) {
+        log.debug("收到peer:{} request消息", peer.getIp());
+
+        ByteBuf buf = Unpooled.wrappedBuffer(payload);
+        int pieceIndex = buf.readInt();
+        int blockOffset = buf.readInt();
+        int blockLength = buf.readInt();
+
+        log.debug("peer:{},请求分片:{},分片块索引:{},分片块长度:{}", peer.getIp(), pieceIndex, blockOffset, blockLength);
+        this.peer.getTask().emitEvent(new BlockRequestedByPeerEvent(peer, pieceIndex, blockOffset, blockLength));
+        peer.getPieceManager().uploadPieceBlockData(peer, pieceIndex, blockOffset, blockLength);
+        this.peer.getTask().emitUploadData(blockLength);
+    }
+
+    /**
+     * 处理piece消息
+     *
+     * @param payload piece消息负载
+     */
+    public void onPieceMessage(byte[] payload) {
+        log.debug("收到peer:{} piece数据消息", peer.getIp());
+
+        ByteBuffer buffer = ByteBuffer.wrap(payload);
+        //pieceIndex
+        int pieceIndex = buffer.getInt();
+        //block offset
+        int offset = buffer.getInt();
+        byte[] blockData = new byte[payload.length - 8];
+        buffer.get(blockData);
+        peer.onReceivedPieceBlock(pieceIndex, offset / (16 * 1024), payload.length - 8);
+        peer.getPieceManager().onBlockReceived(pieceIndex, offset, blockData);
+        peer.requestMorePiece();
+    }
+
+
+    public void onCancelMessage(byte[] payload) {
+        log.debug("收到peer:{} cancel消息", peer.getIp());
+        //TODO 取消上传队列中的piece
+    }
+
+    public void onDhtPortMessage(byte[] payload) {
+        int port = ByteUtils.bytes2Int(payload) & 0xffff;
+        log.debug("收到peer:{} DhtPort  message:{}", peer.getIp(), port);
+        TaskManager taskManager = peer.getTask().getTaskManager();
+        if (taskManager != null) {
+            taskManager.getDhtManager().asyncPing(new DhtNode(peer.getPeerId(), peer.getIp(), port));
+        }
+
+    }
+
+    public void onSuggestMessage(byte[] payload) {
+        //TODO 提高优先级
+        ByteBuffer buffer = ByteBuffer.wrap(payload)
+                .order(ByteOrder.BIG_ENDIAN);
+        int pieceIndex = buffer.getInt();  // 读取 4 字节 → pieceIndex
+        log.debug("收到peer:{} suggest消息，推荐的pieceIndex:{}", peer.getIp(), pieceIndex);
+        //TODO
+    }
+
+    public void onHaveAllMessage() {
+        log.debug("收到peer:{}Have All消息", peer.getIp());
+        peer.getFastExtendedInfo().setHaveAll(true);
+    }
+
+    public void onHaveNoneMessage() {
+        log.debug("收到peer:{} Have None消息", peer.getIp());
+        peer.getFastExtendedInfo().setHaveNone(true);
+
+    }
+
+    public void onRejectMessage(byte[] payload) {
+        // 1. 封装 ByteBuffer，指定大端序（BT 协议强制）
+        ByteBuffer buffer = ByteBuffer.wrap(payload)
+                .order(ByteOrder.BIG_ENDIAN);
+        int pieceIndex = buffer.getInt();  // 读取 4 字节 → pieceIndex
+        int blockOffset = buffer.getInt();  // 读取 4 字节 → blockIndex（偏移量）
+        int length = buffer.getInt();      // 读取 4 字节 → 块长度
+
+        log.debug("收到peer:{} 拒绝请求 | pieceIndex={}, blockIndex={}, length={}", peer.getIp(), pieceIndex, blockOffset / length, length);
+
+        //TODO
+    }
+
+    public void onAllowFastMessage(byte[] payload) {
+        log.debug("收到peer:{} 允许快速消息", peer.getIp());
+
+        //TODO
     }
 }
