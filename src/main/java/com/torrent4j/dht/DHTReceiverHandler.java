@@ -306,9 +306,10 @@ public class DHTReceiverHandler extends SimpleChannelInboundHandler<DatagramPack
 
     private Map<String, Object> handleFindNodeRequest(DictBEncodeElement message, InetSocketAddress sender) {
         //当前正在查询的nodeid
-        byte[] queryingNodeId = BEncodeParser.getBytes(message, "id");
+        DictBEncodeElement a = BEncodeParser.getDict(message, "a");
+        byte[] queryingNodeId = BEncodeParser.getBytes(a, "id");
         this.addNode(queryingNodeId, sender);
-        byte[] queryId = BEncodeParser.getBytes(message, "target");
+        byte[] queryId = BEncodeParser.getBytes(a, "target");
         List<DhtNode> closestNodes = this.dhtManager.getRoutingTable().findClosestNodes(new NodeId(queryId), 8);
         Map<String, Object> map = new HashMap<>();
         map.put("id", dhtManager.getNodeId());
