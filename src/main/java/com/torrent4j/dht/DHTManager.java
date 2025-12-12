@@ -170,7 +170,8 @@ public class DHTManager {
             }
             try {
                 byte[] transactionId = DhtMessageEncode.getTransactionId();
-                byte[] msg = DhtMessageEncode.buildGetPeersQuery(transactionId, closestNode, target);
+//                byte[] msg = DhtMessageEncode.buildGetPeersQuery(transactionId, closestNode, target);
+                byte[] msg = DhtMessageEncode.buildGetPeersQuery(transactionId, this.getNodeId(), target);
                 ByteBuf byteBuf = Unpooled.wrappedBuffer(msg);
                 cache.put(ByteUtils.bytes2HexString(transactionId), msg);
                 InetSocketAddress address = new InetSocketAddress(closestNode.getIp(), closestNode.getPort());
@@ -237,7 +238,7 @@ public class DHTManager {
     public void findNode(DhtNode dhtNode, byte[] targetId) {
         try {
             byte[] transactionId = DhtMessageEncode.getTransactionId();
-            byte[] findNodeQuery = DhtMessageEncode.buildFindNodeQuery(transactionId, targetId, targetId);
+            byte[] findNodeQuery = DhtMessageEncode.buildFindNodeQuery(transactionId, this.getNodeId(), targetId);
             cache.put(ByteUtils.bytes2HexString(transactionId), findNodeQuery);
             ByteBuf byteBuf = Unpooled.wrappedBuffer(findNodeQuery);
             DatagramPacket packet = new DatagramPacket(byteBuf, new InetSocketAddress(dhtNode.getIp(), dhtNode.getPort()));

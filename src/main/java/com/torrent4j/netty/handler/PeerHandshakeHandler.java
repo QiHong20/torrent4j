@@ -215,7 +215,6 @@ public class PeerHandshakeHandler extends ChannelInboundHandlerAdapter {
     @Override
     public void exceptionCaught(ChannelHandlerContext ctx, Throwable cause) throws Exception {
         log.info("握手处理器异常: {}", cause.getMessage());
-        cause.printStackTrace();
         ctx.close();
     }
 

@@ -27,7 +27,7 @@ public class PeerMessageDecode {
                     byte[] ipBytes = Arrays.copyOfRange(addeds, i, i + 4);
                     byte[] portBytes = Arrays.copyOfRange(addeds, i + 4, i + 6);
                     byte flag = 0;
-                    if (addFlags != null) {
+                    if (addFlags != null&&addFlags.length>0) {
                         flag = addFlags[i / 6];
                     }
                     pexMessageItemList.add(new PexMessageItem(ipBytes, portBytes, false, flag));
@@ -47,7 +47,7 @@ public class PeerMessageDecode {
                     byte[] ipBytes = Arrays.copyOfRange(addeds, i, i + 16);
                     byte[] portBytes = Arrays.copyOfRange(addeds, i + 16, i + 18);
                     byte flag = 0;
-                    if (addFlags != null) {
+                    if (addFlags != null&&addFlags.length>0) {
                         flag = addFlags[i / 18];
                     }
                     pexMessageItemList.add(new PexMessageItem(ipBytes, portBytes, false, flag));

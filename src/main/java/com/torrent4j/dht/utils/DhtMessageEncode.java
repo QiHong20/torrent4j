@@ -34,13 +34,13 @@ public class DhtMessageEncode {
     /**
      * 构建get_peers查询消息
      */
-    public static byte[] buildGetPeersQuery(byte[] transactionId, DhtNode queryingNode, NodeId targetNode) {
+    public static byte[] buildGetPeersQuery(byte[] transactionId, byte[] queryingNode, NodeId targetNode) {
         return BEncodeParser.encode(Map.of(
                 "t", transactionId,
                 "y", "q",
                 "q", "get_peers",
                 "a", Map.of(
-                        "id", queryingNode.getNodeId().getId(),      // 获取者节点ID
+                        "id",queryingNode,      // 获取者节点ID
                         "info_hash", targetNode.getId() // 获取的资源ID
                 )
         ));

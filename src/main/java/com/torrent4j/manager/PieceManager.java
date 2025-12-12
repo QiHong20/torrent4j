@@ -261,13 +261,23 @@ public class PieceManager {
     }
 
     private void checkPiecesFlush() {
-        if ((getMetadataInfo().getPieceCount() - downloadedPieces.intValue()) > 16 && !(completedPieces.size() >= 16)) {
+        List<TorrentFile> files = this.getMetadataInfo().getFiles();
+
+        //大于16块或者最后十六块时，每块都直接写入
+        if (!(
+                //完成数大于16
+                (completedPieces.size() >= 16)
+                        //或最后十六块
+                        || (getMetadataInfo().getPieceCount() - downloadedPieces.intValue() <= 16)
+                        //或者一个文件句柄还没有拿到
+                        || files.stream().noneMatch(v -> v.getRaf() != null)
+        )) {
             return;
+
         }
         List<Piece> pieces = new ArrayList<>();
         completedPieces.drainTo(pieces, 100);
         //将piece批量写入
-        List<TorrentFile> files = this.getMetadataInfo().getFiles();
 
         files.forEach(file -> pieces.forEach(piece -> {
             try {

@@ -64,7 +64,7 @@ public class PeerHandler {
 
                     peer.requestMorePiece();
                 } else if (Objects.equals(subType, MetadataExtendContants.utPex)) {
-                    log.debug("收到utPex消息");
+                    log.debug("收到utPex消息，{}：{}", peer.getIp(), peer.getPort());
                     // 处理utPex
                     peer.onPexMessage(data);
                 } else {
@@ -121,8 +121,10 @@ public class PeerHandler {
         if (peer.getMetadataInfo() != null) {
             //发送请求piece消息
             List<ByteBuf> requestPieceMessages = peer.getPieceManager().getRequestPieceMessages(peer);
-            requestPieceMessages.forEach(this::writeAndFlush);
-            flush();
+            if (requestPieceMessages != null) {
+                requestPieceMessages.forEach(this::writeAndFlush);
+                flush();
+            }
 
 
         }

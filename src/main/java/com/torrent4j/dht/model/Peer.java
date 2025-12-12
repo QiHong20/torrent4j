@@ -455,12 +455,9 @@ public class Peer {
     }
 
 
-
-
     private void emitEvent(TorrentEventData event) {
         this.getPieceManager().getTask().emitEvent(event);
     }
-
 
 
     public void onPexMessage(byte[] payload) {
@@ -526,9 +523,10 @@ public class Peer {
             this.cachedRequestDataList.addAll(requestPieceMessages);
         }
 
-        //如果是估计是最后一次，也直接发送
-        if (this.cachedRequestDataList.size() > 8 ||
-                (!this.cachedRequestDataList.isEmpty() && this.getPieceManager().getMetadataInfo().getPieceCount() - getPieceManager().getDownloadedPieces().get() <= 1)) {
+
+        if (this.cachedRequestDataList.size() > 8
+                //如果是估计是最后一次，也直接发送
+                ||(!this.cachedRequestDataList.isEmpty() && this.getPieceManager().getMetadataInfo().getPieceCount() - getPieceManager().getDownloadedPieces().get() <= 1)) {
 
             this.cachedRequestDataList.forEach(channel::write);
             this.cachedRequestDataList.clear();
