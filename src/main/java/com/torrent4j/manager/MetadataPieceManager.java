@@ -2,6 +2,7 @@ package com.torrent4j.manager;
 
 import com.torrent4j.dht.model.MetadataPieceInfo;
 import com.torrent4j.dht.model.Peer;
+import com.torrent4j.manager.event.MetadataReceivedEvent;
 import com.torrent4j.model.MetadataInfo;
 import com.torrent4j.utils.ByteUtils;
 import com.torrent4j.utils.PeerMessageEncode;
@@ -167,6 +168,7 @@ public class MetadataPieceManager {
 
                 task.setMetadataInfo(new MetadataInfo(bytes));
                 peer.getPieceManager().init();
+                task.emitEvent(new MetadataReceivedEvent(task));
             } else {
                 log.error("Metadata data 校验失败");
                 //TODO 判断是否丢弃重新获取

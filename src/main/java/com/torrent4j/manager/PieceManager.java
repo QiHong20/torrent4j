@@ -5,10 +5,7 @@ import com.google.common.cache.CacheLoader;
 import com.google.common.cache.LoadingCache;
 import com.google.common.cache.Weigher;
 import com.torrent4j.dht.model.Peer;
-import com.torrent4j.manager.event.PieceDownloadedEvent;
-import com.torrent4j.manager.event.PieceVerifiedEvent;
-import com.torrent4j.manager.event.PieceVerifyFailedEvent;
-import com.torrent4j.manager.event.TorrentDownloadProgressEvent;
+import com.torrent4j.manager.event.*;
 import com.torrent4j.model.MetadataInfo;
 import com.torrent4j.model.Piece;
 import com.torrent4j.model.TorrentFile;
@@ -156,8 +153,8 @@ public class PieceManager {
 
         fileOperationSingleThreadPool.submit(() -> {
             try {
+                this.task.emitEvent(new TorrentCheckingEvent(this.task));
                 TorrentUtils.FileVerifyResult fileVerifyResult = TorrentUtils.verifyFile(this.getSavePath(), metadataInfo);
-
                 this.havePieces = fileVerifyResult.getHavePieces();
                 this.downloadedPieces = fileVerifyResult.getDownloadedPieces();
                 this.onlyLog(metadataInfo, fileVerifyResult);
@@ -175,6 +172,7 @@ public class PieceManager {
 
                 //校验完成
                 this.verifyed.set(true);
+                this.task.emitEvent(new TorrentCheckedEvent(this.task));
                 this.task.getPeersConnectionManager().batchOperation(Peer::sendInitMessage);
             } catch (Exception e) {
                 log.error("文件校验异常", e);

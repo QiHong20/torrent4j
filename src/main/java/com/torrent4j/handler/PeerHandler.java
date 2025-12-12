@@ -60,13 +60,8 @@ public class PeerHandler {
             default:
                 //我方的metadata消息类型
                 if (Objects.equals(subType, MetadataExtendContants.utMetadataId)) {
-                    List<ByteBuf> byteBufList = this.onMetadataExtendOperationMessage(data);
-                    if (byteBufList != null) {
-                        for (ByteBuf buf : byteBufList) {
-                            this.write(buf);
-                        }
-                        this.flush();
-                    }
+                     this.onMetadataExtendOperationMessage(data);
+
                     peer.requestMorePiece();
                 } else if (Objects.equals(subType, MetadataExtendContants.utPex)) {
                     log.debug("收到utPex消息");
@@ -87,7 +82,7 @@ public class PeerHandler {
      *
      * @param data 数据Bencode包
      */
-    public List<ByteBuf> onMetadataExtendOperationMessage(byte[] data) {
+    public void onMetadataExtendOperationMessage(byte[] data) {
 
         BEncodeElement decode = BEncodeParser.decode(data);
         if (decode instanceof DictBEncodeElement infoMap) {
@@ -98,13 +93,10 @@ public class PeerHandler {
                 switch (msgType) {
                     // 请求 request
                     case 0 -> this.onMetadataPieceRequestMessage(pieceIndex);
-                    case 1 -> {
-                        return this.onMetadataPieceDataMessage(infoMap, pieceIndex);
-                    }
+                    case 1 -> this.onMetadataPieceDataMessage(infoMap, pieceIndex);
                     case 2 -> {
                         // 拒绝 reject
                         log.info("收到拒绝 Metadata请求: piece: {}，bencode :{}", pieceIndex, new String(data));
-                        return null;
                     }
                     default -> log.info("收到未知的 Metadata请求: {}", decode);
                 }
@@ -114,13 +106,12 @@ public class PeerHandler {
         } else {
             log.info("收到未知的 Metadata请求: {}", decode);
         }
-        return null;
     }
 
     /**
      * 收到metadata pieceData 消息
      */
-    private List<ByteBuf> onMetadataPieceDataMessage(DictBEncodeElement infoMap, Integer pieceIndex) {
+    private void onMetadataPieceDataMessage(DictBEncodeElement infoMap, Integer pieceIndex) {
         //数据 data
         long totalSize = BEncodeParser.getLong(infoMap, "total_size");
         log.info("收到 Metadata piece: piece Index: {},totalSize:{}", pieceIndex, totalSize);
@@ -129,9 +120,11 @@ public class PeerHandler {
         peer.getMetadataPieceManager().onMetadataPieceData(pieceIndex, pieceBytes, peer);
         if (peer.getMetadataInfo() != null) {
             //发送请求piece消息
-            return peer.getPieceManager().getRequestPieceMessages(peer);
-        } else {
-            return null;
+            List<ByteBuf> requestPieceMessages = peer.getPieceManager().getRequestPieceMessages(peer);
+            requestPieceMessages.forEach(this::writeAndFlush);
+            flush();
+
+
         }
     }
 
