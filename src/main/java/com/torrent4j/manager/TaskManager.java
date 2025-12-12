@@ -3,10 +3,12 @@ package com.torrent4j.manager;
 import com.torrent4j.dht.DHTManager;
 import com.torrent4j.model.TorrentHandle;
 import lombok.Getter;
+import lombok.extern.slf4j.Slf4j;
 
 import java.io.File;
 import java.util.concurrent.ConcurrentHashMap;
 
+@Slf4j
 public class TaskManager {
     /**
      * task列表
@@ -73,6 +75,24 @@ public class TaskManager {
 
     public Task getTask(String infoHash) {
         return this.tasks.get(infoHash.toUpperCase());
+    }
+
+    /**
+     * 获取磁力链接信息
+     *
+     * @param url     磁力链接
+     * @param timeout 超时时间
+     */
+    public byte[] fetchMagnet(String url, int timeout) {
+        try {
+
+            //TODO
+            return null;
+        } catch (Exception e) {
+            log.error("fetchMagnet error is ", e);
+            return null;
+        }
+
     }
 
 
