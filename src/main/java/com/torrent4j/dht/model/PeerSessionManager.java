@@ -70,20 +70,6 @@ public class PeerSessionManager {
         peer.setPeerExtendedSupportInfo(new PeerExtendedSupportInfo(extensionsBytes));
     }
 
-    /**
-     * 是否支持metadata扩展 <br>
-     * 参考资料 https://www.bittorrent.org/beps/bep_0010.html
-     *
-     */
-    public static boolean isSupportMetadataExtension(Channel channel) {
-        Peer peer = channel.attr(Keys.SESSION).get();
-        if (peer.getPeerExtendedSupportInfo() == null) {
-            return false;
-        }
-        return peer.getPeerExtendedSupportInfo().getSupportMetadataExtension();
-    }
-
-
 
     public static Peer getPeer(Channel channel) {
         return channel.attr(Keys.SESSION).get();

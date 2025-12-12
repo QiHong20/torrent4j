@@ -33,7 +33,7 @@ public class PeerMessageHandler extends SimpleChannelInboundHandler<ByteBuf> {
         Peer peer = PeerSessionManager.getPeer(ctx.channel());
 
         if (!checkHaveMataData(peer)) {
-            if (!PeerSessionManager.isSupportMetadataExtension(ctx.channel())) {
+            if (!peer.isSupportMetadataExtension()) {
                 log.debug("对方不支持metadata扩展,关闭连接");
                 ctx.close();
             }
@@ -41,7 +41,7 @@ public class PeerMessageHandler extends SimpleChannelInboundHandler<ByteBuf> {
 
 
         //发送metadata扩展信息
-        if (PeerSessionManager.isSupportMetadataExtension(ctx.channel())) {
+        if (peer.isSupportMetadataExtension()) {
             // 发送metadata扩展信息
             ctx.write(PeerMessageEncode.createMetadataHandshakeMessage(peer));
             peer.metadataHandShakeSent();

@@ -567,4 +567,16 @@ public class Peer {
         cachedRequestDataList.addAll(requestPieceMessages);
 
     }
+
+    /**
+     * 是否支持metadata扩展 <br>
+     * 参考资料 https://www.bittorrent.org/beps/bep_0010.html
+     *
+     */
+    public boolean isSupportMetadataExtension() {
+        if (this.getPeerExtendedSupportInfo() == null) {
+            return false;
+        }
+        return this.getPeerExtendedSupportInfo().getSupportMetadataExtension();
+    }
 }
