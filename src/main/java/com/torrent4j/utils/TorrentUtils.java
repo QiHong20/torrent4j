@@ -59,7 +59,7 @@ public class TorrentUtils {
     public static byte[] getPieceData(MetadataInfo metadataInfo, File savePath, int pieceIndex) {
         List<TorrentFile> files = metadataInfo.getFiles();
         // 空 Piece 防御
-        if (pieceIndex <= 0) {
+        if (pieceIndex < 0) {
             return null;
         }
         int pieceLength = metadataInfo.getPieceLength();
