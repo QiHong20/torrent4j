@@ -1,5 +1,6 @@
 package com.torrent4j.utils;
 
+import com.torrent4j.contants.MetadataExtendContants;
 import com.torrent4j.dht.model.Peer;
 import com.torrent4j.dht.model.PeerSessionManager;
 import com.torrent4j.manager.PieceManager;
@@ -21,7 +22,6 @@ public class PeerMessage {
     public static ByteBuf createMetadataHandshakeMessage(ChannelHandlerContext ctx) {
         // -------------------------- 1. 定义扩展握手的核心参数 --------------------------
         // 1.1 自定义 ut_metadata 子类型 ID（建议用 1/2/3，和主流客户端对齐）
-        int utMetadataSubId = 3; // 适配 Transmission 常用的 3，也可动态协商
         // 1.2 客户端版本标识（可选，便于对方识别）
 //        String clientVersion = "jTorrent 0.0.1";
         String clientVersion = "Transmission 4.0.6";
@@ -31,8 +31,8 @@ public class PeerMessage {
         // 遵循 BEP-10 规范：{"m": {"ut_metadata": 子类型ID}, "v": 客户端版本}
         Map<String, Object> handshakeDict = new HashMap<>();
         Map<String, Integer> extMap = new HashMap<>();
-        extMap.put("ut_metadata", utMetadataSubId); // 核心：声明支持 ut_metadata 扩展
-//        extMap.put("ut_pex", 1); // 核心：声明支持 ut_pex 扩展
+        extMap.put("ut_metadata", MetadataExtendContants.utMetadataId); // 核心：声明支持 ut_metadata 扩展
+        extMap.put("ut_pex", MetadataExtendContants.utPex); // 核心：声明支持 ut_pex 扩展
 
         handshakeDict.put("e", 0);
         handshakeDict.put("m", extMap);
@@ -67,7 +67,7 @@ public class PeerMessage {
             // 4.4 写入 Bencode 编码的扩展握手负载
             buf.writeBytes(handshakeBody);
 
-            log.info("Metadata 扩展握手消息发送 | ut_metadata子类型={} | Bencode={}", utMetadataSubId, new String(handshakeBody));
+            log.info("Metadata 扩展握手消息发送 | ut_metadata子类型={} | Bencode={}", MetadataExtendContants.utMetadataId, new String(handshakeBody));
             return buf;
         } catch (Exception e) {
             log.error("构建 Metadata 扩展握手请求失败", e);

@@ -95,16 +95,15 @@ public class PeerHandshakeHandler extends ChannelInboundHandlerAdapter {
         // 保留字节
 
         ByteBuf extensionData = this.createExtensionData(ctx);
-        byte[] bytes = ByteUtils.byteBuf2Bytes(extensionData);
         buf.writeBytes(extensionData);
-
+        extensionData.release();
 
         // Info hash (20字节)
         buf.writeBytes(PeerSessionManager.getInfoHash(ctx.channel()));
 
         // Peer ID (20字节)
         buf.writeBytes(peerId);
-        log.info("发送握手消息: {},保留字节:{}", ByteUtils.bytes2HexString(ByteUtils.byteBuf2Bytes(buf)), ByteUtils.bytes2HexString(bytes));
+        log.info("发送握手消息: {}", ByteUtils.bytes2HexString(ByteUtils.byteBuf2Bytes(buf)));
         return buf;
 
     }

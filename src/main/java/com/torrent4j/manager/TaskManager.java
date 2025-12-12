@@ -22,6 +22,7 @@ public class TaskManager {
     /**
      * DHT实例
      */
+    @Getter
     private final DHTManager dhtManager;
 
     public TaskManager(int port) {
@@ -47,7 +48,7 @@ public class TaskManager {
         String infoHash = getMagnetInfoHash(magnetUrl).toUpperCase();
 
 //        Task task = new Task(infoHash, pieceManager, metadataPieceManager, peersConnectionManager);
-        Task task = new Task(infoHash, savePath);
+        Task task = new Task(this, infoHash, savePath);
         task.initPeerManager(tcpConnectionManager);
         this.tasks.put(infoHash, task);
         task.startFindPeer(this.dhtManager);

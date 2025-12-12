@@ -1,5 +1,6 @@
 package com.torrent4j.handler;
 
+import com.torrent4j.contants.MetadataExtendContants;
 import com.torrent4j.dht.model.Peer;
 import com.torrent4j.dht.model.PeerSessionManager;
 import com.torrent4j.manager.PieceManager;
@@ -296,7 +297,8 @@ public class PeerMessageHandler extends SimpleChannelInboundHandler<ByteBuf> {
             case 9 -> {
 
                 int port = ByteUtils.bytes2Int(payload) & 0xffff;
-                log.debug("收到peer:{}DhtPort  message:{}", peer.getIp(), port);
+                log.debug("收到peer:{} DhtPort  message:{}", peer.getIp(), port);
+                peer.onDhtPortMessage(port);
             }
             //suggest
             //https://www.bittorrent.org/beps/bep_0004.html
@@ -362,7 +364,7 @@ public class PeerMessageHandler extends SimpleChannelInboundHandler<ByteBuf> {
 
                     default:
                         //我方的metadata消息类型
-                        if (Objects.equals(subType, 3)) {
+                        if (Objects.equals(subType, MetadataExtendContants.utMetadataId)) {
                             List<ByteBuf> byteBufList = peer.getMetadataPieceManager().handleReceivedMetadataDataMessage(peer, data);
                             if (byteBufList != null) {
                                 for (ByteBuf buf : byteBufList) {
@@ -371,10 +373,10 @@ public class PeerMessageHandler extends SimpleChannelInboundHandler<ByteBuf> {
                                 ctx.flush();
                             }
                             this.pushNewRequestPieceMessage(ctx);
-                        } /*else if (Objects.equals(subType, peer.getMetadataExtendInfo().getUtPex())) {
+                        } else if (Objects.equals(subType, MetadataExtendContants.utPex)) {
                             log.debug("收到utPex消息");
-                            //处理utPex
-                        } */ else {
+                            //TODO 处理utPex
+                        } else {
                             log.debug("未知metadata消息类型: {}", subType);
                         }
                         break;

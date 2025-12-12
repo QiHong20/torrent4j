@@ -19,6 +19,9 @@ public class KadNode {
     }
 
     public KadNode(byte[] nodeId) {
+        if (nodeId == null || nodeId.length != 20) {
+            throw new IllegalArgumentException("nodeId必须是20字节");
+        }
         this.nodeId = new NodeId(nodeId);
         this.lastSeen = System.currentTimeMillis();
     }

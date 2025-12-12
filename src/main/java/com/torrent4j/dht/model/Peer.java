@@ -3,10 +3,12 @@ package com.torrent4j.dht.model;
 import com.torrent4j.manager.MetadataPieceManager;
 import com.torrent4j.manager.PieceManager;
 import com.torrent4j.manager.Task;
+import com.torrent4j.manager.TaskManager;
 import com.torrent4j.manager.event.*;
 import com.torrent4j.model.*;
 import com.torrent4j.utils.BitfieldUtils;
 import com.torrent4j.utils.ByteUtils;
+import com.torrent4j.utils.NetUtils;
 import com.torrent4j.utils.PeerMessage;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
@@ -15,6 +17,7 @@ import lombok.Getter;
 import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
 
+import java.util.Arrays;
 import java.util.BitSet;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -26,6 +29,10 @@ public class Peer {
      */
     @Getter
     private final byte[] fileNodeId;
+
+    private final byte[] ipBytes;
+
+    private final byte[] portBytes;
     /**
      * 连接的节点的id
      */
@@ -52,16 +59,12 @@ public class Peer {
     @Setter
     private BitSet havePieces;
 
-    @Getter
-    private final String ip;
-    @Getter
-    private final Integer port;
+
     /**
      * TOOD get_peers 会返回一个token 做种时需要
      */
     private String token;
 
-    private final String type; // "IPv4" 或 "IPv6"
     /**
      * 外部传进来的一个pieceManager(每个任务一个块管理器
      */
@@ -151,9 +154,17 @@ public class Peer {
         return this.isMetadataHandShakeDone.get();
     }
 
+    public String getIp() {
+        return NetUtils.convertIp(ipBytes);
+    }
+
+    public Integer getPort() {
+        return NetUtils.convertPort(portBytes);
+    }
+
     public void metadataHandShakeDone() {
         this.isMetadataHandShakeDone.set(true);
-        pieceManager.getTask().emitEvent(new PeerMetadataHandshakeSuccessEvent(this, getTask()));
+        this.getTask().emitEvent(new PeerMetadataHandshakeSuccessEvent(this, getTask()));
     }
 
     public boolean isHandShakeDone() {
@@ -162,7 +173,7 @@ public class Peer {
 
     public void handShakeDone() {
         this.isHandShakeDone.set(true);
-        pieceManager.getTask().emitEvent(new PeerConnectedEvent(this, getTask()));
+        this.getTask().emitEvent(new PeerConnectedEvent(this, getTask()));
 
     }
 
@@ -204,7 +215,7 @@ public class Peer {
     public void onReceivedPieceBlock(int pieceIndex, int blockIndex, int blockLength) {
         pieceBlockRequestTimestampMap.remove((long) pieceIndex << 32 | blockIndex);
         this.emitEvent(new BlockReceivedEvent(this, getTask(), pieceIndex, blockIndex));
-        this.pieceManager.getTask().emitDownloadData(blockLength);
+        this.getTask().emitDownloadData(blockLength);
     }
 
     private Task getTask() {
@@ -222,7 +233,6 @@ public class Peer {
      * 获取该peer剩余能获取的数量（目前设置了16个并发
      */
     public int getRestPieceBlockRequestCount() {
-
         int size = 16 - pieceBlockRequestTimestampMap.size();
         return size > 0 ? size : 0;
     }
@@ -242,45 +252,44 @@ public class Peer {
     //TODO 是否已连接
 
 
-    public Peer(byte[] fileNodeId, String ip, Integer port, String type) {
+    public Peer(byte[] fileNodeId, byte[] ipBytes, byte[] portBytes) {
         this.fileNodeId = fileNodeId;
-        this.ip = ip;
-        this.port = port;
-        this.type = type;
+        this.ipBytes = ipBytes;
+        this.portBytes = portBytes;
     }
+
+    public Peer(byte[] fileNodeId, String ip, int port) {
+        this.fileNodeId = fileNodeId;
+        this.ipBytes = NetUtils.parseIpToBytes(ip);
+        this.portBytes = NetUtils.parsePortToBytes(port);
+    }
+
+    public boolean isIpv4() {
+        return ipBytes.length == 4;
+    }
+
+    public boolean isIpv6() {
+        return ipBytes.length == 16;
+    }
+
 
     public static Peer parse(byte[] nodeData, byte[] infoHashBytes) {
         //ipv4
         if (nodeData.length <= 6) {
-            String ip = String.format("%d.%d.%d.%d",
-                    nodeData[0] & 0xFF, nodeData[1] & 0xFF,
-                    nodeData[2] & 0xFF, nodeData[3] & 0xFF);
-            int port = ((nodeData[4] & 0xFF) << 8) | (nodeData[5] & 0xFF);
-            return new Peer(infoHashBytes, ip, port, "IPv4");
+            return new Peer(infoHashBytes, Arrays.copyOfRange(nodeData, 0, 4), Arrays.copyOfRange(nodeData, 4, 6));
         } else {
-            String ip = String.format("%02x%02x:%02x%02x:%02x%02x:%02x%02x:%02x%02x:%02x%02x:%02x%02x:%02x%02x",
-                    nodeData[0] & 0xFF, nodeData[1] & 0xFF,  // 第一组(16位)
-                    nodeData[2] & 0xFF, nodeData[3] & 0xFF,  // 第二组
-                    nodeData[4] & 0xFF, nodeData[5] & 0xFF,  // 第三组
-                    nodeData[6] & 0xFF, nodeData[7] & 0xFF,  // 第四组
-                    nodeData[8] & 0xFF, nodeData[9] & 0xFF,  // 第五组
-                    nodeData[10] & 0xFF, nodeData[11] & 0xFF,  // 第六组
-                    nodeData[12] & 0xFF, nodeData[13] & 0xFF,  // 第七组
-                    nodeData[14] & 0xFF, nodeData[15] & 0xFF   // 第八组
-            );
-            int port = ((nodeData[16] & 0xFF) << 8) | (nodeData[17] & 0xFF);
-            return new Peer(infoHashBytes, ip, port, "IPv6");
+            return new Peer(infoHashBytes, Arrays.copyOfRange(nodeData, 0, 16), Arrays.copyOfRange(nodeData, 16, 18));
 
         }
     }
 
     public int compareTo(Peer o) {
         //对比ip和port
-        return ip.compareTo(o.getIp()) + port.compareTo(o.getPort());
+        return getIp().compareTo(o.getIp()) + getPort().compareTo(o.getPort());
     }
 
     public String toString() {
-        return String.format("%s:%s,infoHash:%s", ip, port, ByteUtils.bytes2HexString(fileNodeId));
+        return String.format("%s:%s,infoHash:%s", getIp(), getPort(), ByteUtils.bytes2HexString(fileNodeId));
     }
 
     /**
@@ -383,13 +392,15 @@ public class Peer {
 
     /**
      * 标记该节点那个个piece已经完成（可以下载）
-     *TODO  待确认
+     * TODO  待确认
      * haveAll 和bitField 应该只累计一次
+     *
      * @param pieceIndex pieceIndex
      */
     public void markPieceAvailable(int pieceIndex) {
-        log.info("peer:{},标记分片 {} 为可用", ip, pieceIndex);
-        if (!this.fastExtendedInfo.getHaveAll()) {
+        log.info("peer:{},标记分片 {} 为可用", getIp(), pieceIndex);
+
+        if (havePieces != null && !this.fastExtendedInfo.getHaveAll()) {
             havePieces.set(pieceIndex);
             this.pieceManager.onPieceExist(pieceIndex);
         }
@@ -401,13 +412,13 @@ public class Peer {
      * TODO 待确认
      */
     public void onDisconnect() {
-        log.info("peer:{}断开连接", ip);
+        log.info("peer:{}断开连接", getIp());
         for (int i = 0; i < this.pieceManager.getMetadataInfo().getPieceCount(); i++) {
             if (this.havePiece(i) || this.fastExtendedInfo.getHaveAll()) {
                 this.pieceManager.onPieceNotExist(i);
             }
         }
-        this.emitEvent(new PeerDisconnectedEvent(this,getTask()));
+        this.emitEvent(new PeerDisconnectedEvent(this, getTask()));
     }
 
     public boolean havePiece(int index) {
@@ -431,16 +442,24 @@ public class Peer {
         int blockOffset = buf.readInt();
         int blockLength = buf.readInt();
 
-        log.debug("peer:{},请求分片:{},分片块索引:{},分片块长度:{}", ip, pieceIndex, blockOffset, blockLength);
+        log.debug("peer:{},请求分片:{},分片块索引:{},分片块长度:{}", getIp(), pieceIndex, blockOffset, blockLength);
 
         this.emitEvent(new BlockRequestedByPeerEvent(this, pieceIndex, blockOffset, blockLength));
         pieceManager.uploadPieceBlockData(this, pieceIndex, blockOffset, blockLength);
-        this.pieceManager.getTask().emitUploadData(blockLength);
+        this.getTask().emitUploadData(blockLength);
 
     }
 
     private void emitEvent(TorrentEventData event) {
         this.getPieceManager().getTask().emitEvent(event);
+    }
+
+    public void onDhtPortMessage(int port) {
+        TaskManager taskManager = getTask().getTaskManager();
+        if (taskManager != null) {
+            taskManager.getDhtManager().asyncPing(new DhtNode(getPeerId(), getIp(), port));
+        }
+
     }
 
 

@@ -2,100 +2,113 @@ package com.torrent4j.dht.model;
 
 import com.torrent4j.kad.KadNode;
 import com.torrent4j.utils.ByteUtils;
-import lombok.Getter;
+import com.torrent4j.utils.NetUtils;
+import lombok.extern.slf4j.Slf4j;
 
+import java.io.ByteArrayOutputStream;
 import java.net.InetSocketAddress;
 import java.util.Arrays;
 
 /**
  * dht 网络node
  */
+@Slf4j
 public class DhtNode extends KadNode {
-    @Getter
-    private final String ip;
-    @Getter
-    private final int port;
-    @Getter
-    private final String type; // "IPv4" 或 "IPv6"
-
-    private final byte[] nodeData;
+    private final byte[] ipBytes;
+    private final byte[] portBytes;
 
 
-    public DhtNode(byte[] nodeId, String ip, int port, String type, byte[] nodeData) {
+    public DhtNode(byte[] nodeId, String ip, Integer port) {
         super(nodeId);
-        this.ip = ip;
-        this.port = port;
-        this.type = type;
-        this.nodeData = nodeData;
+
+        if (ip == null || ip.isBlank()) {
+            throw new IllegalArgumentException("IP地址不能为空");
+        }
+        if (port == null || port < 0 || port > 65535) {
+            throw new IllegalArgumentException("端口必须在0-65535之间");
+        }
+
+        // 2. 字符串IP转换为byte[]（适配IPv4/IPv6）
+        this.ipBytes = NetUtils.parseIpToBytes(ip);
+
+        // 3. 整数端口转换为2字节byte[]（大端序，网络字节序标准）
+        this.portBytes = NetUtils.parsePortToBytes(port);
+
+    }
+
+    public DhtNode(byte[] nodeId, byte[] ip, byte[] port) {
+        super(nodeId);
+        this.ipBytes = ip;
+        this.portBytes = port;
     }
 
     public byte[] toNodeData() {
-        return nodeData;
+        try {
+            ByteArrayOutputStream bos = new ByteArrayOutputStream();
+            bos.write(nodeId.getId());
+            bos.write(ipBytes);
+            bos.write(portBytes);
+            return bos.toByteArray();
+        } catch (Exception e) {
+            log.error("toNodeData error is ", e);
+            throw new RuntimeException(e);
+        }
+    }
+
+    public boolean isIpv4() {
+        return ipBytes.length == 4;
+    }
+
+    public boolean isIpv6() {
+        return ipBytes.length == 16;
+    }
+
+    public String getIp() {
+        return NetUtils.convertIp(ipBytes);
+
+    }
+
+
+    public Integer getPort() {
+        return ((portBytes[0] & 0xFF) << 8) | (portBytes[1] & 0xFF);
     }
 
     public static DhtNode parse(byte[] nodeIdData, InetSocketAddress sender) {
         return new DhtNode(
                 Arrays.copyOfRange(nodeIdData, 0, 20),
                 sender.getAddress().getHostAddress(),
-                sender.getPort(),
-                "IPv4",
-                nodeIdData
+                sender.getPort()
         );
     }
+
     public static DhtNode parse(byte[] nodeData) {
         if (nodeData.length == 26) {
-            String ip = String.format("%d.%d.%d.%d",
-                    nodeData[20] & 0xFF, nodeData[21] & 0xFF,
-                    nodeData[22] & 0xFF, nodeData[23] & 0xFF);
-            int port = ((nodeData[24] & 0xFF) << 8) | (nodeData[25] & 0xFF);
             return new DhtNode(
                     Arrays.copyOfRange(nodeData, 0, 20),
-                    ip,
-                    port,
-                    "IPv4",
-                    nodeData
+                    Arrays.copyOfRange(nodeData, 20, 24),
+                    Arrays.copyOfRange(nodeData, 24, 26)
             );
         } else {
-            String ip = String.format("%02x%02x:%02x%02x:%02x%02x:%02x%02x:%02x%02x:%02x%02x:%02x%02x:%02x%02x",
-                    nodeData[20] & 0xFF, nodeData[21] & 0xFF,  // 第一组(16位)
-                    nodeData[22] & 0xFF, nodeData[23] & 0xFF,  // 第二组
-                    nodeData[24] & 0xFF, nodeData[25] & 0xFF,  // 第三组
-                    nodeData[26] & 0xFF, nodeData[27] & 0xFF,  // 第四组
-                    nodeData[28] & 0xFF, nodeData[29] & 0xFF,  // 第五组
-                    nodeData[30] & 0xFF, nodeData[31] & 0xFF,  // 第六组
-                    nodeData[32] & 0xFF, nodeData[33] & 0xFF,  // 第七组
-                    nodeData[34] & 0xFF, nodeData[35] & 0xFF   // 第八组
-            );
-            int port = ((nodeData[36] & 0xFF) << 8) | (nodeData[37] & 0xFF);
             return new DhtNode(
                     Arrays.copyOfRange(nodeData, 0, 20),
-                    ip,
-                    port,
-                    "IPv6",
-                    nodeData
+                    Arrays.copyOfRange(nodeData, 20, 36),
+                    Arrays.copyOfRange(nodeData, 36, 38)
             );
         }
     }
 
 
     public InetSocketAddress getAddress() {
-        return new InetSocketAddress(ip, port);
+        return new InetSocketAddress(getIp(), getPort());
     }
 
     public String toString() {
         return "DhtNode{" +
-                " ip='" + ip +
-                ", port=" + port +
-                ", type='" + type +
+                " ip='" + getIp() +
+                ", port=" + getPort() +
                 ", nodeId='0x" + ByteUtils.bytes2HexString(nodeId.getId())
                 + "}";
     }
 
-    public boolean isIpv6() {
-        return "IPv6".equalsIgnoreCase(type);
-    }
 
-    public boolean isIpv4() {
-        return "IPv4".equalsIgnoreCase(type);
-    }
 }

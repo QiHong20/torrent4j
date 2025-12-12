@@ -1,6 +1,5 @@
 package com.torrent4j.manager;
 
-import com.google.common.util.concurrent.AtomicDouble;
 import com.torrent4j.dht.DHTManager;
 import com.torrent4j.dht.model.Peer;
 import com.torrent4j.manager.event.TorrentDownloadSpeedEvent;
@@ -50,7 +49,9 @@ public class Task {
     @Getter
     private PeersConnectionManager peersConnectionManager;
 
-
+    @Setter
+    @Getter
+    private TaskManager taskManager;
 
     /**
      * 单线程池 用于查找peer
@@ -144,6 +145,16 @@ public class Task {
         this.metadataPieceManager = new MetadataPieceManager(this, infoHash, new File(savePath, infoHash + ".torrent"));
         this.infoHash = infoHash;
         this.pieceManager = new PieceManager(this, infoHash, savePath);
+    }
+
+    public Task(TaskManager taskManager, String infoHash, File savePath) {
+        this(infoHash, savePath);
+        this.taskManager = taskManager;
+    }
+
+    public Task(TaskManager taskManager, File torrentFile, File savePath) {
+        this(torrentFile, savePath);
+        this.taskManager = taskManager;
     }
 
     public Task(File torrentFile, File savePath) {
