@@ -97,6 +97,8 @@ public class PeersConnectionManager {
                         task.emitEvent(new PeerTcpConnectedEvent(finalPeer, task));
                         log.info("成功连接到peer: {}", finalPeer);
                     } else {
+                        //TODO
+                        this.peerMap.remove(finalPeer.hashCode());
                         log.info("连接peer失败: {}, 原因: {}", finalPeer, future.cause().getMessage());
                     }
                 });
