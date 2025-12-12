@@ -1,0 +1,201 @@
+package com.torrent4j.handler;
+
+import com.torrent4j.contants.MetadataExtendContants;
+import com.torrent4j.dht.model.Peer;
+import com.torrent4j.dht.model.PeerSessionManager;
+import com.torrent4j.utils.BEncodeParser;
+import com.torrent4j.utils.PeerMessageEncode;
+import com.torrent4j.utils.bencode.BEncodeElement;
+import com.torrent4j.utils.bencode.DictBEncodeElement;
+import io.netty.buffer.ByteBuf;
+import io.netty.channel.Channel;
+import lombok.extern.slf4j.Slf4j;
+
+import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.Objects;
+
+@Slf4j
+public class PeerHandler {
+    private final Peer peer;
+
+    public PeerHandler(Peer peer) {
+        this.peer = peer;
+    }
+
+
+    /**
+     * 扩展协议消息
+     * 扩展协议 metadata
+     * 参考资料https://www.bittorrent.org/beps/bep_0010.html
+     *
+     * @param payload subType 后面的具体数据
+     */
+    public void onMetadataRequestMessage(byte[] payload) {
+        if (peer.getChannel() == null || !peer.getChannel().isActive()) {
+            return;
+        }
+
+        Channel channel = peer.getChannel();
+
+        int subType = payload[0];
+        byte[] data = new byte[payload.length - 1];
+        System.arraycopy(payload, 1, data, 0, data.length);
+        switch (subType) {
+            // 0 = 扩展握手
+            case 0:
+
+                // 保存metadata握手信息
+                handleMetadataHandShakeMessage(data);
+                if (!peer.isMetadataHandShakeDone()) {
+                    if (PeerSessionManager.isSupportMetadataExtension(channel)) {
+                        // 发送metadata扩展信息
+                        channel.write(PeerMessageEncode.createMetadataHandshakeMessage(peer));
+                    }
+                }
+                this.checkAndSetStatus();
+                break;
+
+            default:
+                //我方的metadata消息类型
+                if (Objects.equals(subType, MetadataExtendContants.utMetadataId)) {
+                    List<ByteBuf> byteBufList = handleReceivedMetadataDataMessage(peer, data);
+                    if (byteBufList != null) {
+                        for (ByteBuf buf : byteBufList) {
+                            channel.write(buf);
+                        }
+                        channel.flush();
+                    }
+                    peer.requestMorePiece();
+                } else if (Objects.equals(subType, MetadataExtendContants.utPex)) {
+                    log.debug("收到utPex消息");
+                    // 处理utPex
+                    peer.onPexMessage(data);
+                } else {
+                    log.debug("未知metadata消息类型: {}", subType);
+                }
+                break;
+        }
+
+    }
+
+    private Channel getChannel() {
+        return peer.getChannel();
+    }
+
+    /**
+     * 处理接受到的 Metadata 请求（请求、数据、reject) <br>
+     * metadata 获取到后 metadatainfo !=null
+     *
+     * @param peer 发来数据的peer
+     * @param data 数据Bencode包
+     */
+    public List<ByteBuf> handleReceivedMetadataDataMessage(Peer peer, byte[] data) {
+
+        BEncodeElement decode = BEncodeParser.decode(data);
+        if (decode instanceof DictBEncodeElement infoMap) {
+            if (infoMap.containsKey("msg_type")) {
+                Integer msgType = BEncodeParser.getInt(infoMap, "msg_type");
+                Integer pieceIndex = BEncodeParser.getInt(infoMap, "piece");
+                //参考资料https://www.bittorrent.org/beps/bep_0009.html
+                switch (msgType) {
+                    case 0 -> {
+                        // 请求 request
+                        peer.getPeerHandler().onMetadataRequestMessage(data);
+                        return null;
+                    }
+                    case 1 -> {
+                        //数据 data
+                        long totalSize = BEncodeParser.getLong(infoMap, "total_size");
+                        log.info("收到 Metadata piece: piece Index: {},totalSize:{}", pieceIndex, totalSize);
+                        byte[] pieceBytes = infoMap.getRestBytes();
+                        //缓存分片数据
+                        peer.getMetadataPieceManager().onMetadataPieceData(pieceIndex, pieceBytes, peer);
+                        if (peer.getMetadataInfo() != null) {
+                            //发送请求piece消息
+                            return peer.getPieceManager().getRequestPieceMessages(peer);
+                        } else {
+                            return null;
+                        }
+
+
+                    }
+                    case 2 -> {
+                        // 拒绝 reject
+                        log.info("收到拒绝 Metadata请求: piece: {}，bencode :{}", pieceIndex, new String(data));
+                        return null;
+                    }
+                    default -> log.info("收到未知的 Metadata请求: {}", decode);
+                }
+            } else {
+                log.info("收到未知的 Metadata请求: {}", decode);
+            }
+        } else {
+            log.info("收到未知的 Metadata请求: {}", decode);
+        }
+        return null;
+    }
+
+    /**
+     * 处理Metadata握手消息
+     *
+     * @param data subType后面的具体数据块
+     */
+    private void handleMetadataHandShakeMessage(byte[] data) {
+        BEncodeElement decode = BEncodeParser.decode(data);
+        log.info("收到Metadata消息: ");
+
+        // peer的metadata信息保存
+        if (decode instanceof DictBEncodeElement dictBEncodeElement) {
+
+
+            Integer e = BEncodeParser.getInt(dictBEncodeElement, "e");
+            peer.getMetadataExtendInfo().setE(e);
+            log.info("peer 加密类型={}", e);
+
+            peer.getMetadataExtendInfo().setV(BEncodeParser.getString(dictBEncodeElement, "v", StandardCharsets.UTF_8));
+            log.info("peer v={}", peer.getMetadataExtendInfo().getV());
+            peer.getMetadataExtendInfo().setMetadataSize(BEncodeParser.getInt(dictBEncodeElement, "metadata_size"));
+
+            log.info("peer metadata_size={}", peer.getMetadataExtendInfo().getMetadataSize());
+
+            peer.getMetadataExtendInfo().setReqq(BEncodeParser.getInt(dictBEncodeElement, "reqq"));
+            log.info("peer reqq={}", peer.getMetadataExtendInfo().getReqq());
+
+            if (dictBEncodeElement.get("m") instanceof DictBEncodeElement mDictBEncodeElement) {
+
+                peer.getMetadataExtendInfo().setUtMetadata(BEncodeParser.getInt(mDictBEncodeElement, "ut_metadata"));
+                log.info("peer utMetadata={}", peer.getMetadataExtendInfo().getUtMetadata());
+
+                peer.getMetadataExtendInfo().setUtPex(BEncodeParser.getInt(mDictBEncodeElement, "ut_pex"));
+                log.info("peer utPex={}", peer.getMetadataExtendInfo().getUtPex());
+            }
+            peer.metadataHandShakeReceived();
+        }
+    }
+
+    /**
+     * 检测是否需要修改非阻塞和感兴趣
+     */
+    private void checkAndSetStatus() {
+
+        if (!peer.isMetadataHandShakeDone()) {
+            return;
+        }
+
+        peer.sendInitMessage();
+
+
+        if (peer.getMetadataInfo() == null) {
+
+            List<ByteBuf> requestMetadataPieceMessages = peer.getMetadataPieceManager().getRequestMetadataPieceMessages(peer);
+
+            for (ByteBuf byteBuf : requestMetadataPieceMessages) {
+                getChannel().write(byteBuf);
+            }
+            getChannel().flush();
+        }
+
+
+    }
+}

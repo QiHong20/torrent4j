@@ -1,6 +1,5 @@
-package com.torrent4j.handler;
+package com.torrent4j.netty.handler;
 
-import com.torrent4j.contants.MetadataExtendContants;
 import com.torrent4j.dht.model.Peer;
 import com.torrent4j.dht.model.PeerSessionManager;
 import com.torrent4j.manager.PieceManager;
@@ -14,11 +13,8 @@ import lombok.extern.slf4j.Slf4j;
 
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
-import java.util.ArrayList;
 import java.util.List;
-import java.util.Objects;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * 消息处理 <br>
@@ -28,18 +24,15 @@ import java.util.concurrent.atomic.AtomicInteger;
 @Slf4j
 public class PeerMessageHandler extends SimpleChannelInboundHandler<ByteBuf> {
 
-    private final AtomicInteger metadataHandshakeCount = new AtomicInteger(0);
-
-    private boolean metadataHandshakeCompleted = false;
 
     private long lastLifeTime = System.currentTimeMillis();
-    // 缓存请求数据
-    private List<ByteBuf> cachedRequestDataList = new ArrayList<>();
 
     @Override
     public void handlerAdded(ChannelHandlerContext ctx) throws Exception {
         // 检查是否有metadata没有则先请求metadata数据
-        if (!checkHaveMataData()) {
+        Peer peer = PeerSessionManager.getPeer(ctx.channel());
+
+        if (!checkHaveMataData(peer)) {
             if (!PeerSessionManager.isSupportMetadataExtension(ctx.channel())) {
                 log.debug("对方不支持metadata扩展,关闭连接");
                 ctx.close();
@@ -50,10 +43,9 @@ public class PeerMessageHandler extends SimpleChannelInboundHandler<ByteBuf> {
         //发送metadata扩展信息
         if (PeerSessionManager.isSupportMetadataExtension(ctx.channel())) {
             // 发送metadata扩展信息
-            ctx.write(PeerMessageEncode.createMetadataHandshakeMessage(ctx));
-            metadataHandshakeCount.incrementAndGet();
+            ctx.write(PeerMessageEncode.createMetadataHandshakeMessage(peer));
+            peer.metadataHandShakeSent();
         }
-        Peer peer = PeerSessionManager.getPeer(ctx.channel());
         peer.sendInitMessage();
 
 
@@ -103,11 +95,8 @@ public class PeerMessageHandler extends SimpleChannelInboundHandler<ByteBuf> {
 
             peer.checkPieceBlockRequestTimeout();
             List<ByteBuf> requestPieceMessages = peer.getPieceManager().getRequestPieceMessages(peer);
-            if (requestPieceMessages != null) {
-                cachedRequestDataList.addAll(requestPieceMessages);
-            }
-
-            boolean pushed = PeerMessageHandler.this.pushNewRequestPieceMessage(ctx);
+            peer.addRequestData(requestPieceMessages);
+            boolean pushed = peer.requestMorePiece();
 
 
             if (!pushed && isWrite) {
@@ -120,48 +109,17 @@ public class PeerMessageHandler extends SimpleChannelInboundHandler<ByteBuf> {
         PeerSessionManager.setTimer(ctx.channel(), timer);
     }
 
-    /**
-     * 检测是否需要修改非阻塞和感兴趣
-     */
-    private void checkAndSetStatus(ChannelHandlerContext ctx) {
-        if (!(metadataHandshakeCount.incrementAndGet() >= 2)) {
-            return;
-        }
-        Peer peer = PeerSessionManager.getPeer(ctx.channel());
-
-        metadataHandshakeCompleted = true;
-        peer.metadataHandShakeDone();
-
-
-        peer.sendInitMessage();
-
-
-        if (peer.getMetaInfo() == null) {
-
-            List<ByteBuf> requestMetadataPieceMessages = peer.getMetadataPieceManager().getRequestMetadataPieceMessages(peer);
-
-            for (ByteBuf byteBuf : requestMetadataPieceMessages) {
-                ctx.write(byteBuf);
-            }
-            ctx.flush();
-        }
-
-
-    }
-
 
     /**
      * 是否已有 metadata
-     *
-     * @return
      */
-    private boolean checkHaveMataData() {
-        return false;
+    private boolean checkHaveMataData(Peer peer) {
+        return peer.getMetadataInfo() != null;
     }
 
 
     @Override
-    protected void channelRead0(ChannelHandlerContext ctx, ByteBuf buf) throws Exception {
+    protected void channelRead0(ChannelHandlerContext ctx, ByteBuf buf) {
         // 处理消息 消息从4字节开始
         //All later integers sent in the protocol are encoded as four bytes big-endian.
         //https://www.bittorrent.org/beps/bep_0003.html
@@ -247,7 +205,7 @@ public class PeerMessageHandler extends SimpleChannelInboundHandler<ByteBuf> {
 
 
                 //尝试请求
-                this.pushNewRequestPieceMessage(ctx);
+                peer.requestMorePiece();
 
             }
             // interested
@@ -285,7 +243,7 @@ public class PeerMessageHandler extends SimpleChannelInboundHandler<ByteBuf> {
             case 7 -> {
                 log.debug("收到peer:{} piece数据消息", peer.getIp());
                 this.handlePieceMessage(ctx, payload);
-                this.pushNewRequestPieceMessage(ctx);
+                peer.requestMorePiece();
             }
             //cancel 8
             case 8 -> {
@@ -303,7 +261,6 @@ public class PeerMessageHandler extends SimpleChannelInboundHandler<ByteBuf> {
             //suggest
             //https://www.bittorrent.org/beps/bep_0004.html
             case 13 -> {
-
                 ByteBuffer buffer = ByteBuffer.wrap(payload)
                         .order(ByteOrder.BIG_ENDIAN);
                 int pieceIndex = buffer.getInt();  // 读取 4 字节 → pieceIndex
@@ -341,50 +298,9 @@ public class PeerMessageHandler extends SimpleChannelInboundHandler<ByteBuf> {
                 log.debug("收到peer:{} 允许快速消息", peer.getIp());
             }
 
-
-            case 20 -> {
-                //扩展协议 metadata
-                //参考资料https://www.bittorrent.org/beps/bep_0010.html
-                int subType = payload[0];
-                byte[] data = new byte[payload.length - 1];
-                System.arraycopy(payload, 1, data, 0, data.length);
-                switch (subType) {
-                    // 0 = 扩展握手
-                    case 0:
-                        // 保存metadata握手信息
-                        PeerSessionManager.handleMetadataHandShake(ctx.channel(), data);
-                        if (!metadataHandshakeCompleted) {
-                            if (PeerSessionManager.isSupportMetadataExtension(ctx.channel())) {
-                                // 发送metadata扩展信息
-                                ctx.write(PeerMessageEncode.createMetadataHandshakeMessage(ctx));
-                            }
-                        }
-                        this.checkAndSetStatus(ctx);
-                        break;
-
-                    default:
-                        //我方的metadata消息类型
-                        if (Objects.equals(subType, MetadataExtendContants.utMetadataId)) {
-                            List<ByteBuf> byteBufList = peer.getMetadataPieceManager().handleReceivedMetadataDataMessage(peer, data);
-                            if (byteBufList != null) {
-                                for (ByteBuf buf : byteBufList) {
-                                    ctx.write(buf);
-                                }
-                                ctx.flush();
-                            }
-                            this.pushNewRequestPieceMessage(ctx);
-                        } else if (Objects.equals(subType, MetadataExtendContants.utPex)) {
-                            log.debug("收到utPex消息");
-                            // 处理utPex
-                            peer.onPexMessage(data);
-                        } else {
-                            log.debug("未知metadata消息类型: {}", subType);
-                        }
-                        break;
-                }
-
-
-            }
+            //扩展协议 metadata
+            //参考资料https://www.bittorrent.org/beps/bep_0010.html
+            case 20 -> peer.getPeerHandler().onMetadataRequestMessage(payload);
 
             default -> {
                 log.debug("未知消息类型: {}", messageType);
@@ -438,28 +354,6 @@ public class PeerMessageHandler extends SimpleChannelInboundHandler<ByteBuf> {
         peer.getPieceManager().onBlockReceived(pieceIndex, offset, blockData);
 
 
-    }
-
-    /**
-     *
-     * @return 是否push（flush
-     */
-    private boolean pushNewRequestPieceMessage(ChannelHandlerContext ctx) {
-        //尝试请求
-        Peer peer = PeerSessionManager.getPeer(ctx.channel());
-        List<ByteBuf> requestPieceMessages = peer.getPieceManager().getRequestPieceMessages(peer);
-        if (requestPieceMessages != null) {
-            this.cachedRequestDataList.addAll(requestPieceMessages);
-        }
-        //如果是估计是最后一次，也直接发送
-        if (this.cachedRequestDataList.size() > 8 || (!this.cachedRequestDataList.isEmpty() && peer.getPieceManager().getMetadataInfo().getPieceCount() - peer.getPieceManager().getDownloadedPieces().get() <= 1)) {
-
-            this.cachedRequestDataList.forEach(ctx::write);
-            this.cachedRequestDataList.clear();
-            ctx.flush();
-            return true;
-        }
-        return false;
     }
 
 

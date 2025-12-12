@@ -3,12 +3,9 @@ package com.torrent4j.manager;
 import com.torrent4j.dht.model.MetadataPieceInfo;
 import com.torrent4j.dht.model.Peer;
 import com.torrent4j.model.MetadataInfo;
-import com.torrent4j.utils.BEncodeParser;
 import com.torrent4j.utils.ByteUtils;
 import com.torrent4j.utils.PeerMessageEncode;
 import com.torrent4j.utils.TorrentUtils;
-import com.torrent4j.utils.bencode.BEncodeElement;
-import com.torrent4j.utils.bencode.DictBEncodeElement;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
 import lombok.Getter;
@@ -28,6 +25,7 @@ public class MetadataPieceManager {
     /**
      * metadata文件保存位置
      */
+    @Getter
     private final File savePath;
     /**
      * metainfo大小
@@ -156,7 +154,7 @@ public class MetadataPieceManager {
      * 保存piece 数据
      */
 
-    private synchronized void saveMetadataPieceData(Integer pieceIndex, byte[] pieceData, Peer peer) {
+    public synchronized void onMetadataPieceData(Integer pieceIndex, byte[] pieceData, Peer peer) {
         if (this.haveMetadata.get()) {
             return;
         }
@@ -193,57 +191,7 @@ public class MetadataPieceManager {
     }
 
 
-    /**
-     * 处理接受到的 Metadata 请求（请求、数据、reject) <br>
-     * metadata 获取到后 metadatainfo !=null
-     *
-     * @param peer 发来数据的peer
-     * @param data 数据Bencode包
-     */
-    public List<ByteBuf> handleReceivedMetadataDataMessage(Peer peer, byte[] data) {
-        BEncodeElement decode = BEncodeParser.decode(data);
-        if (decode instanceof DictBEncodeElement infoMap) {
-            if (infoMap.containsKey("msg_type")) {
-                Integer msgType = BEncodeParser.getInt(infoMap, "msg_type");
-                Integer pieceIndex = BEncodeParser.getInt(infoMap, "piece");
-                //参考资料https://www.bittorrent.org/beps/bep_0009.html
-                switch (msgType) {
-                    case 0 -> {
-                        //TODO 请求 request
-                        //判断是否要返回数据，不返回在返回空，或者reject数据包
-                        return null;
-                    }
-                    case 1 -> {
-                        //数据 data
-                        long totalSize = BEncodeParser.getLong(infoMap, "total_size");
-                        log.info("收到 Metadata piece: piece Index: {},totalSize:{}", pieceIndex, totalSize);
-                        byte[] pieceBytes = infoMap.getRestBytes();
-                        //缓存分片数据
-                        this.saveMetadataPieceData(pieceIndex, pieceBytes, peer);
-                        if (this.getMetadataInfo() != null) {
-                            //发送请求piece消息
-                            return peer.getPieceManager().getRequestPieceMessages(peer);
-                        } else {
-                            return null;
-                        }
 
-
-                    }
-                    case 2 -> {
-                        // 拒绝 reject
-                        log.info("收到拒绝 Metadata请求: piece: {}，bencode :{}", pieceIndex, new String(data));
-                        return null;
-                    }
-                    default -> log.info("收到未知的 Metadata请求: {}", decode);
-                }
-            } else {
-                log.info("收到未知的 Metadata请求: {}", decode);
-            }
-        } else {
-            log.info("收到未知的 Metadata请求: {}", decode);
-        }
-        return null;
-    }
 
 
 }

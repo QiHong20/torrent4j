@@ -1,4 +1,4 @@
-package com.torrent4j.handler;
+package com.torrent4j.netty.handler;
 
 import com.torrent4j.dht.model.Peer;
 import com.torrent4j.dht.model.PeerSessionManager;

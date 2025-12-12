@@ -1,5 +1,6 @@
 package com.torrent4j.dht.model;
 
+import com.torrent4j.handler.PeerHandler;
 import com.torrent4j.manager.MetadataPieceManager;
 import com.torrent4j.manager.PieceManager;
 import com.torrent4j.manager.Task;
@@ -14,6 +15,7 @@ import lombok.Getter;
 import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.BitSet;
 import java.util.List;
@@ -139,9 +141,10 @@ public class Peer {
      */
     private final AtomicBoolean isHandShakeDone = new AtomicBoolean(false);
     /**
-     * 是否metadata扩展握手已完成
+     * 是否已发送metadata握手信息
      */
-    private final AtomicBoolean isMetadataHandShakeDone = new AtomicBoolean(false);
+    private final AtomicBoolean isMetadataHandShakeSent = new AtomicBoolean(false);
+    private final AtomicBoolean isMetadataHandShakeReceived = new AtomicBoolean(false);
 
     /**
      * bitfield 一般为空，只有在metadataInfo不存在时，会临时缓存在peer节点中
@@ -149,8 +152,17 @@ public class Peer {
     @Setter
     private byte[] bitfield;
 
+    @Getter
+    private final PeerHandler peerHandler;
+
+    /**
+     * 缓存请求数据
+     */
+    private List<ByteBuf> cachedRequestDataList = new ArrayList<>();
+
+
     public boolean isMetadataHandShakeDone() {
-        return this.isMetadataHandShakeDone.get();
+        return this.isMetadataHandShakeSent.get() && this.isMetadataHandShakeReceived.get();
     }
 
     public String getIp() {
@@ -161,9 +173,19 @@ public class Peer {
         return NetUtils.convertPort(portBytes);
     }
 
-    public void metadataHandShakeDone() {
-        this.isMetadataHandShakeDone.set(true);
-        this.getTask().emitEvent(new PeerMetadataHandshakeSuccessEvent(this, getTask()));
+    public void metadataHandShakeSent() {
+        this.isMetadataHandShakeSent.set(true);
+        if (isMetadataHandShakeDone()) {
+            this.getTask().emitEvent(new PeerMetadataHandshakeSuccessEvent(this, getTask()));
+
+        }
+    }
+
+    public void metadataHandShakeReceived() {
+        this.isMetadataHandShakeReceived.set(true);
+        if (isMetadataHandShakeDone()) {
+            this.getTask().emitEvent(new PeerMetadataHandshakeSuccessEvent(this, getTask()));
+        }
     }
 
     public boolean isHandShakeDone() {
@@ -236,7 +258,7 @@ public class Peer {
         return size > 0 ? size : 0;
     }
 
-    public MetadataInfo getMetaInfo() {
+    public MetadataInfo getMetadataInfo() {
         if (metadataPieceManager != null && metadataPieceManager.getMetadataInfo() != null) {
             return metadataPieceManager.getMetadataInfo();
         }
@@ -255,12 +277,14 @@ public class Peer {
         this.fileNodeId = fileNodeId;
         this.ipBytes = ipBytes;
         this.portBytes = portBytes;
+        this.peerHandler = new PeerHandler(this);
     }
 
     public Peer(byte[] fileNodeId, String ip, int port) {
         this.fileNodeId = fileNodeId;
         this.ipBytes = NetUtils.parseIpToBytes(ip);
         this.portBytes = NetUtils.parsePortToBytes(port);
+        this.peerHandler = new PeerHandler(this);
     }
 
     public boolean isIpv4() {
@@ -484,7 +508,7 @@ public class Peer {
     }
 
 
-//TODO    /**
+    //TODO    /**
 //     * ：判断 Peer 是否有机会 Unchoke 本端（避免对永久 Choke 的 Peer 发送 Interested）
 //     * @return true=Peer 可能 Unchoke 本端，false=Peer 已 Choke 且无交互价值
 //     */
@@ -505,4 +529,42 @@ public class Peer {
 //        return false;
 //    }
 
+
+    /**
+     *
+     * 请求更多的piece
+     *
+     * @return 是否push（flush
+     */
+    public boolean requestMorePiece() {
+
+        if (this.getChannel() == null || !this.getChannel().isActive()) {
+            return false;
+        }
+
+        //尝试请求
+        List<ByteBuf> requestPieceMessages = this.getPieceManager().getRequestPieceMessages(this);
+        if (requestPieceMessages != null) {
+            this.cachedRequestDataList.addAll(requestPieceMessages);
+        }
+
+        //如果是估计是最后一次，也直接发送
+        if (this.cachedRequestDataList.size() > 8 ||
+                (!this.cachedRequestDataList.isEmpty() && this.getPieceManager().getMetadataInfo().getPieceCount() - getPieceManager().getDownloadedPieces().get() <= 1)) {
+
+            this.cachedRequestDataList.forEach(channel::write);
+            this.cachedRequestDataList.clear();
+            channel.flush();
+            return true;
+        }
+        return false;
+    }
+
+    public void addRequestData(List<ByteBuf> requestPieceMessages) {
+        if (requestPieceMessages == null) {
+            return;
+        }
+        cachedRequestDataList.addAll(requestPieceMessages);
+
+    }
 }

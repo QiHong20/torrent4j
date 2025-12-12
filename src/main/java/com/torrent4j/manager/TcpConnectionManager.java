@@ -1,6 +1,6 @@
 package com.torrent4j.manager;
 
-import com.torrent4j.handler.PeerHandshakeHandler;
+import com.torrent4j.netty.handler.PeerHandshakeHandler;
 import io.netty.bootstrap.Bootstrap;
 import io.netty.bootstrap.ServerBootstrap;
 import io.netty.channel.*;

@@ -2,12 +2,10 @@ package com.torrent4j.utils;
 
 import com.torrent4j.contants.MetadataExtendContants;
 import com.torrent4j.dht.model.Peer;
-import com.torrent4j.dht.model.PeerSessionManager;
 import com.torrent4j.manager.PieceManager;
 import com.torrent4j.model.MetadataInfo;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
-import io.netty.channel.ChannelHandlerContext;
 import lombok.extern.slf4j.Slf4j;
 
 import java.nio.charset.StandardCharsets;
@@ -19,7 +17,7 @@ public class PeerMessageEncode {
     /**
      * 创建metadata扩展信息握手请求
      */
-    public static ByteBuf createMetadataHandshakeMessage(ChannelHandlerContext ctx) {
+    public static ByteBuf createMetadataHandshakeMessage(Peer peer) {
         // -------------------------- 1. 定义扩展握手的核心参数 --------------------------
         // 1.1 自定义 ut_metadata 子类型 ID（建议用 1/2/3，和主流客户端对齐）
         // 1.2 客户端版本标识（可选，便于对方识别）
@@ -46,8 +44,7 @@ public class PeerMessageEncode {
 //        handshakeDict.put("yourip", new byte[]{(byte) 192, (byte) 168,3,53});
 
         // 如果有metadata，则添加metadataSize
-        Peer peer = PeerSessionManager.getPeer((ctx.channel()));
-        MetadataInfo metaInfo = peer.getMetaInfo();
+        MetadataInfo metaInfo = peer.getMetadataInfo();
         if (metaInfo != null) {
             handshakeDict.put("metadata_size", metaInfo.getMetadataSize());
         }
