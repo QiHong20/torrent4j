@@ -2,7 +2,7 @@ package com.torrent4j.server;
 
 import com.torrent4j.dht.DhtMessageHandler;
 import com.torrent4j.manager.TaskManager;
-import com.torrent4j.utp.handler.UtpMessageHandler;
+import com.torrent4j.utp.handler.UtpPeerMessageHandler;
 import io.netty.bootstrap.Bootstrap;
 import io.netty.channel.*;
 import io.netty.channel.nio.NioIoHandler;
@@ -58,9 +58,9 @@ public class UdpServer {
 
                         pipeline
                                 // 添加数据decoder
-                                .addLast(new UdpDecodeHandler())
+                                .addLast(new UdpMessageHandler())
                                 // 添加UTP 协议处理器
-                                .addLast(new UtpMessageHandler(taskManager))
+                                .addLast(new UtpPeerMessageHandler(taskManager))
                                 //添加DHT 协议处理器
                                 .addLast(new DhtMessageHandler(taskManager.getDhtManager()));
                     }

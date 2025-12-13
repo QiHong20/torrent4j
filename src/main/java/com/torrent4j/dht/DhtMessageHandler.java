@@ -3,7 +3,7 @@ package com.torrent4j.dht;
 import com.torrent4j.dht.model.DhtNode;
 import com.torrent4j.dht.model.Peer;
 import com.torrent4j.kad.NodeId;
-import com.torrent4j.server.message.DhtMessage;
+import com.torrent4j.server.message.DhtReceivedMessage;
 import com.torrent4j.utils.BEncodeParser;
 import com.torrent4j.utils.ByteUtils;
 import com.torrent4j.utils.bencode.ArrayBEncodeElement;
@@ -23,7 +23,7 @@ import java.util.List;
 import java.util.Map;
 
 @Slf4j
-public class DhtMessageHandler extends SimpleChannelInboundHandler<DhtMessage> {
+public class DhtMessageHandler extends SimpleChannelInboundHandler<DhtReceivedMessage> {
 
     private final DhtManager dhtManager;
 
@@ -32,9 +32,9 @@ public class DhtMessageHandler extends SimpleChannelInboundHandler<DhtMessage> {
     }
 
     @Override
-    protected void channelRead0(ChannelHandlerContext ctx, DhtMessage dhtMessage) throws Exception {
-        InetSocketAddress sender = dhtMessage.getSender();
-        BEncodeElement packet = dhtMessage.getData();
+    protected void channelRead0(ChannelHandlerContext ctx, DhtReceivedMessage dhtReceivedMessage) throws Exception {
+        InetSocketAddress sender = dhtReceivedMessage.getSender();
+        BEncodeElement packet = dhtReceivedMessage.getData();
 
         try {
 

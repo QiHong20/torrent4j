@@ -5,13 +5,16 @@ import lombok.Getter;
 
 import java.net.InetSocketAddress;
 
-public class DhtMessage {
+/**
+ * 用于DHT发送消息 的消息
+ */
+public class DhtSendMessage {
     @Getter
     private final BEncodeElement data;
     @Getter
     private final InetSocketAddress sender;
 
-    public DhtMessage(BEncodeElement decode, InetSocketAddress sender) {
+    public DhtSendMessage(BEncodeElement decode, InetSocketAddress sender) {
         this.data = decode;
         this.sender = sender;
     }

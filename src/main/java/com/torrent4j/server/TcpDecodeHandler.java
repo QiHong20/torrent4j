@@ -1,6 +1,6 @@
 package com.torrent4j.server;
 
-import com.torrent4j.server.message.DhtMessage;
+import com.torrent4j.server.message.DhtReceivedMessage;
 import com.torrent4j.server.message.UtpMessage;
 import com.torrent4j.utils.BEncodeParser;
 import com.torrent4j.utp.model.UtpPacket;
@@ -32,7 +32,7 @@ public class TcpDecodeHandler extends SimpleChannelInboundHandler<DatagramPacket
             buf.markReaderIndex();
             //判断是Dht数据包还是utp数据包
             if (data[0] == 'd' ) {
-                ctx.fireChannelRead(  new DhtMessage(BEncodeParser.decode(data), packet.sender()));
+                ctx.fireChannelRead(new DhtReceivedMessage(BEncodeParser.decode(data), packet.sender()));
             }else{
                 ctx.fireChannelRead( new UtpMessage(UtpPacket.deserialize(data), packet.sender()));
             }
