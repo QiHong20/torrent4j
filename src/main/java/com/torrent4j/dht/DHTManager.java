@@ -12,13 +12,9 @@ import com.torrent4j.manager.Task;
 import com.torrent4j.manager.TaskManager;
 import com.torrent4j.utils.BEncodeParser;
 import com.torrent4j.utils.ByteUtils;
-import io.netty.bootstrap.Bootstrap;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
-import io.netty.channel.*;
-import io.netty.channel.nio.NioIoHandler;
 import io.netty.channel.socket.DatagramPacket;
-import io.netty.channel.socket.nio.NioDatagramChannel;
 import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
 
@@ -35,12 +31,12 @@ public class DHTManager {
     /**
      * 本机nodeId
      */
-    private final NodeId localId = NodeId.random();
+    private final NodeId localId;
     /**
      * 路由表
      */
     @Getter
-    private final RoutingTable<DhtNode> routingTable = new RoutingTable<>(localId, 20);
+    private final RoutingTable<DhtNode> routingTable;
 
 
     // bootstrap dht node
@@ -57,17 +53,11 @@ public class DHTManager {
     private final ExecutorService sendThreadPool;
 
 
-    private final int port;
-
-    private final DHTReceiverHandler dhtReceiverHandler;
     /**
      * 任务管理器
      */
     private final TaskManager taskManager;
 
-    private MultiThreadIoEventLoopGroup group;
-    private Bootstrap bootstrap;
-    private Channel channel;
 
     @Getter
     private final Cache<String, byte[]> cache = CacheBuilder.newBuilder()
@@ -79,12 +69,16 @@ public class DHTManager {
      */
     private final Map<String, LinkedBlockingQueue<Peer>> searchedPeers = new ConcurrentHashMap<>();
 
-    public DHTManager(int port, TaskManager taskManager) {
-        this.port = port;
+    public DHTManager(TaskManager taskManager) {
+        this(NodeId.random().id, taskManager);
+    }
+
+    public DHTManager(byte[] nodeId, TaskManager taskManager) {
         this.taskManager = taskManager;
         this.receiveThreadPool = Executors.newFixedThreadPool(4);
         this.sendThreadPool = Executors.newFixedThreadPool(4);
-        this.dhtReceiverHandler = new DHTReceiverHandler(this);
+        this.localId = new NodeId(nodeId);
+        this.routingTable = new RoutingTable<>(localId, 20);
     }
 
     public LinkedBlockingQueue<Peer> getFilePeersQueue(String fileInfoHash) {
@@ -101,46 +95,11 @@ public class DHTManager {
      * <a href="https://www.bittorrent.org/beps/bep_0005.html">参考资料</a>
      */
     public void start() {
-
-        this.startDhtServer();
-
-
         //建立路由表
         //查找自身，初步建立路由表
         this.startFindNode(getNodeId());
-
     }
 
-    private void startDhtServer() {
-        // 1. 初始化 EventLoopGroup（线程池），Netty 自动管理线程
-        group = new MultiThreadIoEventLoopGroup(NioIoHandler.newFactory()); // 单线程组（UDP 接收无需多线程）
-        // 2. Bootstrap 配置 UDP 服务端
-        bootstrap = new Bootstrap()
-                .group(group)
-                .channel(NioDatagramChannel.class) // UDP 通道类型
-                .option(ChannelOption.SO_BROADCAST, true) // 支持广播
-                .option(ChannelOption.SO_RCVBUF, 1024 * 1024) // 接收缓冲区 1MB
-                .handler(new ChannelInitializer<NioDatagramChannel>() {
-                    @Override
-                    protected void initChannel(NioDatagramChannel ch) {
-                        // 3. 配置 Pipeline（责任链模式），添加自定义处理器
-                        ChannelPipeline pipeline = ch.pipeline();
-                        // 核心：添加 DHT 数据包处理器
-                        pipeline.addLast(new DHTReceiverHandler(DHTManager.this));
-                    }
-                });
-
-        try {
-            // 4. 绑定端口，启动服务
-            ChannelFuture future = bootstrap.bind(port).sync();
-            log.info("Netty DHT UDP 服务启动，监听端口：{}", port);
-            this.channel = future.channel();
-//                future.channel().closeFuture().sync(); // 阻塞直到通道关闭
-            log.info("Netty UDP 发送通道初始化完成，绑定端口：{}", future.channel().localAddress());
-        } catch (Exception e) {
-
-        }
-    }
 
     /**
      * 查询指定infohash的peer列表
@@ -177,7 +136,8 @@ public class DHTManager {
                 InetSocketAddress address = new InetSocketAddress(closestNode.getIp(), closestNode.getPort());
                 log.info("向 {} 发送 get_peers 请求", address);
                 closestNode.updateRequestTime();
-                this.channel.writeAndFlush(new DatagramPacket(byteBuf, address));
+                taskManager.getUdpServer().getChannel().writeAndFlush(new DatagramPacket(byteBuf, address));
+
             } catch (Exception e) {
                 log.error("queryPeers error is {}", e.getMessage());
             }
@@ -190,7 +150,7 @@ public class DHTManager {
             byte[] data = BEncodeParser.encode(response);
             ByteBuf byteBuf = Unpooled.wrappedBuffer(data);
             DatagramPacket packet = new DatagramPacket(byteBuf, target);
-            this.channel.writeAndFlush(packet);
+            taskManager.getUdpServer().getChannel().writeAndFlush(packet);
         } catch (Exception e) {
             log.error("发送响应失败: " + e.getMessage());
         }
@@ -244,7 +204,7 @@ public class DHTManager {
             DatagramPacket packet = new DatagramPacket(byteBuf, new InetSocketAddress(dhtNode.getIp(), dhtNode.getPort()));
             log.info("向 {} 发送 find_node 请求", dhtNode.getAddress());
             dhtNode.updateRequestTime();
-            this.channel.writeAndFlush(packet);
+            taskManager.getUdpServer().getChannel().writeAndFlush(packet);
         } catch (Exception e) {
             log.error("find node error is {}", e.getMessage());
         }
@@ -269,7 +229,7 @@ public class DHTManager {
                 String port = parts[1];
                 DatagramPacket packet = new DatagramPacket(byteBuf.copy(), new InetSocketAddress(ip, Integer.parseInt(port)));
                 log.info("发送查询节点请求: {}:{}", ip, port);
-                this.channel.writeAndFlush(packet);
+                taskManager.getUdpServer().getChannel().writeAndFlush(packet);
                 log.info("发送查询节点ping: {}:{}", ip, port);
                 this.asyncPing(ip, Integer.parseInt(port));
 //                        .addListener(future -> {
@@ -285,9 +245,6 @@ public class DHTManager {
         byteBuf.release();
 
     }
-
-
-
 
 
     public void refreshRoutingTable() {
@@ -316,8 +273,6 @@ public class DHTManager {
     }
 
 
-
-
     /**
      * 异步ping node 是否存活
      */
@@ -329,10 +284,10 @@ public class DHTManager {
                 byte[] findNodeQueryData = DhtMessageEncode.buildPingQuery(transactionId, this.getNodeId());
 //                cache.put(ByteUtils.bytes2HexString(transactionId), findNodeQueryData);
                 ByteBuf byteBuf = Unpooled.wrappedBuffer(findNodeQueryData);
-                log.info("ping node: {}:{}",ip, port);
+                log.info("ping node: {}:{}", ip, port);
                 try {
                     DatagramPacket packet = new DatagramPacket(byteBuf, new InetSocketAddress(ip, port));
-                    this.channel.writeAndFlush(packet);
+                    taskManager.getUdpServer().getChannel().writeAndFlush(packet);
                 } catch (Exception e) {
                     log.error("error is {}", e.getMessage());
                 }
@@ -353,11 +308,7 @@ public class DHTManager {
     public void addPeer(Peer peer) {
         String infoHash = ByteUtils.bytes2HexString(peer.getFileNodeId());
         Task task = taskManager.getTask(infoHash);
-        // 注入pieceManager
-        peer.setPieceManager(task.getPieceManager());
-
-        // 注入metadataPieceManager
-        peer.setMetadataPieceManager(task.getMetadataPieceManager());
+        peer = task.addPeer(peer);
         try {
             this.getFilePeersQueue(infoHash).put(peer);
         } catch (Exception e) {

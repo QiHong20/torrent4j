@@ -140,7 +140,7 @@ public class PeerMessageEncode {
         ByteBuf buf = Unpooled.buffer(5);
         try {
             buf.writeInt(1);
-            buf.writeByte(15);
+            buf.writeByte(14);
             return buf;
         } catch (Exception e) {
             log.error("构建 haveAll 请求失败", e);

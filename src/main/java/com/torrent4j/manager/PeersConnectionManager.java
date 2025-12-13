@@ -3,6 +3,7 @@ package com.torrent4j.manager;
 import com.torrent4j.dht.model.Peer;
 import com.torrent4j.dht.model.PeerSessionManager;
 import com.torrent4j.manager.event.PeerTcpConnectedEvent;
+import com.torrent4j.server.TcpServer;
 import io.netty.buffer.ByteBuf;
 import io.netty.channel.ChannelFuture;
 import lombok.Getter;
@@ -20,7 +21,7 @@ import java.util.function.Predicate;
 public class PeersConnectionManager {
 
 
-    private final TcpConnectionManager tcpConnectionManager;
+    private final TcpServer tcpServer;
     @Getter
     private final Task task;
 
@@ -58,9 +59,9 @@ public class PeersConnectionManager {
     /**
      *
      */
-    protected PeersConnectionManager(Task task, TcpConnectionManager tcpConnectionManager) {
+    protected PeersConnectionManager(Task task, TcpServer tcpServer) {
         this.task = task;
-        this.tcpConnectionManager = tcpConnectionManager;
+        this.tcpServer = tcpServer;
 
     }
 
@@ -86,9 +87,8 @@ public class PeersConnectionManager {
         if (!this.canConnectThisPeer(peer)) {
             return;
         }
-        this.peerMap.put(peer.hashCode(), peer);
         Peer finalPeer = peer;
-        tcpConnectionManager.getConnectBootstrap().connect(peer.getIp(), peer.getPort())
+        tcpServer.getConnectBootstrap().connect(peer.getIp(), peer.getPort())
                 .addListener((ChannelFuture future) -> {
                     if (future.isSuccess()) {
                         //初始化会话
@@ -106,7 +106,7 @@ public class PeersConnectionManager {
     /**
      * 检测是否已存在，已存在则返回已存在的peer
      */
-    private Peer checkOrExistedPeer(Peer peer) {
+    public Peer checkOrExistedPeer(Peer peer) {
         if (peerMap.containsKey(peer.hashCode())) {
             return peerMap.get(peer.hashCode());
         }
@@ -122,5 +122,9 @@ public class PeersConnectionManager {
         }
         return true;
         //TODO 判断连接几次了。超时后需要延长连接间隔
+    }
+
+    protected void addPeer(Peer peer) {
+        this.peerMap.put(peer.hashCode(), peer);
     }
 }

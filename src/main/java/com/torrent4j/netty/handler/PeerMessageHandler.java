@@ -50,7 +50,7 @@ public class PeerMessageHandler extends SimpleChannelInboundHandler<ByteBuf> {
         lastLifeTime = System.currentTimeMillis();
         ctx.flush();
 
-        setTimer(ctx);
+        this.setTimer(ctx);
 
         super.handlerAdded(ctx);
     }

@@ -2,8 +2,10 @@ package com.torrent4j.netty.handler;
 
 import com.torrent4j.dht.model.Peer;
 import com.torrent4j.dht.model.PeerSessionManager;
-import com.torrent4j.manager.TcpConnectionManager;
+import com.torrent4j.manager.Task;
+import com.torrent4j.server.TcpServer;
 import com.torrent4j.utils.ByteUtils;
+import com.torrent4j.utils.NetUtils;
 import io.netty.buffer.ByteBuf;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.ChannelInboundHandlerAdapter;
@@ -27,12 +29,12 @@ public class PeerHandshakeHandler extends ChannelInboundHandlerAdapter {
     private boolean handshakeCompleted = false;
 
     @Getter
-    private final TcpConnectionManager tcpConnectionManager;
+    private final TcpServer tcpServer;
 
 
-    public PeerHandshakeHandler(byte[] peerId, boolean isServer, TcpConnectionManager tcpConnectionManager) {
+    public PeerHandshakeHandler(byte[] peerId, boolean isServer, TcpServer tcpServer) {
         this.peerId = peerId;
-        this.tcpConnectionManager = tcpConnectionManager;
+        this.tcpServer = tcpServer;
         this.isServer = isServer;
     }
 
@@ -65,7 +67,7 @@ public class PeerHandshakeHandler extends ChannelInboundHandlerAdapter {
         Peer peer = PeerSessionManager.getPeer(ctx.channel());
         peer.handShakeDone();
         ctx.pipeline().addLast(
-                getTcpConnectionManager().getGLOBAL_TRAFFIC_HANDLER(),
+//                getTcpServer().getGLOBAL_TRAFFIC_HANDLER(),
                 new LengthFieldBasedFrameDecoder(Integer.MAX_VALUE, 0, 4, 0, 0, true),
                 new PeerMessageHandler()
 //               , peer.getTask().getTaskManager().getTcpConnectionManager().getGLOBAL_TRAFFIC_HANDLER()
@@ -176,18 +178,41 @@ public class PeerHandshakeHandler extends ChannelInboundHandlerAdapter {
         byte[] extensionBytes = new byte[8];
         buf.readBytes(extensionBytes);
         log.info("对端的保留字节: {}", ByteUtils.bytes2HexString(extensionBytes));
-        PeerSessionManager.initExtensionSupport(ctx.channel(), extensionBytes);
 
 
         // 读取对方的info hash (20字节)
         byte[] theirInfoHash = new byte[20];
         buf.readBytes(theirInfoHash);
+        //校验fileNodeId
+
 
         // 读取对方的peer id (20字节)
         byte[] theirPeerId = new byte[20];
         buf.readBytes(theirPeerId);
+
+        Task task = tcpServer.getTaskManager().getTask(ByteUtils.bytes2HexString(theirInfoHash));
+        if (task == null) {
+            log.error("未知的文件");
+            ctx.close();
+            return;
+        }
+        if (!task.canConnect()) {
+
+            log.error("当前不允许连接");
+            ctx.close();
+            return;
+        }
+
+
+        if (peer == null) {
+            peer = task.getOrCreatePeer(NetUtils.getIp(ctx), NetUtils.getPort(ctx));
+            PeerSessionManager.initSession(ctx.channel(), peer);
+            task.addPeer(peer);
+        }
         //保存对方的peerId
         peer.setPeerId(theirPeerId);
+        PeerSessionManager.initExtensionSupport(ctx.channel(), extensionBytes);
+
 
         // 验证info hash是否匹配
         byte[] infoHash = PeerSessionManager.getInfoHash(ctx.channel());
@@ -202,6 +227,7 @@ public class PeerHandshakeHandler extends ChannelInboundHandlerAdapter {
         log.info("对方Peer ID: {}", ByteUtils.bytes2HexString(theirPeerId));
         log.info("对方地址: {}", ctx.channel().remoteAddress());
 
+
         handshakeCompleted = true;
 
         // 如果是被动连接（对方先发送握手），需要回复握手
@@ -214,7 +240,7 @@ public class PeerHandshakeHandler extends ChannelInboundHandlerAdapter {
 
     @Override
     public void exceptionCaught(ChannelHandlerContext ctx, Throwable cause) throws Exception {
-        log.info("握手处理器异常: {}", cause.getMessage());
+        log.error("握手处理器异常: {}", cause);
         ctx.close();
     }
 

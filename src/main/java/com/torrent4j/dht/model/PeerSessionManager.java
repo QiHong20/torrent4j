@@ -40,7 +40,8 @@ public class PeerSessionManager {
     }
 
     // 初始化新连接
-    public static void initSession(Channel channel, Peer peer) {
+    public static Peer initSession(Channel channel, Peer peer) {
+        peer.initSession();
         channel.attr(Keys.SESSION).set(peer);
 //        ConnectionStats stats = new ConnectionStats();
 //        stats.setConnectTime(System.currentTimeMillis());
@@ -52,7 +53,8 @@ public class PeerSessionManager {
         peer.setChannel(channel);
 //        channel.attr(Keys.REQUEST_QUEUE).set(new ConcurrentLinkedQueue<>());
 
-        //TODO 初始化peer
+        // 初始化peer
+        return peer;
     }
 
     public static byte[] getInfoHash(Channel channel) {
@@ -67,7 +69,8 @@ public class PeerSessionManager {
      */
     public static void initExtensionSupport(Channel channel, byte[] extensionsBytes) {
         Peer peer = channel.attr(Keys.SESSION).get();
-        peer.setPeerExtendedSupportInfo(new PeerExtendedSupportInfo(extensionsBytes));
+//        peer.setPeerExtendedSupportInfo(new PeerExtendedSupportInfo(extensionsBytes));
+        peer.setPeerExtendedSupportInfo(extensionsBytes);
     }
 
 

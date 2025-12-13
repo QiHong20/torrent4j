@@ -1,7 +1,9 @@
 package com.torrent4j.model;
 
+import com.torrent4j.dht.model.Peer;
 import com.torrent4j.manager.Task;
 import com.torrent4j.manager.event.TorrentListener;
+import com.torrent4j.utils.ByteUtils;
 import lombok.Setter;
 
 public class TorrentHandle {
@@ -18,6 +20,17 @@ public class TorrentHandle {
 
     public void removeListener(TorrentListener listener) {
         this.task.removeListener(listener);
+    }
+
+    /**
+     * 手动添加一个节点
+     * @param ip
+     * @param port
+     */
+    public void addAndConnectPeer(String ip, int port) {
+        Peer peer = new Peer(ByteUtils.hex2Bytes(task.getInfoHash()), "127.0.0.1", 33333);
+        task.addPeer(peer);
+        task.connectToPeer(peer);
     }
 
     /**

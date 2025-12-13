@@ -7,6 +7,8 @@ import com.torrent4j.manager.event.TorrentEventData;
 import com.torrent4j.manager.event.TorrentListener;
 import com.torrent4j.manager.event.TorrentUploadSpeedEvent;
 import com.torrent4j.model.MetadataInfo;
+import com.torrent4j.server.TcpServer;
+import com.torrent4j.utils.ByteUtils;
 import com.torrent4j.utils.SlidingWindowSpeedCalculator;
 import lombok.Getter;
 import lombok.Setter;
@@ -143,7 +145,7 @@ public class Task {
 
     public Task(String infoHash, File savePath) {
         this.metadataPieceManager = new MetadataPieceManager(this, infoHash, new File(savePath, infoHash + ".torrent"));
-        this.infoHash = infoHash;
+        this.infoHash = infoHash.toUpperCase();
         this.pieceManager = new PieceManager(this, infoHash, savePath);
     }
 
@@ -159,15 +161,15 @@ public class Task {
 
     public Task(File torrentFile, File savePath) {
         this.metadataInfo = new MetadataInfo(torrentFile);
-        this.infoHash = this.metadataInfo.getInfoHashHex();
+        this.infoHash = this.metadataInfo.getInfoHashHex().toUpperCase();
         this.metadataPieceManager = new MetadataPieceManager(this, infoHash, new File(savePath, infoHash + ".torrent"));
         this.pieceManager = new PieceManager(this, infoHash, savePath);
         this.pieceManager.init();
     }
 
-    public void initPeerManager(TcpConnectionManager tcpConnectionManager) {
+    public void initPeerManager(TcpServer tcpServer) {
 
-        this.peersConnectionManager = new PeersConnectionManager(this, tcpConnectionManager);
+        this.peersConnectionManager = new PeersConnectionManager(this, tcpServer);
 
     }
 
@@ -186,8 +188,6 @@ public class Task {
             while (true) {
                 try {
                     Peer take = dhtManager.getFilePeersQueue(infoHash).take();
-
-
                     peersConnectionManager.connectToPeer(take);
                 } catch (InterruptedException e) {
                     break;
@@ -201,6 +201,36 @@ public class Task {
      */
     public Double getDownloadRate() {
         return (double) (this.pieceManager.getDownloadedLength().get() / this.metadataInfo.getTotalLength());
+    }
+
+    /**
+     * 当前是否允许连接 （判断是否是暂停状态等
+     */
+    public boolean canConnect() {
+        //TODO
+        return true;
+    }
+
+    public Peer addPeer(Peer peer) {
+        peer = peersConnectionManager.checkOrExistedPeer(peer);
+        peersConnectionManager.addPeer(peer);
+        // 注入pieceManager
+        peer.setPieceManager(this.getPieceManager());
+
+        // 注入metadataPieceManager
+        peer.setMetadataPieceManager(this.getMetadataPieceManager());
+        return peer;
+    }
+
+    public void connectToPeer(Peer peer) {
+        getPeersConnectionManager().connectToPeer(peer);
+    }
+
+    public Peer getOrCreatePeer(String ip, int port) {
+        Peer peer = getPeersConnectionManager().checkOrExistedPeer(new Peer(ByteUtils.hex2Bytes(getInfoHash()), ip, port));
+
+        addPeer(peer);
+        return peer;
     }
 
 

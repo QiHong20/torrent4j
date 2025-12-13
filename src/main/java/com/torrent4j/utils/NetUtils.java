@@ -1,8 +1,10 @@
 package com.torrent4j.utils;
 
+import io.netty.channel.ChannelHandlerContext;
 import lombok.extern.slf4j.Slf4j;
 
 import java.net.InetAddress;
+import java.net.InetSocketAddress;
 import java.net.UnknownHostException;
 
 @Slf4j
@@ -64,5 +66,23 @@ public class NetUtils {
         } else {
             throw new RuntimeException("未知的ip地址");
         }
+    }
+
+    public static int getPort(ChannelHandlerContext ctx) {
+        if (ctx instanceof InetSocketAddress inetSocketAddress) {
+           return inetSocketAddress.getPort();
+        }
+        return 0;
+    }
+
+    public static String getIp(ChannelHandlerContext ctx) {
+        if (ctx instanceof InetSocketAddress inetSocketAddress) {
+
+
+            return  inetSocketAddress.getAddress().getHostAddress();
+
+        }
+        return "";
+
     }
 }

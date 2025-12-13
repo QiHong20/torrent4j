@@ -1,5 +1,6 @@
-package com.torrent4j.manager;
+package com.torrent4j.server;
 
+import com.torrent4j.manager.TaskManager;
 import com.torrent4j.netty.handler.PeerHandshakeHandler;
 import io.netty.bootstrap.Bootstrap;
 import io.netty.bootstrap.ServerBootstrap;
@@ -22,7 +23,8 @@ import java.util.concurrent.TimeUnit;
  * 节点连接管理器（总的
  */
 @Slf4j
-public class TcpConnectionManager {
+public class TcpServer {
+    @Getter
     private final EventLoopGroup bossGroup;
     private final EventLoopGroup workerGroup;
     private final Map<InetSocketAddress, Channel> peerConnections;
@@ -32,27 +34,25 @@ public class TcpConnectionManager {
     @Getter
     private final Bootstrap connectBootstrap = new Bootstrap();
 
-    // 全局定时器（单例，用于速率检查）
-    private final HashedWheelTimer TIMER = new HashedWheelTimer(100, TimeUnit.MILLISECONDS);
 
-    // 初始全局上传限速：1MB/s（1024*1024 B/s），下载不限速（0）
+
     @Getter
-    private final GlobalTrafficShapingHandler GLOBAL_TRAFFIC_HANDLER;
+    private final TaskManager taskManager;
 
     /**
      *
-     * @param peerId 自身端口
-     * @param port   当前节点的PeerID（自身
+     * @param peerId      自身端口
+     * @param port        当前节点的PeerID（自身
+     * @param taskManager
      */
-    public TcpConnectionManager(byte[] peerId, int port) {
+    public TcpServer(byte[] peerId, int port, TaskManager taskManager) {
         this.peerId = peerId;
         this.port = port;
+        this.taskManager = taskManager;
         this.bossGroup = new NioEventLoopGroup(1);
         this.workerGroup = new NioEventLoopGroup();
         this.peerConnections = new ConcurrentHashMap<>();
-        GLOBAL_TRAFFIC_HANDLER = new GlobalTrafficShapingHandler(bossGroup, 1024 * 1024, 0);
-//        GLOBAL_TRAFFIC_HANDLER.setWriteBurstSize(WRITE_BURST_SIZE);
-        GLOBAL_TRAFFIC_HANDLER.trafficCounter().start();
+
 
     }
 
@@ -80,9 +80,9 @@ public class TcpConnectionManager {
                     @Override
                     protected void initChannel(SocketChannel ch) {
                         ch.pipeline()
-                                .addLast(GLOBAL_TRAFFIC_HANDLER)
+                                .addLast(getTaskManager().getGlobalTrafficShapingHandler())
                                 .addLast(
-                                        new PeerHandshakeHandler(peerId, true, TcpConnectionManager.this)
+                                        new PeerHandshakeHandler(peerId, true, TcpServer.this)
                                 );
 
                     }
@@ -106,11 +106,10 @@ public class TcpConnectionManager {
                     @Override
                     protected void initChannel(SocketChannel ch) {
                         ch.pipeline()
-                                .addLast(GLOBAL_TRAFFIC_HANDLER)
+                                .addLast(getTaskManager().getGlobalTrafficShapingHandler())
                                 .addLast(
-                                        new PeerHandshakeHandler(peerId, false, TcpConnectionManager.this)
-//                                ,new PeerMessageHandler()
-                        );
+                                        new PeerHandshakeHandler(peerId, false, TcpServer.this)
+                                );
                     }
                 })
                 .option(ChannelOption.CONNECT_TIMEOUT_MILLIS, 5000)

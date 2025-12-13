@@ -2,6 +2,9 @@ package com.torrent4j.manager;
 
 import com.torrent4j.dht.DHTManager;
 import com.torrent4j.model.TorrentHandle;
+import com.torrent4j.server.TcpServer;
+import com.torrent4j.server.UdpServer;
+import io.netty.handler.traffic.GlobalTrafficShapingHandler;
 import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
 
@@ -18,7 +21,9 @@ public class TaskManager {
      * tcp 连接控制器 （peer都是tcp连接
      */
     @Getter
-    private final TcpConnectionManager tcpConnectionManager;
+    private final TcpServer tcpServer;
+    @Getter
+    private final UdpServer udpServer;
     @Getter
     private final int port;
     /**
@@ -27,12 +32,49 @@ public class TaskManager {
     @Getter
     private final DHTManager dhtManager;
 
-    public TaskManager(int port) {
-        this.port = port;
-        this.dhtManager = new DHTManager(port, this);
-        this.tcpConnectionManager = new TcpConnectionManager(dhtManager.getNodeId(), port);
-        this.tcpConnectionManager.start();
+    /**
+     * 全局限速器
+     */
+    @Getter
+    private final GlobalTrafficShapingHandler globalTrafficShapingHandler;
 
+    public TaskManager(int port) {
+
+        this.port = port;
+        this.dhtManager = new DHTManager(this);
+        this.tcpServer = new TcpServer(dhtManager.getNodeId(), port, this);
+        this.tcpServer.start();
+        this.udpServer = new UdpServer(dhtManager.getNodeId(), port, this);
+        this.udpServer.start();
+        globalTrafficShapingHandler = new GlobalTrafficShapingHandler(this.tcpServer.getBossGroup(), 0, 0);
+//        GLOBAL_TRAFFIC_HANDLER.setWriteBurstSize(WRITE_BURST_SIZE);
+        globalTrafficShapingHandler.trafficCounter().start();
+    }
+
+    /**
+     * 设置上传限速
+     * @param bytes
+     */
+    public void setWriteLimit(long bytes) {
+        this.globalTrafficShapingHandler.setWriteLimit(bytes);
+    }
+
+    public void setReadLimit(long bytes) {
+        this.globalTrafficShapingHandler.setReadLimit(bytes);
+
+    }
+
+    public TaskManager(int port, boolean startDhtNetwork) {
+        this(port);
+        if (startDhtNetwork) {
+            this.startDhtNetwork();
+        }
+    }
+
+    /**
+     * 启动dht网络
+     */
+    public void startDhtNetwork() {
         //启动dht网络
         dhtManager.start();
     }
@@ -51,8 +93,27 @@ public class TaskManager {
 
 //        Task task = new Task(infoHash, pieceManager, metadataPieceManager, peersConnectionManager);
         Task task = new Task(this, infoHash, savePath);
-        task.initPeerManager(tcpConnectionManager);
-        this.tasks.put(infoHash, task);
+        task.initPeerManager(tcpServer);
+        this.tasks.put(infoHash.toUpperCase(), task);
+        task.startFindPeer(this.dhtManager);
+        return new TorrentHandle(task);
+    }
+
+
+    /**
+     * 添加种子文件<br>
+     *
+     * @param torrentFile 种子文件地址
+     * @param savePath    保存位置
+     */
+    public TorrentHandle addTorrentFile(File torrentFile, File savePath) {
+        //暂时忽略tracker相关
+        //获取任务infoHash
+
+//        Task task = new Task(infoHash, pieceManager, metadataPieceManager, peersConnectionManager);
+        Task task = new Task(this, torrentFile, savePath);
+        task.initPeerManager(tcpServer);
+        this.tasks.put(task.getInfoHash().toUpperCase(), task);
         task.startFindPeer(this.dhtManager);
         return new TorrentHandle(task);
     }
