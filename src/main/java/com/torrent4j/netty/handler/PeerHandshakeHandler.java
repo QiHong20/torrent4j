@@ -67,10 +67,8 @@ public class PeerHandshakeHandler extends ChannelInboundHandlerAdapter {
         Peer peer = PeerSessionManager.getPeer(ctx.channel());
         peer.handShakeDone();
         ctx.pipeline().addLast(
-//                getTcpServer().getGLOBAL_TRAFFIC_HANDLER(),
                 new LengthFieldBasedFrameDecoder(Integer.MAX_VALUE, 0, 4, 0, 0, true),
                 new PeerMessageHandler()
-//               , peer.getTask().getTaskManager().getTcpConnectionManager().getGLOBAL_TRAFFIC_HANDLER()
         );
         ctx.fireChannelRead(buf);
         // 握手完成后，移除自己从pipeline

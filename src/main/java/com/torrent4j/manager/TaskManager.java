@@ -1,11 +1,12 @@
 package com.torrent4j.manager;
 
-import com.torrent4j.dht.DHTManager;
+import com.torrent4j.dht.DhtManager;
 import com.torrent4j.model.TorrentHandle;
 import com.torrent4j.server.TcpServer;
 import com.torrent4j.server.UdpServer;
 import io.netty.handler.traffic.GlobalTrafficShapingHandler;
 import lombok.Getter;
+import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
 
 import java.io.File;
@@ -26,11 +27,19 @@ public class TaskManager {
     private final UdpServer udpServer;
     @Getter
     private final int port;
+
+    /**
+     * 连接模式
+     * 1 tcp 2 udp 3 tcp+udp
+     */
+    @Setter
+    @Getter
+    private int connectionMode=1;
     /**
      * DHT实例
      */
     @Getter
-    private final DHTManager dhtManager;
+    private final DhtManager dhtManager;
 
     /**
      * 全局限速器
@@ -41,7 +50,7 @@ public class TaskManager {
     public TaskManager(int port) {
 
         this.port = port;
-        this.dhtManager = new DHTManager(this);
+        this.dhtManager = new DhtManager(this);
         this.tcpServer = new TcpServer(dhtManager.getNodeId(), port, this);
         this.tcpServer.start();
         this.udpServer = new UdpServer(dhtManager.getNodeId(), port, this);
@@ -51,8 +60,16 @@ public class TaskManager {
         globalTrafficShapingHandler.trafficCounter().start();
     }
 
+    public TaskManager(int port, boolean startDhtNetwork) {
+        this(port);
+        if (startDhtNetwork) {
+            this.startDhtNetwork();
+        }
+    }
+
     /**
      * 设置上传限速
+     *
      * @param bytes
      */
     public void setWriteLimit(long bytes) {
@@ -64,12 +81,6 @@ public class TaskManager {
 
     }
 
-    public TaskManager(int port, boolean startDhtNetwork) {
-        this(port);
-        if (startDhtNetwork) {
-            this.startDhtNetwork();
-        }
-    }
 
     /**
      * 启动dht网络
@@ -93,7 +104,7 @@ public class TaskManager {
 
 //        Task task = new Task(infoHash, pieceManager, metadataPieceManager, peersConnectionManager);
         Task task = new Task(this, infoHash, savePath);
-        task.initPeerManager(tcpServer);
+        task.initPeerManager(tcpServer, udpServer);
         this.tasks.put(infoHash.toUpperCase(), task);
         task.startFindPeer(this.dhtManager);
         return new TorrentHandle(task);
@@ -112,7 +123,7 @@ public class TaskManager {
 
 //        Task task = new Task(infoHash, pieceManager, metadataPieceManager, peersConnectionManager);
         Task task = new Task(this, torrentFile, savePath);
-        task.initPeerManager(tcpServer);
+        task.initPeerManager(tcpServer, udpServer);
         this.tasks.put(task.getInfoHash().toUpperCase(), task);
         task.startFindPeer(this.dhtManager);
         return new TorrentHandle(task);

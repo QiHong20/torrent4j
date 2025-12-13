@@ -27,7 +27,7 @@ import java.util.concurrent.*;
 import static com.torrent4j.dht.contants.DHTConstants.DHT_NODES;
 
 @Slf4j
-public class DHTManager {
+public class DhtManager {
     /**
      * 本机nodeId
      */
@@ -69,11 +69,11 @@ public class DHTManager {
      */
     private final Map<String, LinkedBlockingQueue<Peer>> searchedPeers = new ConcurrentHashMap<>();
 
-    public DHTManager(TaskManager taskManager) {
+    public DhtManager(TaskManager taskManager) {
         this(NodeId.random().id, taskManager);
     }
 
-    public DHTManager(byte[] nodeId, TaskManager taskManager) {
+    public DhtManager(byte[] nodeId, TaskManager taskManager) {
         this.taskManager = taskManager;
         this.receiveThreadPool = Executors.newFixedThreadPool(4);
         this.sendThreadPool = Executors.newFixedThreadPool(4);

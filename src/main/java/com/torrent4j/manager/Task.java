@@ -1,6 +1,6 @@
 package com.torrent4j.manager;
 
-import com.torrent4j.dht.DHTManager;
+import com.torrent4j.dht.DhtManager;
 import com.torrent4j.dht.model.Peer;
 import com.torrent4j.manager.event.TorrentDownloadSpeedEvent;
 import com.torrent4j.manager.event.TorrentEventData;
@@ -8,6 +8,7 @@ import com.torrent4j.manager.event.TorrentListener;
 import com.torrent4j.manager.event.TorrentUploadSpeedEvent;
 import com.torrent4j.model.MetadataInfo;
 import com.torrent4j.server.TcpServer;
+import com.torrent4j.server.UdpServer;
 import com.torrent4j.utils.ByteUtils;
 import com.torrent4j.utils.SlidingWindowSpeedCalculator;
 import lombok.Getter;
@@ -167,13 +168,13 @@ public class Task {
         this.pieceManager.init();
     }
 
-    public void initPeerManager(TcpServer tcpServer) {
+    public void initPeerManager(TcpServer tcpServer, UdpServer udpServer) {
 
-        this.peersConnectionManager = new PeersConnectionManager(this, tcpServer);
+        this.peersConnectionManager = new PeersConnectionManager(this, tcpServer, udpServer);
 
     }
 
-    public void startFindPeer(DHTManager dhtManager) {
+    public void startFindPeer(DhtManager dhtManager) {
         queryPeerExecutor.submit(() -> {
             while (true) {
                 dhtManager.queryPeers(infoHash);
@@ -211,6 +212,12 @@ public class Task {
         return true;
     }
 
+    /**
+     * 添加一个peer
+     *
+     * @param peer
+     * @return
+     */
     public Peer addPeer(Peer peer) {
         peer = peersConnectionManager.checkOrExistedPeer(peer);
         peersConnectionManager.addPeer(peer);
@@ -228,8 +235,7 @@ public class Task {
 
     public Peer getOrCreatePeer(String ip, int port) {
         Peer peer = getPeersConnectionManager().checkOrExistedPeer(new Peer(ByteUtils.hex2Bytes(getInfoHash()), ip, port));
-
-        addPeer(peer);
+        this.addPeer(peer);
         return peer;
     }
 

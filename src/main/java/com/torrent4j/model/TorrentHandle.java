@@ -28,7 +28,7 @@ public class TorrentHandle {
      * @param port
      */
     public void addAndConnectPeer(String ip, int port) {
-        Peer peer = new Peer(ByteUtils.hex2Bytes(task.getInfoHash()), "127.0.0.1", 33333);
+        Peer peer = new Peer(ByteUtils.hex2Bytes(task.getInfoHash()), ip, port);
         task.addPeer(peer);
         task.connectToPeer(peer);
     }

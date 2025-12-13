@@ -3,16 +3,15 @@ package com.torrent4j.dht;
 import com.torrent4j.dht.model.DhtNode;
 import com.torrent4j.dht.model.Peer;
 import com.torrent4j.kad.NodeId;
+import com.torrent4j.server.message.DhtMessage;
 import com.torrent4j.utils.BEncodeParser;
 import com.torrent4j.utils.ByteUtils;
 import com.torrent4j.utils.bencode.ArrayBEncodeElement;
 import com.torrent4j.utils.bencode.BEncodeElement;
 import com.torrent4j.utils.bencode.DictBEncodeElement;
 import com.torrent4j.utils.bencode.StringBEncodeElement;
-import io.netty.buffer.ByteBuf;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.SimpleChannelInboundHandler;
-import io.netty.channel.socket.DatagramPacket;
 import lombok.extern.slf4j.Slf4j;
 
 import java.io.ByteArrayOutputStream;
@@ -24,42 +23,27 @@ import java.util.List;
 import java.util.Map;
 
 @Slf4j
-public class DHTReceiverHandler extends SimpleChannelInboundHandler<DatagramPacket> {
+public class DhtMessageHandler extends SimpleChannelInboundHandler<DhtMessage> {
 
-    private final DHTManager dhtManager;
+    private final DhtManager dhtManager;
 
-    public DHTReceiverHandler(DHTManager dhtManager) {
+    public DhtMessageHandler(DhtManager dhtManager) {
         this.dhtManager = dhtManager;
     }
 
     @Override
-    protected void channelRead0(ChannelHandlerContext ctx, DatagramPacket packet) throws Exception {
-        try {
-            // 1. 从 DatagramPacket 中获取数据（Netty 自动管理 ByteBuf，无复用污染）
-            ByteBuf buf = packet.content();
-            byte[] data = new byte[buf.readableBytes()];
-            buf.readBytes(data); // 复制数据到字节数组（避免 ByteBuf 释放后失效）
+    protected void channelRead0(ChannelHandlerContext ctx, DhtMessage dhtMessage) throws Exception {
+        InetSocketAddress sender = dhtMessage.getSender();
+        BEncodeElement packet = dhtMessage.getData();
 
-            // 2. 获取发送方信息（IP+端口）
-            InetSocketAddress sender = packet.sender();
-
-            // 3. 解析 DHT 数据（调用你之前的 Bencode 解析逻辑）
-            parseDhtData(data, sender);
-
-        } catch (Exception e) {
-            System.err.println("处理 DHT 数据包失败：" + e.getMessage());
-        }
-    }
-
-    public void parseDhtData(byte[] data, InetSocketAddress sender) {
         try {
 
             // 解码Bencode消息
-            BEncodeElement decode = BEncodeParser.decode(data);
-            if (decode instanceof DictBEncodeElement message) {
+            if (packet instanceof DictBEncodeElement message) {
 
                 // 根据消息类型处理
                 String type = BEncodeParser.getString(message, "y", StandardCharsets.US_ASCII);
+
 
                 if ("q".equals(type)) {
                     this.handleQuery(message, sender);
@@ -84,14 +68,16 @@ public class DHTReceiverHandler extends SimpleChannelInboundHandler<DatagramPack
 
                 }
             } else {
-                log.info("收到未知消息: {}", decode);
+                log.info("收到未知消息: {}", packet);
             }
 
 
         } catch (Exception e) {
             log.error("处理包错误: {}", e.getMessage(), e);
         }
+
     }
+
 
     /**
      * 处理响应<br>

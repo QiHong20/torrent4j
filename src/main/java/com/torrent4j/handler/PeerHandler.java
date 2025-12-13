@@ -1,10 +1,8 @@
 package com.torrent4j.handler;
 
 import com.torrent4j.contants.MetadataExtendContants;
-import com.torrent4j.dht.DHTManager;
-import com.torrent4j.dht.model.DhtNode;
+import com.torrent4j.dht.DhtManager;
 import com.torrent4j.dht.model.Peer;
-import com.torrent4j.kad.NodeId;
 import com.torrent4j.manager.TaskManager;
 import com.torrent4j.manager.event.BlockRequestedByPeerEvent;
 import com.torrent4j.utils.BEncodeParser;
@@ -329,7 +327,7 @@ public class PeerHandler {
         log.debug("收到peer:{} DhtPort  message:{}", peer.getIp(), port);
         TaskManager taskManager = peer.getTask().getTaskManager();
         if (taskManager != null) {
-            DHTManager dhtManager = taskManager.getDhtManager();
+            DhtManager dhtManager = taskManager.getDhtManager();
             //仅发送ping
             dhtManager.asyncPing(peer.getIp(), port);
         }

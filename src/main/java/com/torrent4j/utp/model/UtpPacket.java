@@ -2,6 +2,7 @@ package com.torrent4j.utp.model;
 
 import lombok.Data;
 
+import java.net.InetSocketAddress;
 import java.nio.ByteBuffer;
 
 /**
@@ -51,6 +52,8 @@ public class UtpPacket {
     private short ackNr;             // 32bit 确认序列号
 
     private byte[] data;           // 负载数据
+
+
 
     // 包类型（BEP-0029 定义）
     public enum PacketType {

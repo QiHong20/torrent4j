@@ -1,8 +1,8 @@
 package com.torrent4j.server;
 
-import com.torrent4j.dht.DHTReceiverHandler;
-import com.torrent4j.dht.DHTManager;
+import com.torrent4j.dht.DhtMessageHandler;
 import com.torrent4j.manager.TaskManager;
+import com.torrent4j.utp.handler.UtpMessageHandler;
 import io.netty.bootstrap.Bootstrap;
 import io.netty.channel.*;
 import io.netty.channel.nio.NioIoHandler;
@@ -54,10 +54,15 @@ public class UdpServer {
                     protected void initChannel(NioDatagramChannel ch) {
                         // 3. 配置 Pipeline（责任链模式），添加自定义处理器
                         ChannelPipeline pipeline = ch.pipeline();
-                        //TODO 添加数据decoder
-                        //添加DHT 协议处理器
-                        //TODO 添加UTP 协议处理器
-                        pipeline.addLast(new DHTReceiverHandler(taskManager.getDhtManager()));
+
+
+                        pipeline
+                                // 添加数据decoder
+                                .addLast(new UdpDecodeHandler())
+                                // 添加UTP 协议处理器
+                                .addLast(new UtpMessageHandler(taskManager))
+                                //添加DHT 协议处理器
+                                .addLast(new DhtMessageHandler(taskManager.getDhtManager()));
                     }
                 });
 

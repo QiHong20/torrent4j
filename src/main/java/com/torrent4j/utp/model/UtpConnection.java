@@ -8,6 +8,9 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 
+/**
+ * utp 连接管理
+ */
 public class UtpConnection {
     // 连接状态
     public enum State {

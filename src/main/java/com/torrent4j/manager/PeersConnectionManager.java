@@ -4,6 +4,7 @@ import com.torrent4j.dht.model.Peer;
 import com.torrent4j.dht.model.PeerSessionManager;
 import com.torrent4j.manager.event.PeerTcpConnectedEvent;
 import com.torrent4j.server.TcpServer;
+import com.torrent4j.server.UdpServer;
 import io.netty.buffer.ByteBuf;
 import io.netty.channel.ChannelFuture;
 import lombok.Getter;
@@ -22,6 +23,8 @@ public class PeersConnectionManager {
 
 
     private final TcpServer tcpServer;
+
+    private final UdpServer udpServer;
     @Getter
     private final Task task;
 
@@ -59,9 +62,10 @@ public class PeersConnectionManager {
     /**
      *
      */
-    protected PeersConnectionManager(Task task, TcpServer tcpServer) {
+    protected PeersConnectionManager(Task task, TcpServer tcpServer, UdpServer udpServer) {
         this.task = task;
         this.tcpServer = tcpServer;
+        this.udpServer = udpServer;
 
     }
 
@@ -88,19 +92,38 @@ public class PeersConnectionManager {
             return;
         }
         Peer finalPeer = peer;
-        tcpServer.getConnectBootstrap().connect(peer.getIp(), peer.getPort())
-                .addListener((ChannelFuture future) -> {
-                    if (future.isSuccess()) {
-                        //初始化会话
-                        PeerSessionManager.initSession(future.channel(), finalPeer);
-                        task.emitEvent(new PeerTcpConnectedEvent(finalPeer, task));
-                        log.info("成功连接到peer: {}", finalPeer);
-                    } else {
-                        //TODO
-                        this.peerMap.remove(finalPeer.hashCode());
-                        log.info("连接peer失败: {}, 原因: {},now PeerSize={}", finalPeer, future.cause().getMessage(), peerMap.size());
-                    }
-                });
+        switch (task.getTaskManager().getConnectionMode()) {
+            case 1 -> {
+
+                tcpServer.getConnectBootstrap().connect(peer.getIp(), peer.getPort())
+                        .addListener((ChannelFuture future) -> {
+                            if (future.isSuccess()) {
+                                //初始化会话
+                                PeerSessionManager.initSession(future.channel(), finalPeer);
+                                task.emitEvent(new PeerTcpConnectedEvent(finalPeer, task));
+                                log.info("成功连接到peer: {}", finalPeer);
+                            } else {
+                                //TODO
+                                this.peerMap.remove(finalPeer.hashCode());
+                                log.info("连接peer失败: {}, 原因: {},now PeerSize={}", finalPeer, future.cause().getMessage(), peerMap.size());
+                            }
+                        });
+            }
+            case 2 -> {
+//                udpServer.getChannel().write()
+                throw new RuntimeException("暂未实现");
+
+            }
+
+            case 3 -> {
+                //TODO tcp+UDP 混合模式
+
+            }
+
+
+        }
+
+
     }
 
     /**

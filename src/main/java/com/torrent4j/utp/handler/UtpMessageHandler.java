@@ -1,31 +1,49 @@
-//package com.torrent4j.utp.handler;
-//
-//import com.torrent4j.utp.model.UtpConnection;
-//import com.torrent4j.utp.model.UtpPacket;
-//import io.netty.buffer.ByteBuf;
-//import io.netty.channel.ChannelDuplexHandler;
-//import io.netty.channel.ChannelHandlerContext;
-//import io.netty.channel.ChannelPromise;
-//import io.netty.channel.socket.DatagramPacket;
-//import java.net.InetSocketAddress;
-//import java.util.Map;
-//import java.util.concurrent.ConcurrentHashMap;
-//
-///**
-// * 符合 BEP-29 规范的 Netty UTP 编解码器
-// */
-//public class UtpCodec extends ChannelDuplexHandler {
-//    // 连接映射：(remoteAddr + connIdRecv) → UTP 连接（唯一标识）
-//    private final Map<String, UtpConnection> connMap = new ConcurrentHashMap<>();
-//
-//    // 构建连接唯一键：远程地址 + 接收 conn_id
-//    private String buildConnKey(InetSocketAddress remoteAddr, short connIdRecv) {
-//        return remoteAddr.getHostString() + ":" + remoteAddr.getPort() + ":" + connIdRecv;
-//    }
-//
+package com.torrent4j.utp.handler;
+
+import com.torrent4j.manager.TaskManager;
+import com.torrent4j.server.message.UtpMessage;
+import com.torrent4j.utp.model.UtpConnection;
+import com.torrent4j.utp.model.UtpPacket;
+import io.netty.channel.ChannelHandlerContext;
+import io.netty.channel.SimpleChannelInboundHandler;
+import lombok.Getter;
+
+import java.net.InetSocketAddress;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+
+/**
+ * 符合 BEP-29 规范的 Netty UTP 编解码器
+ */
+public class UtpMessageHandler extends SimpleChannelInboundHandler<UtpMessage> {
+    // 连接映射：(remoteAddr + connIdRecv) → UTP 连接（唯一标识）
+    private final Map<String, UtpConnection> connMap = new ConcurrentHashMap<>();
+
+    @Getter
+    private final TaskManager taskManager;
+
+    public UtpMessageHandler(TaskManager taskManager) {
+        this.taskManager = taskManager;
+    }
+
+    @Override
+    protected void channelRead0(ChannelHandlerContext ctx, UtpMessage msg) throws Exception {
+
+        UtpPacket packet = msg.getPacket();
+
+        InetSocketAddress sender = msg.getSender();
+
+
+    }
+
+    // 构建连接唯一键：远程地址 + 接收 conn_id
+    private String buildConnKey(InetSocketAddress remoteAddr, short connIdRecv) {
+        return remoteAddr.getHostString() + ":" + remoteAddr.getPort() + ":" + connIdRecv;
+    }
+
 //    // ====================== 编码：UtpPacket → Netty DatagramPacket ======================
 //    @Override
-//    public void write(ChannelHandlerContext ctx, Object msg, ChannelPromise promise) throws Exception {
+//    public void write(ChannelHandlerContext ctx, Object msg, UtpMessage promise) throws Exception {
 //        if (!(msg instanceof UtpPacket packet)) {
 //            super.write(ctx, msg, promise);
 //            return;
@@ -51,8 +69,8 @@
 //
 //        ctx.writeAndFlush(datagram, promise);
 //    }
-//
-//    // ====================== 解码：DatagramPacket → UtpPacket ======================
+
+    // ====================== 解码：DatagramPacket → UtpPacket ======================
 //    @Override
 //    public void channelRead(ChannelHandlerContext ctx, Object msg) throws Exception {
 //        if (!(msg instanceof DatagramPacket datagram)) {
@@ -103,13 +121,15 @@
 //            case ST_STATE -> conn.setState(UtpConnection.State.CS_CONNECTED);
 //            case ST_FIN -> connMap.remove(connKey);
 //            case ST_RESET -> connMap.remove(connKey);
-//            default -> {}
+//            default -> {
+//            }
 //        }
 //
 //        // 6. 向上游传递 UTP 包
 //        ctx.fireChannelRead(packet);
 //    }
-//
+
+
 //    // 获取或创建连接
 //    private UtpConnection getConnection(ChannelHandlerContext ctx, UtpPacket packet) {
 //        InetSocketAddress localAddr = (InetSocketAddress) ctx.channel().localAddress();
@@ -117,4 +137,4 @@
 //        String connKey = buildConnKey(remoteAddr, packet.getConnectionId());
 //        return connMap.computeIfAbsent(connKey, k -> new UtpConnection(localAddr, remoteAddr));
 //    }
-//}
+}

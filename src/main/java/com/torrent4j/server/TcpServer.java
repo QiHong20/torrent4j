@@ -35,7 +35,6 @@ public class TcpServer {
     private final Bootstrap connectBootstrap = new Bootstrap();
 
 
-
     @Getter
     private final TaskManager taskManager;
 
@@ -80,10 +79,10 @@ public class TcpServer {
                     @Override
                     protected void initChannel(SocketChannel ch) {
                         ch.pipeline()
+                                //流量控制器
                                 .addLast(getTaskManager().getGlobalTrafficShapingHandler())
-                                .addLast(
-                                        new PeerHandshakeHandler(peerId, true, TcpServer.this)
-                                );
+                                //握手处理
+                                .addLast(new PeerHandshakeHandler(peerId, true, TcpServer.this));
 
                     }
                 })
@@ -106,10 +105,10 @@ public class TcpServer {
                     @Override
                     protected void initChannel(SocketChannel ch) {
                         ch.pipeline()
+                                //流量控制器
                                 .addLast(getTaskManager().getGlobalTrafficShapingHandler())
-                                .addLast(
-                                        new PeerHandshakeHandler(peerId, false, TcpServer.this)
-                                );
+                                //握手处理
+                                .addLast(new PeerHandshakeHandler(peerId, false, TcpServer.this));
                     }
                 })
                 .option(ChannelOption.CONNECT_TIMEOUT_MILLIS, 5000)
