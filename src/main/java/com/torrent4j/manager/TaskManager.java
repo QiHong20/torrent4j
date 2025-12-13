@@ -10,6 +10,7 @@ import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
 
 import java.io.File;
+import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 
 @Slf4j
@@ -142,6 +143,12 @@ public class TaskManager {
 
 
     private static String getMagnetInfoHash(String magnetUrl) {
+        if (magnetUrl == null || magnetUrl.isEmpty()) {
+            throw new RuntimeException("magnetUrl is null");
+        }
+        if (Objects.equals(magnetUrl.length(), 40)) {
+            return magnetUrl;
+        }
         return magnetUrl.substring(magnetUrl.indexOf("btih:") + 5, magnetUrl.indexOf("btih:") + 45);
     }
 
