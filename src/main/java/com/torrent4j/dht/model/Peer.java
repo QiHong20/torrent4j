@@ -15,8 +15,6 @@ import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
 
 import java.util.*;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 
 @Slf4j
@@ -35,12 +33,11 @@ public class Peer {
     /**
      * 已下载的字节数 对面下载的，也就是我这边上传给他的
      */
-    private final AtomicLong downloaded=new AtomicLong(0);
+    private final AtomicLong downloaded = new AtomicLong(0);
     /**
      * 上传的字节数  对面上传的，也就是我这边下载的
      */
-    private final AtomicLong uploaded=new AtomicLong(0);
-
+    private final AtomicLong uploaded = new AtomicLong(0);
 
 
     /**
@@ -64,22 +61,15 @@ public class Peer {
     /**
      * 上一次接收时间
      */
-    private Long lastReceiveTime;
-    /**
-     * 网络交互连接
-     */
-    @Setter
     @Getter
-    private Channel channel;
-
+    @Setter
+    private Long lastReceiveTime;
 
 
 //    /**
 //     * 当前正在请求的piece
 //     */
 //    private Piece currentPiece;
-
-
 
 
     @Getter
@@ -97,89 +87,6 @@ public class Peer {
      */
 
     private PeerSession session;
-
-
-
-
-    private  class PeerSession {
-
-        /**
-         * 本机的状态
-         */
-        @Getter
-        private final PeerSessionInfo mySessionInfo = new PeerSessionInfo();
-
-        /**
-         * 是否握手已完成
-         */
-        private final AtomicBoolean isHandShakeDone = new AtomicBoolean(false);
-        /**
-         * 是否已发送metadata握手信息
-         */
-        private final AtomicBoolean isMetadataHandShakeSent = new AtomicBoolean(false);
-        private final AtomicBoolean isMetadataHandShakeReceived = new AtomicBoolean(false);
-
-        /**
-         * bitfield 一般为空，只有在metadataInfo不存在时，会临时缓存在peer节点中
-         */
-        @Setter
-        private byte[] bitfield;
-
-
-        /**
-         * 该peer快速扩展的值
-         * 参考资料 https://www.bittorrent.org/beps/bep_0006.html
-         */
-        @Getter
-        private FastExtendedInfo fastExtendedInfo = new FastExtendedInfo();
-
-        /**
-         * 该节点的metadata扩展支持信息
-         */
-        @Getter
-        private MetadataExtendInfo metadataExtendInfo = new MetadataExtendInfo();
-
-        /**
-         * 对方节点扩展支持信息
-         */
-        @Getter
-        @Setter
-        private PeerExtendedSupportInfo peerExtendedSupportInfo;
-        /**
-         * 对面的状态
-         */
-        @Getter
-        private final PeerSessionInfo peerSessionInfo = new PeerSessionInfo();
-
-        /**
-         * 该peer已有的分片
-         */
-        @Setter
-        private BitSet havePieces;
-
-        /**
-         * 连接的节点的id
-         */
-        @Setter
-        @Getter
-        private byte[] peerId;
-
-        /**
-         * 当前正在请求的pieceIndex+blockIndex的请求时间
-         * 15秒则清除
-         */
-        private ConcurrentHashMap<Long, Long> pieceBlockRequestTimestampMap = new ConcurrentHashMap<>();
-
-
-
-        /**
-         * 是否发送过fast扩展消息
-         */
-        private AtomicBoolean isSendFastMessage = new AtomicBoolean(false);
-        private AtomicBoolean isSendBitFieldMessage = new AtomicBoolean(false);
-
-
-    }
 
 
     /**
@@ -358,41 +265,41 @@ public class Peer {
         }
         //支持快速扩展
         // 发送fast扩展消息 have none / have all
-        if (!session.isSendFastMessage.get() && session.getPeerExtendedSupportInfo().getSupportFastExtension()) {
+        if (!session.isSendFastMessage.get() && session.peerExtendedSupportInfo.getSupportFastExtension()) {
 
             if (pieceManager.isHaveAll()) {
                 log.info("发送至peer:{},fast扩展消息:have all", getIp());
-                this.channel.write(PeerMessageEncode.createHaveAllMessage());
+                getChannel().write(PeerMessageEncode.createHaveAllMessage());
             }
             if (pieceManager.isHaveNone()) {
                 log.info("发送至peer:{},fast扩展消息:have none", getIp());
-                this.channel.write(PeerMessageEncode.createHaveNoneMessage());
+                getChannel().write(PeerMessageEncode.createHaveNoneMessage());
             }
             session.isSendFastMessage.set(true);
         }
         if (!session.isSendBitFieldMessage.get()) {
             ByteBuf bitfieldMessage = PeerMessageEncode.createBitfieldMessage(pieceManager);
             log.info("发送至peer:{},bitfield 消息", getIp());
-            this.channel.write(bitfieldMessage);
+            getChannel().write(bitfieldMessage);
             session.isSendBitFieldMessage.set(true);
         }
 
         // 自身有数据则unchoke
         if (this.session.mySessionInfo.getIsChoked() && pieceManager.getDownloadedPieces().get() > 0) {
             log.info("发送 peer:{} unchoke message", getIp());
-            this.channel.write(PeerMessageEncode.createUnchokeMessage());
+            getChannel().write(PeerMessageEncode.createUnchokeMessage());
             this.session.mySessionInfo.setIsChoked(false);
         }
         // 对方有没有的数据则发送interested
         if (!this.session.mySessionInfo.getIsInterested() && isInterested()) {
             log.info("发送 peer :{} interested message", getIp());
-            this.channel.write(PeerMessageEncode.createInterestedMessage());
+            getChannel().write(PeerMessageEncode.createInterestedMessage());
             this.session.mySessionInfo.setIsInterested(true);
         }
 
 
 //        if (isWrite) {
-        channel.flush();
+        getChannel().flush();
 //        }
 
     }
@@ -557,11 +464,13 @@ public class Peer {
 
         if (this.cachedRequestDataList.size() > 8
                 //如果是估计是最后一次，也直接发送
-                ||(!this.cachedRequestDataList.isEmpty() && this.getPieceManager().getMetadataInfo().getPieceCount() - getPieceManager().getDownloadedPieces().get() <= 1)) {
+                || (!this.cachedRequestDataList.isEmpty() && this.getPieceManager().getMetadataInfo().getPieceCount() - getPieceManager().getDownloadedPieces().get() <= 1)) {
 
-            this.cachedRequestDataList.forEach(channel::write);
+            this.cachedRequestDataList.forEach(v -> {
+                getChannel().write(v);
+            });
             this.cachedRequestDataList.clear();
-            channel.flush();
+            getChannel().flush();
             return true;
         }
         return false;
@@ -581,10 +490,10 @@ public class Peer {
      *
      */
     public boolean isSupportMetadataExtension() {
-        if (this.session.getPeerExtendedSupportInfo() == null) {
+        if (this.session.peerExtendedSupportInfo == null) {
             return false;
         }
-        return this.session.getPeerExtendedSupportInfo().getSupportMetadataExtension();
+        return this.session.peerExtendedSupportInfo.getSupportMetadataExtension();
     }
 
     @Override
@@ -595,33 +504,45 @@ public class Peer {
     /**
      * peer 初始化会话状态
      */
-    public void initSession() {
-        this.session = new PeerSession();
+    public void initSession(Channel channel) {
+        this.session = new PeerSession(this,channel);
     }
-
 
 
     public MetadataExtendInfo getMetadataExtendInfo() {
-        return session.getMetadataExtendInfo();
+        return session.metadataExtendInfo;
     }
 
-    public PeerSessionInfo getPeerSessionInfo () {
+    public PeerSessionInfo getPeerSessionInfo() {
         return session.getPeerSessionInfo();
     }
 
     public FastExtendedInfo getFastExtendedInfo() {
-        return session.getFastExtendedInfo();
+        return session.fastExtendedInfo;
     }
 
     public void setBitfield(byte[] bitfield) {
-        session.setBitfield(bitfield);
+        session.bitfield = bitfield;
     }
+
     public void setPeerExtendedSupportInfo(byte[] extensionsBytes) {
-        session.setPeerExtendedSupportInfo(new PeerExtendedSupportInfo(extensionsBytes));
+        session.peerExtendedSupportInfo = new PeerExtendedSupportInfo(extensionsBytes);
     }
 
     public void setPeerId(byte[] theirPeerId) {
         session.setPeerId(theirPeerId);
     }
+
+    public void startTimer() {
+        session.startTimer();
+    }
+
+    public Channel getChannel() {
+        if (session == null) {
+            return null;
+        }
+        return session.getChannel();
+    }
+
 
 }

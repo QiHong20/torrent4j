@@ -23,7 +23,6 @@ import java.util.concurrent.TimeUnit;
 public class PeerMessageHandler extends SimpleChannelInboundHandler<ByteBuf> {
 
 
-    private long lastLifeTime = System.currentTimeMillis();
 
     @Override
     public void handlerAdded(ChannelHandlerContext ctx) throws Exception {
@@ -45,67 +44,12 @@ public class PeerMessageHandler extends SimpleChannelInboundHandler<ByteBuf> {
             peer.metadataHandShakeSent();
         }
         peer.sendInitMessage();
-
-
-        lastLifeTime = System.currentTimeMillis();
         ctx.flush();
 
-        this.setTimer(ctx);
 
         super.handlerAdded(ctx);
     }
 
-    /**
-     * 设置定时任务
-     */
-    private void setTimer(ChannelHandlerContext ctx) {
-        //添加定时任务。心跳及检测peer补充
-        ScheduledFuture<?> timer = ctx.channel().eventLoop().scheduleAtFixedRate(() -> {
-            Peer peer = PeerSessionManager.getPeer(ctx.channel());
-
-            if (!ctx.channel().isActive()) {
-                log.debug("peer:{}连接已关闭", peer.getIp());
-                PeerSessionManager.getTimer(ctx.channel()).cancel(true);
-                ctx.close();
-
-                return;
-
-            }
-            boolean isWrite = false;
-
-            if ((System.currentTimeMillis() - lastLifeTime) > 60 * 1000) {
-                lastLifeTime = System.currentTimeMillis();
-                ctx.write(PeerMessageEncode.createKeepAliveMessage());
-                log.debug("发送 peer:{}心跳", peer.getIp());
-                isWrite = true;
-            }
-            PieceManager pieceManager = peer.getPieceManager();
-
-            //随机发送一个have
-            Integer pieceIndex = pieceManager.getOneNotHavePieceIndex(peer);
-            if (pieceIndex != null) {
-                log.debug("发送peer :{},have: {}", peer.getIp(), pieceIndex);
-                ctx.write(PeerMessageEncode.createHaveMessage(pieceIndex));
-                isWrite = true;
-            }
-
-            //检测是否需要获取。
-
-            peer.checkPieceBlockRequestTimeout();
-            List<ByteBuf> requestPieceMessages = peer.getPieceManager().getRequestPieceMessages(peer);
-            peer.addRequestData(requestPieceMessages);
-            boolean pushed = peer.requestMorePiece();
-
-
-            if (!pushed && isWrite) {
-                ctx.flush();
-            }
-
-
-        }, 15, 15, TimeUnit.SECONDS);
-
-        PeerSessionManager.setTimer(ctx.channel(), timer);
-    }
 
 
     /**
@@ -123,13 +67,6 @@ public class PeerMessageHandler extends SimpleChannelInboundHandler<ByteBuf> {
         //https://www.bittorrent.org/beps/bep_0003.html
         while (buf.readableBytes() >= 4) {
             buf.markReaderIndex();
-
-//            byte[] lengthBytes=new byte[4];
-//            buf.readBytes(lengthBytes);
-//            log.debug("消息长度:{}", ByteUtils.bytesToHexString(lengthBytes));
-//
-//            int length= ByteUtils.bytes2Int(lengthBytes);
-
             // 读取消息长度
             int length = buf.readInt();
 

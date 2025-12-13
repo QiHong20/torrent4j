@@ -41,7 +41,7 @@ public class PeerSessionManager {
 
     // 初始化新连接
     public static Peer initSession(Channel channel, Peer peer) {
-        peer.initSession();
+        peer.initSession(channel);
         channel.attr(Keys.SESSION).set(peer);
 //        ConnectionStats stats = new ConnectionStats();
 //        stats.setConnectTime(System.currentTimeMillis());
@@ -50,7 +50,7 @@ public class PeerSessionManager {
         channel.attr(Keys.LOCAL_HAVE).set(new BitSet());
         channel.attr(Keys.CHOKED_BY_PEER).set(true); // 默认被阻塞
         channel.attr(Keys.INTERESTED_BY_PEER).set(false);
-        peer.setChannel(channel);
+
 //        channel.attr(Keys.REQUEST_QUEUE).set(new ConcurrentLinkedQueue<>());
 
         // 初始化peer
