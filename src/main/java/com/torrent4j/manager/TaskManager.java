@@ -92,7 +92,7 @@ public class TaskManager {
 
     /**
      * 添加磁力链接<br>
-     * 参考资料 https://wiki.pulsedmedia.com/index.php/Magnet_URI_scheme
+     *  <a href="https://wiki.pulsedmedia.com/index.php/Magnet_URI_scheme">参考资料</a>
      *
      * @param magnetUrl 磁力链接
      * @param savePath  保存位置

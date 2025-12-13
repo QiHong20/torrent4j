@@ -81,7 +81,7 @@ public class DhtMessageHandler extends SimpleChannelInboundHandler<DhtMessage> {
 
     /**
      * 处理响应<br>
-     * 参考资料 https://www.bittorrent.org/beps/bep_0005.html
+     *  <a href="https://www.bittorrent.org/beps/bep_0005.html">参考资料</a>
      *
      * @param message 消息
      * @param sender  发送者

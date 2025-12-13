@@ -493,7 +493,7 @@ public class Peer {
 
     /**
      * 是否支持metadata扩展 <br>
-     * 参考资料 https://www.bittorrent.org/beps/bep_0010.html
+     *  <a href="https://www.bittorrent.org/beps/bep_0010.html">参考资料</a>
      *
      */
     public boolean isSupportMetadataExtension() {

@@ -2,26 +2,19 @@ package com.torrent4j.netty.handler;
 
 import com.torrent4j.dht.model.Peer;
 import com.torrent4j.dht.model.PeerSessionManager;
-import com.torrent4j.enums.PeerMessageTypeEnum;
-import com.torrent4j.manager.PieceManager;
-import com.torrent4j.utils.PeerMessageEncode;
 import io.netty.buffer.ByteBuf;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.SimpleChannelInboundHandler;
-import io.netty.util.concurrent.ScheduledFuture;
 import lombok.extern.slf4j.Slf4j;
 
-import java.util.List;
-import java.util.concurrent.TimeUnit;
 
 /**
  * 消息处理 <br>
  * 基础握手（BEP-3） ->扩展握手（协商 ut_metadata）→ 发送「Interested 消息→ 等待 P「Unchoke 消息」→ 检测是否需要发送Metadata 分片请求 → Peer 响应数据
- * 参考资料 https://www.bittorrent.org/beps/bep_0003.html
+ * <a href="https://www.bittorrent.org/beps/bep_0003.html">参考资料</a>
  */
 @Slf4j
 public class PeerMessageHandler extends SimpleChannelInboundHandler<ByteBuf> {
-
 
 
     @Override
@@ -76,18 +69,19 @@ public class PeerMessageHandler extends SimpleChannelInboundHandler<ByteBuf> {
         peer.onDisconnect();
         super.channelInactive(ctx);
     }
+
     /**
      * 处理消息
      *
-     * @param ctx
-     * @param messageType
-     * @param payload
+     * @param messageType 消息类型
+     * @param payload     消息内容
      */
     private void handleMessage(ChannelHandlerContext ctx, byte messageType, byte[] payload) {
         Peer peer = PeerSessionManager.getPeer(ctx.channel());
         //统一在peer中处理（utp也是
         peer.onMessage(messageType, payload);
     }
+
     @Override
     public void exceptionCaught(ChannelHandlerContext ctx, Throwable cause) throws Exception {
         log.error("error is ", cause);

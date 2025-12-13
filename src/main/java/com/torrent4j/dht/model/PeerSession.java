@@ -48,7 +48,7 @@ public class PeerSession {
 
     /**
      * 该peer快速扩展的值
-     * 参考资料 https://www.bittorrent.org/beps/bep_0006.html
+     * <a href="https://www.bittorrent.org/beps/bep_0006.html">参考资料</a>
      */
     public FastExtendedInfo fastExtendedInfo = new FastExtendedInfo();
 

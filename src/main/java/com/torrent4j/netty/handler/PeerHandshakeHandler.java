@@ -18,7 +18,7 @@ import java.util.Arrays;
 
 /**
  * 握手处理 <br>
- * 参考资料 https://www.bittorrent.org/beps/bep_0003.html
+ *  <a href="https://www.bittorrent.org/beps/bep_0003.html">参考资料</a>
  */
 @Slf4j
 public class PeerHandshakeHandler extends ChannelInboundHandlerAdapter {
@@ -49,7 +49,7 @@ public class PeerHandshakeHandler extends ChannelInboundHandlerAdapter {
     }
 
     @Override
-    public void channelRead(ChannelHandlerContext ctx, Object msg) throws Exception {
+    public void channelRead(ChannelHandlerContext ctx, Object msg) {
         ByteBuf buf = (ByteBuf) msg;
         if (!handshakeCompleted && buf.readableBytes() >= 68) {
             // 处理握手消息
@@ -77,9 +77,7 @@ public class PeerHandshakeHandler extends ChannelInboundHandlerAdapter {
 
     /**
      * 发送握手信息
-     * 参考资料 https://www.bittorrent.org/beps/bep_0003.html
-     *
-     * @param ctx
+     *  <a href="https://www.bittorrent.org/beps/bep_0003.html">参考资料</a>
      */
     private void sendHandshake(ChannelHandlerContext ctx) {
         ByteBuf handshake = this.createHandshakeMessage(ctx);
@@ -89,9 +87,6 @@ public class PeerHandshakeHandler extends ChannelInboundHandlerAdapter {
 
     /**
      * 创建握手消息
-     *
-     * @param ctx
-     * @return
      */
     private ByteBuf createHandshakeMessage(ChannelHandlerContext ctx) {
         ByteBuf buf = ctx.alloc().buffer(68);
@@ -237,7 +232,7 @@ public class PeerHandshakeHandler extends ChannelInboundHandlerAdapter {
 
 
     @Override
-    public void exceptionCaught(ChannelHandlerContext ctx, Throwable cause) throws Exception {
+    public void exceptionCaught(ChannelHandlerContext ctx, Throwable cause) {
         log.error("握手处理器异常: {}", cause);
         ctx.close();
     }

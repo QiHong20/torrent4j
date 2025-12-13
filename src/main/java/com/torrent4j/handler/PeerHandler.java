@@ -31,9 +31,9 @@ public class PeerHandler {
 
 
     /**
-     * 扩展协议消息
-     * 扩展协议 metadata
-     * 参考资料https://www.bittorrent.org/beps/bep_0010.html
+     * 扩展协议消息<br>
+     * 扩展协议 metadata<br>
+     * <a href="https://www.bittorrent.org/beps/bep_0010.html">参考资料</a>
      *
      * @param payload subType 后面的具体数据
      */
