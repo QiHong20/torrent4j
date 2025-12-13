@@ -533,10 +533,6 @@ public class Peer {
         session.setPeerId(theirPeerId);
     }
 
-    public void startTimer() {
-        session.startTimer();
-    }
-
     public Channel getChannel() {
         if (session == null) {
             return null;
