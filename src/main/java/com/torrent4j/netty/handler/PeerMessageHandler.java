@@ -26,37 +26,10 @@ public class PeerMessageHandler extends SimpleChannelInboundHandler<ByteBuf> {
 
     @Override
     public void handlerAdded(ChannelHandlerContext ctx) throws Exception {
-        // 检查是否有metadata没有则先请求metadata数据
         Peer peer = PeerSessionManager.getPeer(ctx.channel());
-
-        if (!checkHaveMataData(peer)) {
-            if (!peer.isSupportMetadataExtension()) {
-                log.debug("对方不支持metadata扩展,关闭连接");
-                ctx.close();
-            }
-        }
-
-
-        //发送metadata扩展信息
-        if (peer.isSupportMetadataExtension()) {
-            // 发送metadata扩展信息
-            ctx.write(PeerMessageEncode.createMetadataHandshakeMessage(peer));
-            peer.metadataHandShakeSent();
-        }
         peer.sendInitMessage();
         ctx.flush();
-
-
         super.handlerAdded(ctx);
-    }
-
-
-
-    /**
-     * 是否已有 metadata
-     */
-    private boolean checkHaveMataData(Peer peer) {
-        return peer.getMetadataInfo() != null;
     }
 
 
@@ -103,7 +76,6 @@ public class PeerMessageHandler extends SimpleChannelInboundHandler<ByteBuf> {
         peer.onDisconnect();
         super.channelInactive(ctx);
     }
-
     /**
      * 处理消息
      *
@@ -112,46 +84,10 @@ public class PeerMessageHandler extends SimpleChannelInboundHandler<ByteBuf> {
      * @param payload
      */
     private void handleMessage(ChannelHandlerContext ctx, byte messageType, byte[] payload) {
-
         Peer peer = PeerSessionManager.getPeer(ctx.channel());
-
-        PeerMessageTypeEnum messageTypeEnum = PeerMessageTypeEnum.getByType(messageType);
-
-
-        switch (messageTypeEnum) {
-            case CHOKE -> peer.getPeerHandler().onChokeMessage();
-            case UNCHOKE -> peer.getPeerHandler().onUnchokeMessage();
-            case INTERESTED -> peer.getPeerHandler().onInterestedMessage();
-            case NOT_INTERESTED -> peer.getPeerHandler().onNotInterestedMessage();
-            case HAVE -> peer.getPeerHandler().onHaveMessage(payload);
-            case BITFIELD -> peer.getPeerHandler().onBitfieldMessage(payload);
-            case REQUEST -> peer.getPeerHandler().onRequestMessage(payload);
-            case PIECE -> peer.getPeerHandler().onPieceMessage(payload);
-            case CANCEL -> peer.getPeerHandler().onCancelMessage(payload);
-            //Peers supporting the DHT set the last bit of the 8-byte reserved flags exchanged in the BitTorrent protocol handshake. Peer receiving a handshake indicating the remote peer supports the DHT should send a PORT message. It begins with byte 0x09 and has a two byte payload containing the UDP port of the DHT node in network byte order. Peers that receive this message should attempt to ping the node on the received port and IP address of the remote peer. If a response to the ping is recieved, the node should attempt to insert the new contact information into their routing table according to the usual rules.
-            //https://www.bittorrent.org/beps/bep_0005.html#bittorrent-protocol-extension
-            case PORT -> peer.getPeerHandler().onDhtPortMessage(payload);
-            //https://www.bittorrent.org/beps/bep_0004.html
-            case SUGGEST -> peer.getPeerHandler().onSuggestMessage(payload);
-            //https://www.bittorrent.org/beps/bep_0006.html
-            case HAVE_ALL -> peer.getPeerHandler().onHaveAllMessage();
-            //https://www.bittorrent.org/beps/bep_0006.html
-            case HAVE_NONE -> peer.getPeerHandler().onHaveNoneMessage();
-            //      //https://www.bittorrent.org/beps/bep_0004.html
-            case REJECT -> peer.getPeerHandler().onRejectMessage(payload);
-            //https://www.bittorrent.org/beps/bep_0006.html
-            //https://www.bittorrent.org/beps/bep_0004.html
-            case ALLOWED_FAST -> peer.getPeerHandler().onAllowFastMessage(payload);
-            //参考资料https://www.bittorrent.org/beps/bep_0010.html
-            case METADATA_EXTENSION -> peer.getPeerHandler().onMetadataExtendMessage(payload);
-
-            default -> log.error("未知消息类型: {}", messageType);
-        }
+        //统一在peer中处理（utp也是
+        peer.onMessage(messageType, payload);
     }
-
-
-
-
     @Override
     public void exceptionCaught(ChannelHandlerContext ctx, Throwable cause) throws Exception {
         log.error("error is ", cause);

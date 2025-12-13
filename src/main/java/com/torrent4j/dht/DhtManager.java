@@ -5,7 +5,7 @@ import com.google.common.cache.CacheBuilder;
 import com.torrent4j.dht.config.DHTConfig;
 import com.torrent4j.dht.model.DhtNode;
 import com.torrent4j.dht.model.Peer;
-import com.torrent4j.dht.utils.DhtMessageEncode;
+import com.torrent4j.dht.utils.DhtMessageEncoder;
 import com.torrent4j.kad.NodeId;
 import com.torrent4j.kad.RoutingTable;
 import com.torrent4j.manager.Task;
@@ -128,9 +128,9 @@ public class DhtManager {
                 continue;
             }
             try {
-                byte[] transactionId = DhtMessageEncode.getTransactionId();
+                byte[] transactionId = DhtMessageEncoder.getTransactionId();
 //                byte[] msg = DhtMessageEncode.buildGetPeersQuery(transactionId, closestNode, target);
-                byte[] msg = DhtMessageEncode.buildGetPeersQuery(transactionId, this.getNodeId(), target);
+                byte[] msg = DhtMessageEncoder.buildGetPeersQuery(transactionId, this.getNodeId(), target);
                 ByteBuf byteBuf = Unpooled.wrappedBuffer(msg);
                 cache.put(ByteUtils.bytes2HexString(transactionId), msg);
                 InetSocketAddress address = new InetSocketAddress(closestNode.getIp(), closestNode.getPort());
@@ -197,8 +197,8 @@ public class DhtManager {
 
     public void findNode(DhtNode dhtNode, byte[] targetId) {
         try {
-            byte[] transactionId = DhtMessageEncode.getTransactionId();
-            byte[] findNodeQuery = DhtMessageEncode.buildFindNodeQuery(transactionId, this.getNodeId(), targetId);
+            byte[] transactionId = DhtMessageEncoder.getTransactionId();
+            byte[] findNodeQuery = DhtMessageEncoder.buildFindNodeQuery(transactionId, this.getNodeId(), targetId);
             cache.put(ByteUtils.bytes2HexString(transactionId), findNodeQuery);
             ByteBuf byteBuf = Unpooled.wrappedBuffer(findNodeQuery);
             DatagramPacket packet = new DatagramPacket(byteBuf, new InetSocketAddress(dhtNode.getIp(), dhtNode.getPort()));
@@ -215,9 +215,9 @@ public class DhtManager {
     public void startFindNode(byte[] targetId) {
         log.info("开始查询节点: {}", ByteUtils.bytes2HexString(targetId));
 
-        byte[] transactionId = DhtMessageEncode.getTransactionId();
+        byte[] transactionId = DhtMessageEncoder.getTransactionId();
 
-        byte[] findNodeQueryData = DhtMessageEncode.buildFindNodeQuery(transactionId, this.getNodeId(), targetId);
+        byte[] findNodeQueryData = DhtMessageEncoder.buildFindNodeQuery(transactionId, this.getNodeId(), targetId);
 
         cache.put(ByteUtils.bytes2HexString(transactionId), findNodeQueryData);
 
@@ -280,8 +280,8 @@ public class DhtManager {
     public void asyncPing(String ip, int port) {
         sendThreadPool.submit(() -> {
             try {
-                byte[] transactionId = DhtMessageEncode.getTransactionId();
-                byte[] findNodeQueryData = DhtMessageEncode.buildPingQuery(transactionId, this.getNodeId());
+                byte[] transactionId = DhtMessageEncoder.getTransactionId();
+                byte[] findNodeQueryData = DhtMessageEncoder.buildPingQuery(transactionId, this.getNodeId());
 //                cache.put(ByteUtils.bytes2HexString(transactionId), findNodeQueryData);
                 ByteBuf byteBuf = Unpooled.wrappedBuffer(findNodeQueryData);
                 log.info("ping node: {}:{}", ip, port);

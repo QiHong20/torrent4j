@@ -1,5 +1,6 @@
 package com.torrent4j.dht.model;
 
+import com.torrent4j.enums.PeerMessageTypeEnum;
 import com.torrent4j.handler.PeerHandler;
 import com.torrent4j.manager.MetadataPieceManager;
 import com.torrent4j.manager.PieceManager;
@@ -254,6 +255,12 @@ public class Peer {
      */
     public void sendInitMessage() {
         boolean isWrite = false;
+        //发送metadata扩展信息
+        if (isSupportMetadataExtension()) {
+            // 发送metadata扩展信息
+            getChannel().write(PeerMessageEncode.createMetadataHandshakeMessage(this));
+            metadataHandShakeSent();
+        }
         // 发送bitfield消息
         this.initHavePieces();
         if (!isHandShakeDone()) {
@@ -541,4 +548,35 @@ public class Peer {
     }
 
 
+    public void onMessage(byte messageType, byte[] payload) {
+        PeerMessageTypeEnum messageTypeEnum = PeerMessageTypeEnum.getByType(messageType);
+        switch (messageTypeEnum) {
+            case CHOKE -> peerHandler.onChokeMessage();
+            case UNCHOKE -> peerHandler.onUnchokeMessage();
+            case INTERESTED -> peerHandler.onInterestedMessage();
+            case NOT_INTERESTED -> peerHandler.onNotInterestedMessage();
+            case HAVE -> peerHandler.onHaveMessage(payload);
+            case BITFIELD -> peerHandler.onBitfieldMessage(payload);
+            case REQUEST -> peerHandler.onRequestMessage(payload);
+            case PIECE -> peerHandler.onPieceMessage(payload);
+            case CANCEL -> peerHandler.onCancelMessage(payload);
+            //Peers supporting the DHT set the last bit of the 8-byte reserved flags exchanged in the BitTorrent protocol handshake. Peer receiving a handshake indicating the remote peer supports the DHT should send a PORT message. It begins with byte 0x09 and has a two byte payload containing the UDP port of the DHT node in network byte order. Peers that receive this message should attempt to ping the node on the received port and IP address of the remote peer. If a response to the ping is recieved, the node should attempt to insert the new contact information into their routing table according to the usual rules.
+            //https://www.bittorrent.org/beps/bep_0005.html#bittorrent-protocol-extension
+            case PORT -> peerHandler.onDhtPortMessage(payload);
+            //https://www.bittorrent.org/beps/bep_0004.html
+            case SUGGEST -> peerHandler.onSuggestMessage(payload);
+            //https://www.bittorrent.org/beps/bep_0006.html
+            case HAVE_ALL -> peerHandler.onHaveAllMessage();
+            //https://www.bittorrent.org/beps/bep_0006.html
+            case HAVE_NONE -> peerHandler.onHaveNoneMessage();
+            //      //https://www.bittorrent.org/beps/bep_0004.html
+            case REJECT -> peerHandler.onRejectMessage(payload);
+            //https://www.bittorrent.org/beps/bep_0006.html
+            //https://www.bittorrent.org/beps/bep_0004.html
+            case ALLOWED_FAST -> peerHandler.onAllowFastMessage(payload);
+            //参考资料https://www.bittorrent.org/beps/bep_0010.html
+            case METADATA_EXTENSION -> peerHandler.onMetadataExtendMessage(payload);
+            default -> log.error("未知消息类型: {}", messageType);
+        }
+    }
 }

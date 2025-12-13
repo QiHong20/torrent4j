@@ -1,6 +1,5 @@
 package com.torrent4j.dht.utils;
 
-import com.torrent4j.dht.model.DhtNode;
 import com.torrent4j.kad.NodeId;
 import com.torrent4j.utils.BEncodeParser;
 
@@ -8,7 +7,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Random;
 
-public class DhtMessageEncode {
+public class DhtMessageEncoder {
 
 
     /**
