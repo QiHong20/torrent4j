@@ -49,6 +49,11 @@ public class TaskManager {
 
     public TaskManager(int port) {
 
+        this(port, true);
+
+    }
+
+    public TaskManager(int port, boolean startDhtNetwork) {
         this.port = port;
         this.dhtManager = new DhtManager(this);
         this.tcpServer = new TcpServer(dhtManager.getNodeId(), port, this);
@@ -58,10 +63,6 @@ public class TaskManager {
         globalTrafficShapingHandler = new GlobalTrafficShapingHandler(this.tcpServer.getBossGroup(), 0, 0);
 //        GLOBAL_TRAFFIC_HANDLER.setWriteBurstSize(WRITE_BURST_SIZE);
         globalTrafficShapingHandler.trafficCounter().start();
-    }
-
-    public TaskManager(int port, boolean startDhtNetwork) {
-        this(port);
         if (startDhtNetwork) {
             this.startDhtNetwork();
         }
