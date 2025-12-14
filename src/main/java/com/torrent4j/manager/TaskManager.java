@@ -39,7 +39,7 @@ public class TaskManager {
 
     /**
      * 连接模式
-     * 1 tcp 2 udp 3 tcp+udp
+     * 1 tcp 2 utp 3 tcp+utp
      */
     @Setter
     @Getter

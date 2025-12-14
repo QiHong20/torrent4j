@@ -13,7 +13,6 @@ import com.torrent4j.utils.ByteUtils;
 import com.torrent4j.utils.PeerMessageEncode;
 import com.torrent4j.utils.TorrentUtils;
 import io.netty.buffer.ByteBuf;
-import io.netty.channel.Channel;
 import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
 
@@ -468,8 +467,7 @@ public class PieceManager {
      */
     public void uploadPieceBlockData(Peer peer, int pieceIndex, int blockOffset, int blockLength) {
         uploadThreadPool.submit(() -> {
-            Channel channel = peer.getChannel();
-            if (channel == null || !channel.isActive()) {
+            if (!peer.isConnecting()) {
                 return;
             }
             try {
@@ -478,7 +476,7 @@ public class PieceManager {
 
                 log.debug("发送分片块至peer:{}: pieceIndex: {}, blockIndex: {}, blockLength: {}", peer.getIp(), pieceIndex, blockOffset, blockLength);
                 //TODO 统一发送
-                channel.writeAndFlush(PeerMessageEncode.createPieceMessage(pieceIndex, blockOffset, blockData));
+                peer.writeAndFlush(PeerMessageEncode.createPieceMessage(pieceIndex, blockOffset, blockData));
                 getTask().emitUploadData(blockLength);
 
             } catch (Exception e) {

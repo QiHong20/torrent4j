@@ -38,7 +38,7 @@ public class PeerHandler {
      * @param payload subType 后面的具体数据
      */
     public void onMetadataExtendMessage(byte[] payload) {
-        if (peer.getChannel() == null || !peer.getChannel().isActive()) {
+        if (!peer.isConnecting()) {
             return;
         }
 
@@ -218,24 +218,24 @@ public class PeerHandler {
     }
 
     private void writeAndFlush(ByteBuf data) {
-        if (peer.getChannel() == null || !peer.getChannel().isActive()) {
+        if (!peer.isConnecting()) {
             return;
         }
-        peer.getChannel().writeAndFlush(data);
+        peer.writeAndFlush(data);
     }
 
     private void write(ByteBuf data) {
-        if (peer.getChannel() == null || !peer.getChannel().isActive()) {
+        if (!peer.isConnecting()) {
             return;
         }
-        peer.getChannel().write(data);
+        peer.write(data);
     }
 
     private void flush() {
-        if (peer.getChannel() == null || !peer.getChannel().isActive()) {
+        if (!peer.isConnecting()) {
             return;
         }
-        peer.getChannel().flush();
+        peer.flush();
     }
 
     public void onChokeMessage() {

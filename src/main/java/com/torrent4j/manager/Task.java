@@ -80,6 +80,34 @@ public class Task {
             }
     );
 
+    public Task(String infoHash, File savePath) {
+        this.metadataPieceManager = new MetadataPieceManager(this, infoHash, new File(savePath, infoHash + ".torrent"));
+        this.infoHash = infoHash.toUpperCase();
+        this.pieceManager = new PieceManager(this, infoHash, savePath);
+    }
+
+
+    public Task(TaskManager taskManager, String infoHash, File savePath) {
+        this(infoHash, savePath);
+        this.taskManager = taskManager;
+    }
+
+    public Task(TaskManager taskManager, File torrentFile, File savePath) {
+        this(torrentFile, savePath);
+        this.taskManager = taskManager;
+    }
+
+    public Task(File torrentFile, File savePath) {
+        this.metadataInfo = new MetadataInfo(torrentFile);
+        this.infoHash = this.metadataInfo.getInfoHashHex().toUpperCase();
+        this.metadataPieceManager = new MetadataPieceManager(this, infoHash, new File(savePath, infoHash + ".torrent"));
+        this.pieceManager = new PieceManager(this, infoHash, savePath);
+        this.pieceManager.init();
+    }
+
+    public byte[] getInfoHashBytes() {
+        return ByteUtils.hex2Bytes(infoHash);
+    }
 
     public void addListener(TorrentListener listener) {
         listeners.add(listener);
@@ -144,29 +172,7 @@ public class Task {
     }
 
 
-    public Task(String infoHash, File savePath) {
-        this.metadataPieceManager = new MetadataPieceManager(this, infoHash, new File(savePath, infoHash + ".torrent"));
-        this.infoHash = infoHash.toUpperCase();
-        this.pieceManager = new PieceManager(this, infoHash, savePath);
-    }
 
-    public Task(TaskManager taskManager, String infoHash, File savePath) {
-        this(infoHash, savePath);
-        this.taskManager = taskManager;
-    }
-
-    public Task(TaskManager taskManager, File torrentFile, File savePath) {
-        this(torrentFile, savePath);
-        this.taskManager = taskManager;
-    }
-
-    public Task(File torrentFile, File savePath) {
-        this.metadataInfo = new MetadataInfo(torrentFile);
-        this.infoHash = this.metadataInfo.getInfoHashHex().toUpperCase();
-        this.metadataPieceManager = new MetadataPieceManager(this, infoHash, new File(savePath, infoHash + ".torrent"));
-        this.pieceManager = new PieceManager(this, infoHash, savePath);
-        this.pieceManager.init();
-    }
 
     public void initPeerManager(TcpServer tcpServer, UdpServer udpServer) {
 

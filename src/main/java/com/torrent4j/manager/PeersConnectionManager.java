@@ -41,9 +41,8 @@ public class PeersConnectionManager {
     public void broadcastMessage(ByteBuf message, Predicate<Peer> predicate) {
         peerMap.values().stream()
                 .filter(predicate)
-                .filter(v -> v.getChannel() != null)
-                .filter(v -> v.getChannel().isActive())
-                .forEach(v -> v.getChannel().writeAndFlush(message.copy()));
+                .filter(Peer::isConnecting)
+                .forEach(v -> v.writeAndFlush(message.copy()));
         message.release();
     }
 
@@ -54,8 +53,7 @@ public class PeersConnectionManager {
      */
     public void batchOperation(Consumer<Peer> consumer) {
         peerMap.values().stream()
-                .filter(v -> v.getChannel() != null)
-                .filter(v -> v.getChannel().isActive())
+                .filter(Peer::isConnecting)
                 .forEach(consumer);
     }
 
@@ -74,7 +72,7 @@ public class PeersConnectionManager {
     }
 
     public void stop() {
-        peerMap.values().forEach(v -> v.getChannel().close());
+        peerMap.values().forEach(Peer::closeConnection);
     }
 
 
@@ -84,7 +82,7 @@ public class PeersConnectionManager {
      *
      */
     public void connectToPeer(Peer peer) {
-        if (peer.getChannel() != null && peer.getChannel().isActive()) {
+        if (peer.isConnecting()) {
             return;
         }
         peer = checkOrExistedPeer(peer);
@@ -103,16 +101,27 @@ public class PeersConnectionManager {
                                 task.emitEvent(new PeerTcpConnectedEvent(finalPeer, task));
                                 log.info("成功连接到peer: {}", finalPeer);
                             } else {
-                                //TODO
+                                //TODO1
                                 this.peerMap.remove(finalPeer.hashCode());
                                 log.info("连接peer失败: {}, 原因: {},now PeerSize={}", finalPeer, future.cause().getMessage(), peerMap.size());
                             }
                         });
             }
             case 2 -> {
-//                udpServer.getChannel().write()
-                throw new RuntimeException("暂未实现");
 
+//                udpServer.getChannel().connect(peer.getIp(), peer.getPort())
+//                        .addListener((ChannelFuture future) -> {
+//                            if (future.isSuccess()) {
+//                                //初始化会话
+//                                PeerSessionManager.initSession(future.channel(), finalPeer);
+//                                task.emitEvent(new PeerTcpConnectedEvent(finalPeer, task));
+//                                log.info("成功连接到peer: {}", finalPeer);
+//                            } else {
+//
+//                            }
+//                        });
+                peer.initSession(udpServer.getChannel());
+                peer.sendHandshakeMessage();
             }
 
             case 3 -> {
@@ -140,7 +149,7 @@ public class PeersConnectionManager {
      * 判断是否能连这个peer
      */
     private boolean canConnectThisPeer(Peer peer) {
-        if (peer.getChannel() != null && peer.getChannel().isActive()) {
+        if (peer.isConnecting()) {
             return false;
         }
         return true;

@@ -8,6 +8,7 @@ import com.torrent4j.manager.Task;
 import com.torrent4j.manager.TaskManager;
 import com.torrent4j.manager.event.*;
 import com.torrent4j.model.*;
+import com.torrent4j.server.message.PeerMessage;
 import com.torrent4j.utils.*;
 import io.netty.buffer.ByteBuf;
 import io.netty.channel.Channel;
@@ -278,9 +279,16 @@ public class Peer {
             return false;
         }
         // 发送metadata扩展信息
-        getChannel().write(PeerMessageEncode.createMetadataHandshakeMessage(this));
+        write(PeerMessageEncode.createMetadataHandshakeMessage(this));
         metadataHandShakeSent();
         return true;
+    }
+
+    public boolean isSupportFastExtension() {
+        if (session.peerExtendedSupportInfo == null) {
+            return false;
+        }
+        return session.peerExtendedSupportInfo.getSupportFastExtension();
     }
 
     /**
@@ -300,41 +308,41 @@ public class Peer {
         }
         //支持快速扩展
         // 发送fast扩展消息 have none / have all
-        if (!session.isSendFastMessage.get() && session.peerExtendedSupportInfo.getSupportFastExtension()) {
+        if (!session.isSendFastMessage.get() && isSupportFastExtension()) {
 
             if (pieceManager.isHaveAll()) {
                 log.info("发送至peer:{},fast扩展消息:have all", getIp());
-                getChannel().write(PeerMessageEncode.createHaveAllMessage());
+                write(PeerMessageEncode.createHaveAllMessage());
             }
             if (pieceManager.isHaveNone()) {
                 log.info("发送至peer:{},fast扩展消息:have none", getIp());
-                getChannel().write(PeerMessageEncode.createHaveNoneMessage());
+                write(PeerMessageEncode.createHaveNoneMessage());
             }
             session.isSendFastMessage.set(true);
         }
         if (!session.isSendBitFieldMessage.get()) {
             ByteBuf bitfieldMessage = PeerMessageEncode.createBitfieldMessage(pieceManager);
             log.info("发送至peer:{},bitfield 消息", getIp());
-            getChannel().write(bitfieldMessage);
+            write(bitfieldMessage);
             session.isSendBitFieldMessage.set(true);
         }
 
         // 自身有数据则unchoke
         if (this.session.mySessionInfo.getIsChoked() && pieceManager.getDownloadedPieces().get() > 0) {
             log.info("发送 peer:{} unchoke message", getIp());
-            getChannel().write(PeerMessageEncode.createUnchokeMessage());
+            write(PeerMessageEncode.createUnchokeMessage());
             this.session.mySessionInfo.setIsChoked(false);
         }
         // 对方有没有的数据则发送interested
         if (!this.session.mySessionInfo.getIsInterested() && isInterested()) {
             log.info("发送 peer :{} interested message", getIp());
-            getChannel().write(PeerMessageEncode.createInterestedMessage());
+            write(PeerMessageEncode.createInterestedMessage());
             this.session.mySessionInfo.setIsInterested(true);
         }
 
 
 //        if (isWrite) {
-        getChannel().flush();
+        flush();
 //        }
 
     }
@@ -486,7 +494,7 @@ public class Peer {
      */
     public boolean requestMorePiece() {
 
-        if (this.getChannel() == null || !this.getChannel().isActive()) {
+        if (!isConnecting()) {
             return false;
         }
 
@@ -502,10 +510,10 @@ public class Peer {
                 || (!this.cachedRequestDataList.isEmpty() && this.getPieceManager().getMetadataInfo().getPieceCount() - getPieceManager().getDownloadedPieces().get() <= 1)) {
 
             this.cachedRequestDataList.forEach(v -> {
-                getChannel().write(v);
+                write(v);
             });
             this.cachedRequestDataList.clear();
-            getChannel().flush();
+            flush();
             return true;
         }
         return false;
@@ -568,11 +576,78 @@ public class Peer {
         session.setPeerId(theirPeerId);
     }
 
-    public Channel getChannel() {
+    public void writeAndFlush(ByteBuf byteBuf) {
         if (session == null) {
-            return null;
+            log.error("session is null");
+            return;
         }
-        return session.getChannel();
+        if (session.getChannel() == null) {
+            log.error("channel is null");
+            return;
+        }
+        if (!session.getChannel().isActive()) {
+            log.error("channel is not active");
+            return;
+        }
+        session.getChannel().writeAndFlush(new PeerMessage(this, byteBuf));
+    }
+
+    public boolean isConnecting() {
+        if (session == null) {
+            log.error("session is null");
+            return false;
+        }
+        if (session.getChannel() == null) {
+            log.error("channel is null");
+            return false;
+        }
+        return session.getChannel().isActive();
+
+    }
+
+    public void flush() {
+        if (session == null) {
+            log.error("session is null");
+            return;
+        }
+        if (session.getChannel() == null) {
+            log.error("channel is null");
+            return;
+        }
+        if (!session.getChannel().isActive()) {
+            log.error("channel is not active");
+            return;
+        }
+        session.getChannel().flush();
+    }
+
+    public void write(ByteBuf byteBuf) {
+        if (session == null) {
+            log.error("session is null");
+            return;
+        }
+        if (session.getChannel() == null) {
+            log.error("channel is null");
+            return;
+        }
+        if (!session.getChannel().isActive()) {
+            log.error("channel is not active");
+            return;
+        }
+        session.getChannel().write(new PeerMessage(this, byteBuf));
+    }
+
+    public void closeConnection() {
+        if (session == null) {
+            return;
+        }
+        if (session.getChannel() == null) {
+            return;
+        }
+        if (!session.getChannel().isActive()) {
+            return;
+        }
+        session.getChannel().close();
     }
 
 
@@ -615,14 +690,11 @@ public class Peer {
     public void sendHandshakeMessage() {
         ByteBuf handshake = PeerMessageEncode.createHandshakeMessage(this);
         this.handShakeSent();
-        getChannel().writeAndFlush(handshake);
-        log.info("发送握手消息到: {}", getChannel().remoteAddress());
+        writeAndFlush(handshake);
+        log.info("发送握手消息到: {}", this.getIp());
 
     }
 
-    public void closeConnection() {
-        getChannel().close();
-    }
 
     public void onHandshakeMessage(PeerHandshakeMessageDecode decode) {
 
@@ -687,10 +759,18 @@ public class Peer {
         PeerHandshakeMessageDecode decode = PeerMessageDecode.decodeHandshakeMessage(buf);
         log.info("对方文件infohash : {}", ByteUtils.bytes2HexString(decode.getInfoHashBytes()));
         log.info("对方Peer ID: {}", ByteUtils.bytes2HexString(decode.getPeerIdBytes()));
-        log.info("对方地址: {}", getChannel().remoteAddress());
+        log.info("对方地址: {}", this.getIp());
         this.onHandshakeMessage(decode);
 
 
     }
 
+//    /**
+//     * 连接该节点
+//     */
+//    public void connect() {
+//        if (getChannel() != null && getChannel().isActive()) {
+//            return;
+//        }
+//    }
 }

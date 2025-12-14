@@ -1,6 +1,7 @@
 package com.torrent4j.server;
 
 import com.torrent4j.server.message.DhtReceivedMessage;
+import com.torrent4j.server.message.PeerMessage;
 import com.torrent4j.server.message.UtpMessage;
 import com.torrent4j.utils.BEncodeParser;
 import com.torrent4j.utp.model.UtpPacket;
@@ -56,6 +57,8 @@ public class UdpMessageHandler extends ChannelDuplexHandler {
         log.info("发送数据包");
         if (msg instanceof DatagramPacket) {
             ctx.write(msg, promise);
+        } else if (msg instanceof PeerMessage) {
+            // TODO 包装tup消息
         }
 
 
