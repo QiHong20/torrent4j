@@ -156,7 +156,7 @@ public class PeerHandler {
      */
     private void handleMetadataHandShakeMessage(byte[] data) {
         BEncodeElement decode = BEncodeParser.decode(data);
-        log.info("收到Metadata消息: ");
+        log.info("收到Metadata扩展握手消息: {}", decode);
 
         // peer的metadata信息保存
         if (decode instanceof DictBEncodeElement dictBEncodeElement) {

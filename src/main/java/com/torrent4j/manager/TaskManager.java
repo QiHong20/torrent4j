@@ -1,9 +1,17 @@
 package com.torrent4j.manager;
 
 import com.torrent4j.dht.DhtManager;
+import com.torrent4j.dht.model.Peer;
+import com.torrent4j.dht.model.PeerSessionManager;
+import com.torrent4j.model.PeerHandshakeMessageDecode;
 import com.torrent4j.model.TorrentHandle;
 import com.torrent4j.server.TcpServer;
 import com.torrent4j.server.UdpServer;
+import com.torrent4j.utils.ByteUtils;
+import com.torrent4j.utils.NetUtils;
+import com.torrent4j.utils.PeerMessageDecode;
+import io.netty.buffer.ByteBuf;
+import io.netty.channel.ChannelHandlerContext;
 import io.netty.handler.traffic.GlobalTrafficShapingHandler;
 import lombok.Getter;
 import lombok.Setter;
@@ -35,7 +43,7 @@ public class TaskManager {
      */
     @Setter
     @Getter
-    private int connectionMode=1;
+    private int connectionMode = 1;
     /**
      * DHT实例
      */
@@ -94,7 +102,7 @@ public class TaskManager {
 
     /**
      * 添加磁力链接<br>
-     *  <a href="https://wiki.pulsedmedia.com/index.php/Magnet_URI_scheme">参考资料</a>
+     * <a href="https://wiki.pulsedmedia.com/index.php/Magnet_URI_scheme">参考资料</a>
      *
      * @param magnetUrl 磁力链接
      * @param savePath  保存位置
@@ -157,6 +165,11 @@ public class TaskManager {
         return this.tasks.get(infoHash.toUpperCase());
     }
 
+    public Task getRunningTask(String infoHash) {
+        //TODO
+        return this.tasks.get(infoHash.toUpperCase());
+    }
+
     /**
      * 获取磁力链接信息
      *
@@ -175,6 +188,34 @@ public class TaskManager {
 
     }
 
+    /**
+     * 处理握手消息
+     *
+     * @param ctx
+     * @param buf
+     */
+    public void onHandshakeMessage(ChannelHandlerContext ctx, ByteBuf buf) {
+
+        log.info("收到握手消息: {}", ByteUtils.bytes2HexString(ByteUtils.byteBuf2Bytes(buf)));
+        PeerHandshakeMessageDecode decode = PeerMessageDecode.decodeHandshakeMessage(buf);
+        log.info("对方文件infohash : {}", ByteUtils.bytes2HexString(decode.getInfoHashBytes()));
+        log.info("对方Peer ID: {}", ByteUtils.bytes2HexString(decode.getPeerIdBytes()));
+        log.info("对方地址: {}", ctx.channel().remoteAddress());
+        //初始化peer
+        Task task = getRunningTask(ByteUtils.bytes2HexString(decode.getInfoHashBytes()));
+        if (task == null) {
+            log.error("未找到任务");
+            ctx.channel().close();
+        }
+
+        Peer peer = task.getOrCreatePeer(NetUtils.getIp(ctx), NetUtils.getPort(ctx));
+        PeerSessionManager.initSession(ctx.channel(), peer);
+        task.addPeer(peer);
+
+        peer.onHandshakeMessage(decode);
+
+
+    }
 
 //    public void removeTorrent(TorrentHandle handle);
 //    public void pause(TorrentHandle handle);

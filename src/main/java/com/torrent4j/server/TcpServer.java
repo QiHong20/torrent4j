@@ -9,15 +9,12 @@ import io.netty.channel.nio.NioEventLoopGroup;
 import io.netty.channel.socket.SocketChannel;
 import io.netty.channel.socket.nio.NioServerSocketChannel;
 import io.netty.channel.socket.nio.NioSocketChannel;
-import io.netty.handler.traffic.GlobalTrafficShapingHandler;
-import io.netty.util.HashedWheelTimer;
 import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
 
 import java.net.InetSocketAddress;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.TimeUnit;
 
 /**
  * 节点连接管理器（总的
@@ -82,7 +79,7 @@ public class TcpServer {
                                 //流量控制器
                                 .addLast(getTaskManager().getGlobalTrafficShapingHandler())
                                 //握手处理
-                                .addLast(new PeerHandshakeHandler(peerId, true, TcpServer.this));
+                                .addLast(new PeerHandshakeHandler(TcpServer.this));
 
                     }
                 })
@@ -108,7 +105,7 @@ public class TcpServer {
                                 //流量控制器
                                 .addLast(getTaskManager().getGlobalTrafficShapingHandler())
                                 //握手处理
-                                .addLast(new PeerHandshakeHandler(peerId, false, TcpServer.this));
+                                .addLast(new PeerHandshakeHandler(TcpServer.this));
                     }
                 })
                 .option(ChannelOption.CONNECT_TIMEOUT_MILLIS, 5000)

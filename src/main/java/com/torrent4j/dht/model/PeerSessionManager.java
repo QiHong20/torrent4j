@@ -1,6 +1,5 @@
 package com.torrent4j.dht.model;
 
-import com.torrent4j.model.PeerExtendedSupportInfo;
 import io.netty.channel.Channel;
 import io.netty.util.AttributeKey;
 import io.netty.util.concurrent.ScheduledFuture;
@@ -41,7 +40,6 @@ public class PeerSessionManager {
 
     // 初始化新连接
     public static Peer initSession(Channel channel, Peer peer) {
-        peer.initSession(channel);
         channel.attr(Keys.SESSION).set(peer);
 //        ConnectionStats stats = new ConnectionStats();
 //        stats.setConnectTime(System.currentTimeMillis());
@@ -53,24 +51,9 @@ public class PeerSessionManager {
 
 //        channel.attr(Keys.REQUEST_QUEUE).set(new ConcurrentLinkedQueue<>());
 
-        // 初始化peer
+        // 初始化peer 会话
+        peer.initSession(channel);
         return peer;
-    }
-
-    public static byte[] getInfoHash(Channel channel) {
-        Peer peer = channel.attr(Keys.SESSION).get();
-        return peer.getFileNodeId();
-    }
-
-    /**
-     * 初始化支持的扩展
-     *
-     * @param extensionsBytes 扩展字节
-     */
-    public static void initExtensionSupport(Channel channel, byte[] extensionsBytes) {
-        Peer peer = channel.attr(Keys.SESSION).get();
-//        peer.setPeerExtendedSupportInfo(new PeerExtendedSupportInfo(extensionsBytes));
-        peer.setPeerExtendedSupportInfo(extensionsBytes);
     }
 
 

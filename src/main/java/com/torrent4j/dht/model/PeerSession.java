@@ -31,9 +31,10 @@ public class PeerSession {
     public final PeerSessionInfo mySessionInfo = new PeerSessionInfo();
 
     /**
-     * 是否握手已完成
+     * 是否已发送握手信息
      */
-    public final AtomicBoolean isHandShakeDone = new AtomicBoolean(false);
+    public final AtomicBoolean isHandShakeSent = new AtomicBoolean(false);
+    public final AtomicBoolean isHandShakeReceived = new AtomicBoolean(false);
     /**
      * 是否已发送metadata握手信息
      */

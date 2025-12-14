@@ -1,8 +1,10 @@
 package com.torrent4j.utils;
 
+import com.torrent4j.model.PeerHandshakeMessageDecode;
 import com.torrent4j.model.PexMessageItem;
 import com.torrent4j.utils.bencode.BEncodeElement;
 import com.torrent4j.utils.bencode.DictBEncodeElement;
+import io.netty.buffer.ByteBuf;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -27,7 +29,7 @@ public class PeerMessageDecode {
                     byte[] ipBytes = Arrays.copyOfRange(addeds, i, i + 4);
                     byte[] portBytes = Arrays.copyOfRange(addeds, i + 4, i + 6);
                     byte flag = 0;
-                    if (addFlags != null&&addFlags.length>0) {
+                    if (addFlags != null && addFlags.length > 0) {
                         flag = addFlags[i / 6];
                     }
                     pexMessageItemList.add(new PexMessageItem(ipBytes, portBytes, false, flag));
@@ -47,7 +49,7 @@ public class PeerMessageDecode {
                     byte[] ipBytes = Arrays.copyOfRange(addeds, i, i + 16);
                     byte[] portBytes = Arrays.copyOfRange(addeds, i + 16, i + 18);
                     byte flag = 0;
-                    if (addFlags != null&&addFlags.length>0) {
+                    if (addFlags != null && addFlags.length > 0) {
                         flag = addFlags[i / 18];
                     }
                     pexMessageItemList.add(new PexMessageItem(ipBytes, portBytes, false, flag));
@@ -78,5 +80,31 @@ public class PeerMessageDecode {
         return pexMessageItemList;
 
 
+    }
+
+    public static PeerHandshakeMessageDecode decodeHandshakeMessage(ByteBuf buf) {
+        // 读取协议长度
+        int protocolLength = buf.readByte() & 0xFF;
+
+
+        // 读取协议字符串
+        byte[] protocolBytes = new byte[19];
+        buf.readBytes(protocolBytes);
+
+        // 读取保留字
+        byte[] extensionBytes = new byte[8];
+        buf.readBytes(extensionBytes);
+
+        // 读取对方的info hash (20字节)
+        byte[] theirInfoHash = new byte[20];
+        buf.readBytes(theirInfoHash);
+
+
+        // 读取对方的peer id (20字节)
+        byte[] theirPeerId = new byte[20];
+        buf.readBytes(theirPeerId);
+
+
+        return new PeerHandshakeMessageDecode(protocolLength, protocolBytes, extensionBytes, theirInfoHash, theirPeerId);
     }
 }

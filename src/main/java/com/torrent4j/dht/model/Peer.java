@@ -15,6 +15,7 @@ import lombok.Getter;
 import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
 
+import java.nio.charset.StandardCharsets;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicLong;
 
@@ -100,6 +101,19 @@ public class Peer {
         return this.session.isMetadataHandShakeSent.get() && this.session.isMetadataHandShakeReceived.get();
     }
 
+    public boolean isMetadataHandShakeSent() {
+        return this.session.isMetadataHandShakeSent.get();
+    }
+
+
+    public boolean isHandshakeDone() {
+        return this.session.isHandShakeSent.get() && this.session.isHandShakeReceived.get();
+    }
+
+    public boolean isHandshakeSent() {
+        return this.session.isHandShakeSent.get();
+    }
+
     public String getIp() {
         return NetUtils.convertIp(ipBytes);
     }
@@ -108,11 +122,25 @@ public class Peer {
         return NetUtils.convertPort(portBytes);
     }
 
+
+    public void handShakeSent() {
+        this.session.isHandShakeSent.set(true);
+        if (isHandshakeDone()) {
+            this.getTask().emitEvent(new PeerMetadataHandshakeSuccessEvent(this, getTask()));
+        }
+    }
+
+    public void handShakeReceived() {
+        this.session.isHandShakeReceived.set(true);
+        if (isHandshakeDone()) {
+            this.getTask().emitEvent(new PeerMetadataHandshakeSuccessEvent(this, getTask()));
+        }
+    }
+
     public void metadataHandShakeSent() {
         this.session.isMetadataHandShakeSent.set(true);
         if (isMetadataHandShakeDone()) {
             this.getTask().emitEvent(new PeerMetadataHandshakeSuccessEvent(this, getTask()));
-
         }
     }
 
@@ -121,16 +149,6 @@ public class Peer {
         if (isMetadataHandShakeDone()) {
             this.getTask().emitEvent(new PeerMetadataHandshakeSuccessEvent(this, getTask()));
         }
-    }
-
-    public boolean isHandShakeDone() {
-        return this.session.isHandShakeDone.get();
-    }
-
-    public void handShakeDone() {
-        this.session.isHandShakeDone.set(true);
-        this.getTask().emitEvent(new PeerConnectedEvent(this, getTask()));
-
     }
 
 
@@ -216,11 +234,9 @@ public class Peer {
     }
 
     public Peer(byte[] fileNodeId, String ip, int port) {
-        this.fileNodeId = fileNodeId;
-        this.ipBytes = NetUtils.parseIpToBytes(ip);
-        this.portBytes = NetUtils.parsePortToBytes(port);
-        this.peerHandler = new PeerHandler(this);
+        this(fileNodeId, NetUtils.parseIpToBytes(ip), NetUtils.parsePortToBytes(port));
     }
+
 
     public boolean isIpv4() {
         return ipBytes.length == 4;
@@ -251,21 +267,33 @@ public class Peer {
     }
 
     /**
+     * 发送metadata扩展握手消息
+     */
+    private boolean sendMetadataHandshakeMessage() {
+        if (isMetadataHandShakeSent()) {
+            return false;
+        }
+        //发送metadata扩展信息
+        if (!isSupportMetadataExtension()) {
+            return false;
+        }
+        // 发送metadata扩展信息
+        getChannel().write(PeerMessageEncode.createMetadataHandshakeMessage(this));
+        metadataHandShakeSent();
+        return true;
+    }
+
+    /**
      * 发送初始化消息 fast扩展 bitfield unchoke interested
      */
     public void sendInitMessage() {
         boolean isWrite = false;
-        //发送metadata扩展信息
-        if (isSupportMetadataExtension()) {
-            // 发送metadata扩展信息
-            getChannel().write(PeerMessageEncode.createMetadataHandshakeMessage(this));
-            metadataHandShakeSent();
-        }
+
+
+        if (this.sendMetadataHandshakeMessage()) isWrite = true;
         // 发送bitfield消息
         this.initHavePieces();
-        if (!isHandShakeDone()) {
-            return;
-        }
+
         PieceManager pieceManager = this.getPieceManager();
         if (!pieceManager.getVerifyed().get()) {
             return;
@@ -493,7 +521,7 @@ public class Peer {
 
     /**
      * 是否支持metadata扩展 <br>
-     *  <a href="https://www.bittorrent.org/beps/bep_0010.html">参考资料</a>
+     * <a href="https://www.bittorrent.org/beps/bep_0010.html">参考资料</a>
      *
      */
     public boolean isSupportMetadataExtension() {
@@ -512,7 +540,7 @@ public class Peer {
      * peer 初始化会话状态
      */
     public void initSession(Channel channel) {
-        this.session = new PeerSession(this,channel);
+        this.session = new PeerSession(this, channel);
     }
 
 
@@ -579,4 +607,90 @@ public class Peer {
             default -> log.error("未知消息类型: {}", messageType);
         }
     }
+
+    /**
+     * 发送握手信息
+     * <a href="https://www.bittorrent.org/beps/bep_0003.html">参考资料</a>
+     */
+    public void sendHandshakeMessage() {
+        ByteBuf handshake = PeerMessageEncode.createHandshakeMessage(this);
+        this.handShakeSent();
+        getChannel().writeAndFlush(handshake);
+        log.info("发送握手消息到: {}", getChannel().remoteAddress());
+
+    }
+
+    public void closeConnection() {
+        getChannel().close();
+    }
+
+    public void onHandshakeMessage(PeerHandshakeMessageDecode decode) {
+
+        // 读取协议长度
+        if (decode.getProtocolLength() != 19) {
+            log.info("无效的协议长度: {},,关闭连接", decode.getProtocolLength());
+            closeConnection();
+            return;
+        }
+
+        // 读取协议字符串
+        String protocol = new String(decode.getProtocolBytes(), StandardCharsets.US_ASCII);
+        if (!"BitTorrent protocol".equals(protocol)) {
+            log.info("不支持的协议: {},,关闭连接", protocol);
+            closeConnection();
+            return;
+        }
+
+        // 读取保留字
+        log.info("对端的保留字节: {}", ByteUtils.bytes2HexString(decode.getExtensionBytes()));
+
+
+        // 读取对方的info hash (20字节)
+        if (!Arrays.equals(fileNodeId, decode.getInfoHashBytes())) {
+            log.error("文件节点ID不匹配");
+            closeConnection();
+            return;
+        }
+        // 读取对方的peer id (20字节)
+        Task task = getTask().getTaskManager().getTask(ByteUtils.bytes2HexString(decode.getInfoHashBytes()));
+        if (task == null) {
+            log.error("未知的文件");
+            closeConnection();
+            return;
+        }
+        if (!task.canConnect()) {
+
+            log.error("当前不允许连接");
+            closeConnection();
+            return;
+        }
+
+
+        //保存对方的peerId
+        this.setPeerId(decode.getPeerIdBytes());
+        this.setPeerExtendedSupportInfo(decode.getExtensionBytes());
+        log.info("握手成功! 协议: {}", protocol);
+        if (!this.isHandshakeSent()) {
+            this.sendHandshakeMessage();
+        }
+    }
+
+
+    /**
+     * 处理握手消息
+     *
+     * @param buf
+     */
+    public void onHandshakeMessage(ByteBuf buf) {
+
+        log.info("收到握手消息: {}", ByteUtils.bytes2HexString(ByteUtils.byteBuf2Bytes(buf)));
+        PeerHandshakeMessageDecode decode = PeerMessageDecode.decodeHandshakeMessage(buf);
+        log.info("对方文件infohash : {}", ByteUtils.bytes2HexString(decode.getInfoHashBytes()));
+        log.info("对方Peer ID: {}", ByteUtils.bytes2HexString(decode.getPeerIdBytes()));
+        log.info("对方地址: {}", getChannel().remoteAddress());
+        this.onHandshakeMessage(decode);
+
+
+    }
+
 }

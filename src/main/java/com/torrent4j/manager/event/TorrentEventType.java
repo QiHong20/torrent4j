@@ -15,7 +15,8 @@ public enum TorrentEventType {
 
     // ------------------- P2P连接事件 -------------------
     TCP_CONNECTED,         // TCP连接成功
-    PEER_CONNECTED,         // 成功连接到peer(BT 握手成功
+    PEER_HANDSHAKE_SUCCEEDED,//握手成功
+
     METADATA_HANDSHAKE_SUCCEEDED,// Metadata扩展协议握手成功（如Metadata）
     PEER_DISCONNECTED,      // 与peer断开连接
     PEER_CONNECT_FAILED,    // 连接peer失败
