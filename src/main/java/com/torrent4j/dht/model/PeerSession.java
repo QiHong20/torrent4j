@@ -6,6 +6,8 @@ import com.torrent4j.model.MetadataExtendInfo;
 import com.torrent4j.model.PeerExtendedSupportInfo;
 import com.torrent4j.model.PeerSessionInfo;
 import com.torrent4j.utils.PeerMessageEncode;
+import com.torrent4j.utp.manager.UtpConnectionManager;
+import com.torrent4j.utp.model.UtpConnection;
 import io.netty.buffer.ByteBuf;
 import io.netty.channel.Channel;
 import io.netty.util.concurrent.ScheduledFuture;
@@ -24,6 +26,10 @@ public class PeerSession {
 
     @Getter
     private final Peer peer;
+
+
+    @Getter
+    private UtpConnection utpConnection;
 
     /**
      * 本机的状态
@@ -105,8 +111,21 @@ public class PeerSession {
     public PeerSession(Peer peer, Channel channel) {
         this.peer = peer;
         this.channel = channel;
+
         startTimer();
     }
+
+    /**
+     * 初始化utp连接
+     */
+    public void initUtpConnection() {
+        UtpConnectionManager utpConnectionManager = peer.getTask().getTaskManager().getUdpServer().getUtpConnectionManager();
+        this.utpConnection = utpConnectionManager.getNewUtpConnection(peer.getIp(), peer.getPort());
+    }
+
+//public    void initUtpConnection(short connectionId) {
+//
+//    }
 
     /**
      * 设置定时任务

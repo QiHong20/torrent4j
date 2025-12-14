@@ -120,6 +120,7 @@ public class PeersConnectionManager {
 //
 //                            }
 //                        });
+                //初始化会话
                 peer.initSession(udpServer.getChannel());
                 peer.sendHandshakeMessage();
             }

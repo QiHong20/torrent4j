@@ -1,9 +1,11 @@
 package com.torrent4j.server;
 
+import com.torrent4j.dht.model.Peer;
 import com.torrent4j.server.message.DhtReceivedMessage;
 import com.torrent4j.server.message.PeerMessage;
 import com.torrent4j.server.message.UtpMessage;
 import com.torrent4j.utils.BEncodeParser;
+import com.torrent4j.utp.model.UtpConnection;
 import com.torrent4j.utp.model.UtpPacket;
 import io.netty.buffer.ByteBuf;
 import io.netty.channel.ChannelDuplexHandler;
@@ -14,6 +16,13 @@ import lombok.extern.slf4j.Slf4j;
 
 @Slf4j
 public class UdpMessageHandler extends ChannelDuplexHandler {
+    /**
+     * 检测数据包是否为DHT数据包/utp数据包
+     * DHT数据包
+     *
+     * @see com.torrent4j.dht.DhtMessageHandler
+     * @see com.torrent4j.utp.handler.UtpMessageHandler
+     */
     @Override
     public void channelRead(ChannelHandlerContext ctx, Object msg) throws Exception {
         if (msg instanceof DatagramPacket packet) {
@@ -37,7 +46,10 @@ public class UdpMessageHandler extends ChannelDuplexHandler {
                 if (data[0] == 'd') {
                     ctx.fireChannelRead(new DhtReceivedMessage(BEncodeParser.decode(data), packet.sender()));
                 } else {
-                    ctx.fireChannelRead(new UtpMessage(UtpPacket.deserialize(data), packet.sender()));
+
+                    UtpPacket decode = UtpPacket.decode(data);
+                    // 接下来是UtpMessageHandler处理
+                    ctx.fireChannelRead(new UtpMessage(decode, packet.sender()));
                 }
             } catch (Exception e) {
                 System.err.println("处理 DHT 数据包失败：" + e.getMessage());
@@ -50,15 +62,23 @@ public class UdpMessageHandler extends ChannelDuplexHandler {
     @Override
     public void write(ChannelHandlerContext ctx, Object msg, ChannelPromise promise) throws Exception {
         //判断消息类型
-        //DHT消息(Bencode，直接发送
-        //TODO Peer握手消息（第一个字节0x19,一共68字节），转成utp消息发送
-        //TODO PEER消息(第一个字节为长度4字节，转成utp发送
-        //如果是DatagramPacket 则直接发送
-        log.info("发送数据包");
+        //如果是DatagramPacket 则直接发送,DHT消息(Bencode
         if (msg instanceof DatagramPacket) {
             ctx.write(msg, promise);
-        } else if (msg instanceof PeerMessage) {
-            // TODO 包装tup消息
+        }
+        //TODO Peer握手消息（第一个字节0x19,一共68字节），转成utp消息发送
+        //TODO PEER消息(第一个字节为长度4字节，转成utp发送
+        //PeerMessage peer消息，转换成utp消息发送
+        else if (msg instanceof PeerMessage peerMessage) {
+
+
+            Peer peer = peerMessage.getPeer();
+
+            UtpConnection utpConnection = peer.getUtpConnection();
+
+            utpConnection.write(peerMessage);
+
+
         }
 
 

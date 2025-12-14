@@ -34,7 +34,7 @@ public class TcpDecodeHandler extends SimpleChannelInboundHandler<DatagramPacket
             if (data[0] == 'd' ) {
                 ctx.fireChannelRead(new DhtReceivedMessage(BEncodeParser.decode(data), packet.sender()));
             }else{
-                ctx.fireChannelRead( new UtpMessage(UtpPacket.deserialize(data), packet.sender()));
+                ctx.fireChannelRead(new UtpMessage(UtpPacket.decode(data), packet.sender()));
             }
         } catch (Exception e) {
             System.err.println("处理 DHT 数据包失败：" + e.getMessage());

@@ -1,8 +1,9 @@
 package com.torrent4j.utp.model;
 
+import com.torrent4j.utils.ByteUtils;
+import io.netty.buffer.ByteBuf;
+import io.netty.buffer.Unpooled;
 import lombok.Data;
-
-import java.nio.ByteBuffer;
 
 /**
  * utp 数据包<br>
@@ -52,6 +53,21 @@ public class UtpPacket {
 
     private byte[] data;           // 负载数据
 
+    @Override
+    public String toString() {
+        return "UtpPacket{" +
+                "type=" + type +
+                ", ver=" + ver +
+                ", extension=" + extension +
+                ", connectionId=" + connectionId +
+                ", timestampMicroseconds=" + timestampMicroseconds +
+                ", timestampDifferenceMicroseconds=" + timestampDifferenceMicroseconds +
+                ", wndSize=" + wndSize +
+                ", seqNr=" + seqNr +
+                ", ackNr=" + ackNr +
+                (data != null ? ", data=" + ByteUtils.bytes2HexString(data) : "") +
+                '}';
+    }
 
     // 包类型（BEP-0029 定义）
     public enum PacketType {
@@ -76,70 +92,84 @@ public class UtpPacket {
 
 
     // 序列化：UTP 包 → 字节数组（用于 Netty 发送）
-    public byte[] serialize() {
+    public ByteBuf encode() {
+        timestampMicroseconds = (int) (System.nanoTime() / 1000 & 0x0000ffffffffL);
+
         // UTP 头长度：4+4+8+16+32+32+32+16+16 = 160bit = 20字节
         int headerLength = 20;
         int totalLength = headerLength + (data == null ? 0 : data.length);
-        ByteBuffer buffer = ByteBuffer.allocate(totalLength);
+        ByteBuf buffer = Unpooled.buffer(totalLength);
 
         // 1. type(4bit) + version(4bit) → 1字节
         byte typeVersion = (byte) ((type.code << 4) | (ver & 0x0F));
-        buffer.put(typeVersion);
+        buffer.writeByte(typeVersion);
 
         // 2. extension(8bit)
-        buffer.put(extension);
+        buffer.writeByte(extension);
 
 
-        buffer.putShort(connectionId);
+        buffer.writeShort(connectionId);
 
 
-        buffer.putInt(timestampMicroseconds);
-        buffer.putInt(timestampDifferenceMicroseconds);
-        buffer.putInt(wndSize);
-        buffer.putShort(seqNr);
-        buffer.putShort(ackNr);
+        buffer.writeInt(timestampMicroseconds);
+        buffer.writeInt(timestampDifferenceMicroseconds);
+        buffer.writeInt(wndSize);
+        buffer.writeShort(seqNr);
+        buffer.writeShort(ackNr);
 
 
         // 8. data(可变长度)
         if (data != null && data.length > 0) {
-            buffer.put(data);
+            buffer.writeBytes(data);
         }
 
-        return buffer.array();
+        return buffer;
     }
 
     // 反序列化：字节数组 → UTP 包（用于 Netty 接收）
-    public static UtpPacket deserialize(byte[] bytes) {
+    public static UtpPacket decode(byte[] bytes) {
         if (bytes.length < 20) {
             throw new IllegalArgumentException("UTP 包长度不足 20 字节（头长度）");
         }
-        ByteBuffer buffer = ByteBuffer.wrap(bytes);
+        ByteBuf buffer = Unpooled.wrappedBuffer(bytes);
         UtpPacket packet = new UtpPacket();
 
         // 1. type + version
-        byte typeVersion = buffer.get();
+        byte typeVersion = buffer.readByte();
         packet.setType(PacketType.fromCode((typeVersion >> 4) & 0x0F));
         packet.setVer((byte) (typeVersion & 0x0F));
 
         // 2. extension
-        packet.setExtension(buffer.get());
+        packet.setExtension(buffer.readByte());
 
-        packet.setConnectionId(buffer.getShort());
-        packet.setTimestampMicroseconds(buffer.getInt());
-        packet.setTimestampDifferenceMicroseconds(buffer.getInt());
-        packet.setWndSize(buffer.getShort());
-        packet.setSeqNr(buffer.getShort());
-        packet.setAckNr(buffer.getShort());
+        packet.setConnectionId(buffer.readShort());
+
+        packet.setTimestampMicroseconds(buffer.readInt());
+        packet.setTimestampDifferenceMicroseconds(buffer.readInt());
+        packet.setWndSize(buffer.readShort());
+        packet.setSeqNr(buffer.readShort());
+        packet.setAckNr(buffer.readShort());
 
         // 8. data
         int dataLength = bytes.length - 20;
         if (dataLength > 0) {
             byte[] data = new byte[dataLength];
-            buffer.get(data);
+            buffer.readBytes(data);
             packet.setData(data);
         }
 
         return packet;
     }
 
+
+    public static void main(String[] args) {
+        System.out.println("原始微秒时间戳：" + (int) (System.nanoTime() / 1000 & 0x0000ffffffffL));
+        System.out.println("原始微秒时间戳：" + (int) (System.nanoTime() / 1000 & 0x0000ffffffffL));
+        System.out.println("原始微秒时间戳：" + (int) (System.nanoTime() / 1000 & 0x0000ffffffffL));
+        System.out.println("原始微秒时间戳：" + (int) (System.nanoTime() / 1000 & 0x0000ffffffffL));
+        System.out.println("原始微秒时间戳：" + (int) (System.nanoTime() / 1000 & 0x0000ffffffffL));
+        System.out.println("原始微秒时间戳：" + (int) (System.nanoTime() / 1000 & 0x0000ffffffffL));
+
+
+    }
 }

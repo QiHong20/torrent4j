@@ -10,6 +10,7 @@ import com.torrent4j.manager.event.*;
 import com.torrent4j.model.*;
 import com.torrent4j.server.message.PeerMessage;
 import com.torrent4j.utils.*;
+import com.torrent4j.utp.model.UtpConnection;
 import io.netty.buffer.ByteBuf;
 import io.netty.channel.Channel;
 import lombok.Getter;
@@ -763,6 +764,17 @@ public class Peer {
         this.onHandshakeMessage(decode);
 
 
+    }
+
+    public UtpConnection getUtpConnection() {
+        if (session == null) {
+            throw new RuntimeException("session is null");
+        }
+        if (session.getUtpConnection() == null) {
+            session.initUtpConnection();
+        }
+
+        return session.getUtpConnection();
     }
 
 //    /**
