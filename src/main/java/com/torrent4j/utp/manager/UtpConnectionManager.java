@@ -2,6 +2,7 @@ package com.torrent4j.utp.manager;
 
 import com.torrent4j.utp.model.UtpConnection;
 
+import java.net.InetSocketAddress;
 import java.util.Map;
 import java.util.Random;
 import java.util.concurrent.ConcurrentHashMap;
@@ -11,9 +12,11 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public class UtpConnectionManager {
     /**
-     * utp连接
+     * utp连接<br>
+     * ip:port 唯一标识
+     *
      */
-    private Map<Short, UtpConnection> activeConnections = new ConcurrentHashMap<>();
+    private Map<String, UtpConnection> activeConnections = new ConcurrentHashMap<>();
 
 
     public UtpConnection getNewUtpConnection(String ip, Integer port) {
@@ -21,18 +24,18 @@ public class UtpConnectionManager {
         return new UtpConnection(connectionId, ip, port);
     }
 
+    public String connectId(String ip, Integer port) {
+        return ip + ":" + port;
+    }
+
     private Short getNewConnectionId() {
         byte[] data = new byte[2];
         new Random().nextBytes(data);
-        short connectionId = (short) (data[0] << 8 | data[1] & 0xFF);
-        if (activeConnections.containsKey(connectionId)) {
-            return getNewConnectionId();
-        }
-        return connectionId;
+        return (short) (data[0] << 8 | data[1] & 0xFF);
     }
 
 
-    public UtpConnection getUtpConnection(short connectionId) {
-        return activeConnections.get(connectionId);
+    public UtpConnection getUtpConnection(InetSocketAddress inetSocketAddress) {
+        return activeConnections.get(connectId(inetSocketAddress.getAddress().getHostAddress(), inetSocketAddress.getPort()));
     }
 }

@@ -9,6 +9,8 @@ import io.netty.channel.SimpleChannelInboundHandler;
 import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
 
+import java.util.Objects;
+
 @Slf4j
 public class UtpMessageHandler extends SimpleChannelInboundHandler<UtpMessage> {
     @Getter
@@ -27,8 +29,8 @@ public class UtpMessageHandler extends SimpleChannelInboundHandler<UtpMessage> {
 
         short connectionId = packet.getConnectionId();
 
-        UtpConnection utpConnection = taskManager.getUdpServer().getUtpConnectionManager().getUtpConnection(connectionId);
-        if (utpConnection == null) {
+        UtpConnection utpConnection = taskManager.getUdpServer().getUtpConnectionManager().getUtpConnection(msg.getSender());
+        if (utpConnection == null || Objects.equals(utpConnection.getConnectionId(), connectionId)) {
             //TODO 初始化一个utpConnection对象
         } else {
             utpConnection.onMessage(msg);

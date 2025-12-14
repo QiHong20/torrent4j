@@ -41,7 +41,7 @@ public class UtpPacket {
     /**
      * 窗口大小 32bit
      */
-    private short wndSize;
+    private int wndSize;
     /**
      * 发送序列号 16bit
      */

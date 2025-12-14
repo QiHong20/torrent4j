@@ -20,8 +20,6 @@ import java.util.concurrent.atomic.AtomicInteger;
 @Slf4j
 public class UtpConnection {
 
-    public void onMessage(UtpMessage msg) {
-    }
 
     /**
      * 连接状态
@@ -69,7 +67,7 @@ public class UtpConnection {
      */
     private final Map<Short, UtpPacket> cacheSendUtpPacket = new ConcurrentHashMap<>(); // seqNr → 数据
     /**
-     * 缓存的接受数据包（用于发送
+     * 缓存的接受数据包（用于拼接
      */
     private final Map<Short, UtpPacket> cacheReceivedUtpPacket = new ConcurrentHashMap<>(); // seqNr → 数据
 
@@ -78,8 +76,9 @@ public class UtpConnection {
 
     // 流量控制
     private static final int DEFAULT_WINDOW_SIZE = 65535; // 默认接收窗口大小（64KB）
-    private int sendWindowSize = DEFAULT_WINDOW_SIZE;   // 发送窗口（对方告知的可用窗口）
-    private int recvWindowSize = DEFAULT_WINDOW_SIZE;   // 接收窗口（本地可用窗口）
+    private int sendWindowSize = DEFAULT_WINDOW_SIZE;
+    private int recvWindowSize = DEFAULT_WINDOW_SIZE;
+
 
     private Peer peer;
 
@@ -89,6 +88,53 @@ public class UtpConnection {
         this.connectionId = connectionId;
         this.ip = ip;
         this.port = port;
+    }
+
+    /**
+     * 检测是否发送数据
+     */
+    public synchronized void checkSendData() {
+        for (Short seqNr : cacheSendUtpPacket.keySet()) {
+
+        }
+
+    }
+
+    public void onMessage(UtpMessage msg) {
+        UtpPacket packet = msg.getPacket();
+
+
+        switch (packet.getType()) {
+            // 终止
+            case ST_FIN -> {
+                peer.closeConnection();
+            }
+            case ST_DATA -> {
+
+
+            }
+            //收到State ,连接成功，开始发送Data数据
+            case ST_STATE -> {
+                this.checkSendData();
+
+
+            }
+            //收到syn，返回state
+            case ST_SYN -> {
+                state = State.CS_SYN_RECV;
+                //发送ST_STATE 包
+                UtpPacket utpPacket = new UtpPacket();
+                utpPacket.setType(UtpPacket.PacketType.ST_STATE);
+                utpPacket.setConnectionId(connectionId);
+                utpPacket.setWndSize(DEFAULT_WINDOW_SIZE);
+// TODO               utpPacket.setTimestampDifferenceMicroseconds();
+                utpPacket.setSeqNr((short) 0);
+                this.write(msg.getChannel(), utpPacket, ip, port);
+
+
+            }
+        }
+
     }
 
     /**
@@ -109,9 +155,9 @@ public class UtpConnection {
                 utpPacket.setType(UtpPacket.PacketType.ST_SYN);
                 utpPacket.setSeqNr((short) nextSeqNr.getAndIncrement());
                 utpPacket.setConnectionId((this.getConnectionId()));
-
-
+                utpPacket.setWndSize(DEFAULT_WINDOW_SIZE);
                 this.write(peer.getTask().getTaskManager().getUdpServer().getChannel(), utpPacket, peer.getIp(), peer.getPort());
+
             }
 
         }

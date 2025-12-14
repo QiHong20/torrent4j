@@ -49,7 +49,7 @@ public class UdpMessageHandler extends ChannelDuplexHandler {
 
                     UtpPacket decode = UtpPacket.decode(data);
                     // 接下来是UtpMessageHandler处理
-                    ctx.fireChannelRead(new UtpMessage(decode, packet.sender()));
+                    ctx.fireChannelRead(new UtpMessage(decode, ctx.channel(), packet.sender()));
                 }
             } catch (Exception e) {
                 System.err.println("处理 DHT 数据包失败：" + e.getMessage());

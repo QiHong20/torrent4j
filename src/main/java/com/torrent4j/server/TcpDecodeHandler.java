@@ -31,10 +31,10 @@ public class TcpDecodeHandler extends SimpleChannelInboundHandler<DatagramPacket
             // 保存读取位置，以便回退
             buf.markReaderIndex();
             //判断是Dht数据包还是utp数据包
-            if (data[0] == 'd' ) {
+            if (data[0] == 'd') {
                 ctx.fireChannelRead(new DhtReceivedMessage(BEncodeParser.decode(data), packet.sender()));
-            }else{
-                ctx.fireChannelRead(new UtpMessage(UtpPacket.decode(data), packet.sender()));
+            } else {
+                ctx.fireChannelRead(new UtpMessage(UtpPacket.decode(data), ctx.channel(), packet.sender()));
             }
         } catch (Exception e) {
             System.err.println("处理 DHT 数据包失败：" + e.getMessage());

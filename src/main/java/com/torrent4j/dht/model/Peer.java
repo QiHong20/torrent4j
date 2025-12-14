@@ -649,6 +649,7 @@ public class Peer {
             return;
         }
         session.getChannel().close();
+        this.session = null;
     }
 
 
