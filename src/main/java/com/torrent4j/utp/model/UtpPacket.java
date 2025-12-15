@@ -33,11 +33,11 @@ public class UtpPacket {
      * 发送时间戳 32bit
      * 32 bit  四字节
      */
-    private int timestampMicroseconds;
+    private int timestampMicroseconds = (int) (System.nanoTime() / 1000 & 0x0000ffffffffL);
     /**
      * 时间戳差 32bit
      */
-    private int timestampDifferenceMicroseconds;
+    private Integer timestampDifferenceMicroseconds;
     /**
      * 窗口大小 32bit
      */
@@ -49,9 +49,18 @@ public class UtpPacket {
     /**
      * 接收序列号 16bit
      */
-    private short ackNr;             // 32bit 确认序列号
+    private Short ackNr;             // 32bit 确认序列号
 
     private byte[] data;           // 负载数据
+
+    private int retryCount = 0;
+
+    private long lastSendTime;
+
+    public boolean canSend() {
+        //TODO 通过重试次数及上一次发送时间来判断是否可以发送
+        return true;
+    }
 
     @Override
     public String toString() {
@@ -93,7 +102,6 @@ public class UtpPacket {
 
     // 序列化：UTP 包 → 字节数组（用于 Netty 发送）
     public ByteBuf encode() {
-        timestampMicroseconds = (int) (System.nanoTime() / 1000 & 0x0000ffffffffL);
 
         // UTP 头长度：4+4+8+16+32+32+32+16+16 = 160bit = 20字节
         int headerLength = 20;
@@ -112,7 +120,7 @@ public class UtpPacket {
 
 
         buffer.writeInt(timestampMicroseconds);
-        buffer.writeInt(timestampDifferenceMicroseconds);
+        buffer.writeInt(timestampDifferenceMicroseconds == null ? 0 : timestampDifferenceMicroseconds);
         buffer.writeInt(wndSize);
         buffer.writeShort(seqNr);
         buffer.writeShort(ackNr);
@@ -146,7 +154,7 @@ public class UtpPacket {
 
         packet.setTimestampMicroseconds(buffer.readInt());
         packet.setTimestampDifferenceMicroseconds(buffer.readInt());
-        packet.setWndSize(buffer.readShort());
+        packet.setWndSize(buffer.readInt());
         packet.setSeqNr(buffer.readShort());
         packet.setAckNr(buffer.readShort());
 

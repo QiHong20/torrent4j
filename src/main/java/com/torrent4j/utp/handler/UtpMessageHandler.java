@@ -32,6 +32,7 @@ public class UtpMessageHandler extends SimpleChannelInboundHandler<UtpMessage> {
         UtpConnection utpConnection = taskManager.getUdpServer().getUtpConnectionManager().getUtpConnection(msg.getSender());
         if (utpConnection == null || Objects.equals(utpConnection.getConnectionId(), connectionId)) {
             //TODO 初始化一个utpConnection对象
+            log.info("初始化一个utpConnection对象");
         } else {
             utpConnection.onMessage(msg);
         }

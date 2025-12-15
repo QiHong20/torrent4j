@@ -40,9 +40,18 @@ public class TaskManagerTests {
             if (torrentEventData instanceof PeerHandshakeSuccessEvent peerConnectedEvent) {
                 log.info("peer:{} connected", peerConnectedEvent.getPeer().getIp());
             } else if (torrentEventData instanceof TorrentDownloadSpeedEvent downloadSpeedEvent) {
-                log.info("当前下载速度：{}KB/s,当前进度：{}%", downloadSpeedEvent.getSpeed() / 1024,torrentEventData.getTask().getDownloadRate());
+                log.info("当前下载速度：{}KB/s,当前进度：{}%", downloadSpeedEvent.getSpeed() / 1024, torrentEventData.getTask().getDownloadRate());
+                log.info("当前上传限速实时速度：{}KB/s", downloadSpeedEvent.getTask()
+                        .getTaskManager()
+                        .getGlobalTrafficShapingHandler()
+                        .trafficCounter().lastWrittenBytes() / 1024);
             } else if (torrentEventData instanceof TorrentUploadSpeedEvent uploadSpeedEvent) {
                 log.info("当前上传速度：{}KB/s", uploadSpeedEvent.getSpeed() / 1024);
+                log.info("当前上传限速实时速度：{}KB/s", uploadSpeedEvent.getTask()
+                        .getTaskManager()
+                        .getGlobalTrafficShapingHandler()
+                        .trafficCounter().lastWrittenBytes() / 1024);
+
             }
         });
 

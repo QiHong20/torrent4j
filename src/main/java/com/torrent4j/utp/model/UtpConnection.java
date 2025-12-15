@@ -3,6 +3,7 @@ package com.torrent4j.utp.model;
 import com.torrent4j.dht.model.Peer;
 import com.torrent4j.server.message.PeerMessage;
 import com.torrent4j.server.message.UtpMessage;
+import com.torrent4j.utils.ByteUtils;
 import io.netty.buffer.ByteBuf;
 import io.netty.channel.Channel;
 import io.netty.channel.socket.DatagramPacket;
@@ -19,6 +20,270 @@ import java.util.concurrent.atomic.AtomicInteger;
  */
 @Slf4j
 public class UtpConnection {
+
+
+    /**
+     * 连接id 16bit
+     */
+    @Getter
+    private short connectionId;
+
+    private String ip;
+    private int port;
+
+    private volatile State state = State.CONNECTING;
+
+    private volatile short expectedSeqNr = 0; // 期望接收的下一个序列号
+    private volatile long lastActivityTime = System.currentTimeMillis(); // 最后活动时间
+
+
+    // 序列号管理
+    private AtomicInteger nextSeqNr = new AtomicInteger(1);       // 下一个要发送的序列号（初始随机）
+    private AtomicInteger nextAckNr = null;      // 下一个要确认的对方序列号（=已接收的最大 seqNr + 1）
+    /**
+     * 被ack 的序列号
+     */
+    private int ackedSeqNr = Integer.MIN_VALUE;
+
+    /**
+     * 缓存的发送数据包（用于重发
+     */
+    private final Map<Short, UtpPacket> cacheSendUtpPacket = new ConcurrentHashMap<>(); // seqNr → 数据
+    /**
+     * 缓存的接受数据包（用于拼接
+     */
+    private final Map<Short, UtpPacket> cacheReceivedUtpPacket = new ConcurrentHashMap<>(); // seqNr → 数据
+
+    private long rtt = 100;      // 往返时间（默认 100ms，动态调整）
+    private long rto = 300;      // 重传超时时间（默认 3*RTT）
+
+    // 流量控制
+    private static final int DEFAULT_WINDOW_SIZE = 1048576; // 默认接收窗口大小（64KB）
+    private int sendWindowSize = DEFAULT_WINDOW_SIZE;
+    private int recvWindowSize = DEFAULT_WINDOW_SIZE;
+
+    private Integer timestampDifferenceMicroseconds = null;
+
+
+    private Peer peer;
+    private Channel channel;
+
+    // 数据重组缓存（如果业务数据被 UTP 分片，需缓存分片数据）
+    // 简化版：假设业务数据不分片，直接透传；如需分片重组，可扩展为 Map<Short, ByteBuf> 缓存分片
+    public UtpConnection(short connectionId, String ip, int port) {
+        this.connectionId = connectionId;
+        this.ip = ip;
+        this.port = port;
+    }
+
+    /**
+     * 检测是否发送数据
+     */
+    public synchronized void checkSendData() {
+        //发送了 syn，但是没有返回 syn ack
+        if (state == State.CS_SYN_SENT) {
+            return;
+        }
+
+
+        for (Short seqNr : cacheSendUtpPacket.keySet()) {
+
+            if (seqNr <= ackedSeqNr) {
+                continue;
+            }
+            //按照窗口大小发送
+            if (canSendData()) {
+                UtpPacket utpPacket = cacheSendUtpPacket.get(seqNr);
+                if (utpPacket.getAckNr() == null) {
+                    if (nextAckNr == null) {
+                        throw new RuntimeException("异常，nextAckNr还未初始化");
+                    }
+                    utpPacket.setAckNr((short) nextAckNr.getAndIncrement());
+                }
+                if (utpPacket.getTimestampDifferenceMicroseconds() == null) {
+                    utpPacket.setTimestampDifferenceMicroseconds(this.timestampDifferenceMicroseconds);
+                }
+
+                if (utpPacket.canSend()) {
+                    this.write(utpPacket, ip, port);
+                }
+
+            }
+        }
+
+    }
+
+    private boolean canSendData() {
+        //TODO 当前窗口是否还能发送
+        return true;
+    }
+
+    private void onAckNr(short ackNr) {
+        if (ackNr > ackedSeqNr) {
+            ackedSeqNr = ackNr;
+            //去除缓存中的小于ackNr的缓存数据
+            cacheSendUtpPacket.entrySet().removeIf(entry -> entry.getKey() < ackNr);
+        }
+    }
+
+    private void onSeqNr(short seqNr) {
+        if (nextAckNr == null) {
+            //初始化 握手阶段直接设置为seqNr-1
+            nextAckNr = new AtomicInteger(seqNr - 1);
+        } else {
+            //TODO 确认之前的都收到了。收到了则更新nextAckNr (接收的连续帧的最大序号
+        }
+    }
+
+    public void onMessage(UtpMessage msg) {
+        try {
+            UtpPacket packet = msg.getPacket();
+            this.timestampDifferenceMicroseconds = ((int) (System.nanoTime() / 1000 & 0x0000ffffffffL)) - packet.getTimestampMicroseconds();
+            this.channel = msg.getChannel();
+            switch (packet.getType()) {
+                // 终止
+                case ST_FIN -> {
+                    this.onAckNr(packet.getAckNr());
+                    this.onSeqNr(packet.getSeqNr());
+                    peer.closeConnection();
+                }
+                case ST_DATA -> {
+                    this.onAckNr(packet.getAckNr());
+                    this.onSeqNr(packet.getSeqNr());
+                    this.checkSendState();
+
+                }
+                //收到State ,连接成功，开始发送Data数据
+                case ST_STATE -> {
+                    this.onAckNr(packet.getAckNr());
+                    this.onSeqNr(packet.getSeqNr());
+                    //状态改为已连接
+                    if (state == State.CS_SYN_SENT) {
+                        state = State.CS_CONNECTED;
+                    }
+
+                    this.checkSendData();
+                }
+                //收到syn，返回state
+                case ST_SYN -> {
+                    state = State.CS_SYN_RECV;
+                    //发送ST_STATE 包
+                    UtpPacket utpPacket = new UtpPacket();
+                    utpPacket.setType(UtpPacket.PacketType.ST_STATE);
+                    utpPacket.setConnectionId(connectionId);
+//                utpPacket.setWndSize(DEFAULT_WINDOW_SIZE);
+// TODO               utpPacket.setTimestampDifferenceMicroseconds();
+                    utpPacket.setSeqNr((short) nextSeqNr.getAndIncrement());
+                    this.write(utpPacket, ip, port);
+
+
+                }
+            }
+        } catch (Exception e) {
+            log.error("error is ", e);
+            throw new RuntimeException(e);
+        }
+    }
+
+    /**
+     * 检测并发送state帧
+     */
+    private void checkSendState() {
+    }
+
+    private void addNextPacket(PeerMessage peerMessage) {
+        UtpPacket utpPacket = new UtpPacket();
+        utpPacket.setType(UtpPacket.PacketType.ST_DATA);
+        utpPacket.setData(ByteUtils.byteBuf2Bytes(peerMessage.getBuf()));
+        utpPacket.setTimestampDifferenceMicroseconds(this.timestampDifferenceMicroseconds);
+        peerMessage.getBuf().release();
+        utpPacket.setWndSize(DEFAULT_WINDOW_SIZE);
+        utpPacket.setSeqNr((short) nextSeqNr.getAndIncrement());
+        if (nextAckNr != null) {
+            utpPacket.setAckNr((short) nextAckNr.getAndIncrement());
+        }
+
+        utpPacket.setConnectionId(connectionId);
+        cacheSendUtpPacket.put(utpPacket.getSeqNr(), utpPacket);
+    }
+
+
+    /**
+     * 发送消息 转换成utp packet ,缓存或者发送
+     */
+    public void write(PeerMessage peerMessage) {
+        try {
+            ByteBuf buf = peerMessage.getBuf();
+            Peer peer = peerMessage.getPeer();
+            checkInit(peer);
+            this.channel = peerMessage.getChannel();
+
+            //判断当前状态
+            switch (state) {
+                case CONNECTING -> {
+                    UtpPacket utpPacket = new UtpPacket();
+                    state = State.CS_SYN_SENT;
+                    utpPacket.setType(UtpPacket.PacketType.ST_SYN);
+                    utpPacket.setSeqNr((short) nextSeqNr.getAndIncrement());
+                    utpPacket.setConnectionId((this.connectionId));
+                    utpPacket.setAckNr((short) 0);
+                    utpPacket.setWndSize(0);
+                    this.write(utpPacket, peer.getIp(), peer.getPort());
+                    this.connectionId++;
+
+                }
+                case CS_SYN_SENT -> {
+                    //发送了syn 但是还没有回复
+                    return;
+                }
+            }
+            this.addNextPacket(peerMessage);
+            checkSendData();
+        } catch (Exception e) {
+            log.error("发送数据包异常：", e);
+            throw new RuntimeException(e);
+        }
+
+    }
+
+    private void checkInit(Peer peer) {
+        if (this.peer == null) {
+            this.peer = peer;
+        }
+
+    }
+
+    private void write(UtpPacket utpPacket, String ip, int port) {
+        ByteBuf encode = utpPacket.encode();
+        log.info("发送utp消息:{}", utpPacket);
+
+        DatagramPacket packet = new DatagramPacket(encode, new InetSocketAddress(ip, port));
+        channel.writeAndFlush(packet);
+    }
+
+
+//
+
+    /// / TODO   // 发送包后添加到重传队列
+    /// /    public void addToRetransQueue(UtpPacket packet, Runnable retransTask) {
+    /// /        ScheduledFuture<?> future = UtpScheduler.schedule(retransTask, rto, TimeUnit.MILLISECONDS);
+    /// /        retransQueue.put(packet.getSeqNr(), new RetransmissionEntry(packet, future));
+    /// /    }
+//
+//    // 收到确认后移除重传队列
+//    public void removeFromRetransQueue(int ackNr) {
+//        RetransmissionEntry entry = retransQueue.remove(ackNr - 1); // ackNr = seqNr + 1
+//        if (entry != null) {
+//            entry.getFuture().cancel(false); // 取消重传任务
+//        }
+//    }
+//
+//    // 动态调整 RTT 和 RTO（基于 timestamp_diff）
+//    public void updateRtt(long timestampDiff) {
+//        this.rtt = (rtt * 7 + timestampDiff) / 8; // 指数移动平均
+//        this.rto = rtt * 3; // RTO = 3*RTT（避免过早重传）
+//    }
+//
 
 
     /**
@@ -42,174 +307,5 @@ public class UtpConnection {
          */
         CS_CONNECTED
     }
-
-    /**
-     * 连接id 16bit
-     */
-    @Getter
-    private short connectionId;
-
-    private String ip;
-    private int port;
-
-    private volatile State state = State.CONNECTING;
-
-    private volatile short expectedSeqNr = 0; // 期望接收的下一个序列号
-    private volatile long lastActivityTime = System.currentTimeMillis(); // 最后活动时间
-
-
-    // 序列号管理
-    private AtomicInteger nextSeqNr = new AtomicInteger(1);       // 下一个要发送的序列号（初始随机）
-    private AtomicInteger nextAckNr = new AtomicInteger();       // 下一个要确认的对方序列号（=已接收的最大 seqNr + 1）
-
-    /**
-     * 缓存的发送数据包（用于重发
-     */
-    private final Map<Short, UtpPacket> cacheSendUtpPacket = new ConcurrentHashMap<>(); // seqNr → 数据
-    /**
-     * 缓存的接受数据包（用于拼接
-     */
-    private final Map<Short, UtpPacket> cacheReceivedUtpPacket = new ConcurrentHashMap<>(); // seqNr → 数据
-
-    private long rtt = 100;      // 往返时间（默认 100ms，动态调整）
-    private long rto = 300;      // 重传超时时间（默认 3*RTT）
-
-    // 流量控制
-    private static final int DEFAULT_WINDOW_SIZE = 65535; // 默认接收窗口大小（64KB）
-    private int sendWindowSize = DEFAULT_WINDOW_SIZE;
-    private int recvWindowSize = DEFAULT_WINDOW_SIZE;
-
-
-    private Peer peer;
-
-    // 数据重组缓存（如果业务数据被 UTP 分片，需缓存分片数据）
-    // 简化版：假设业务数据不分片，直接透传；如需分片重组，可扩展为 Map<Short, ByteBuf> 缓存分片
-    public UtpConnection(short connectionId, String ip, int port) {
-        this.connectionId = connectionId;
-        this.ip = ip;
-        this.port = port;
-    }
-
-    /**
-     * 检测是否发送数据
-     */
-    public synchronized void checkSendData() {
-        for (Short seqNr : cacheSendUtpPacket.keySet()) {
-
-        }
-
-    }
-
-    public void onMessage(UtpMessage msg) {
-        UtpPacket packet = msg.getPacket();
-
-
-        switch (packet.getType()) {
-            // 终止
-            case ST_FIN -> {
-                peer.closeConnection();
-            }
-            case ST_DATA -> {
-
-
-            }
-            //收到State ,连接成功，开始发送Data数据
-            case ST_STATE -> {
-                this.checkSendData();
-
-
-            }
-            //收到syn，返回state
-            case ST_SYN -> {
-                state = State.CS_SYN_RECV;
-                //发送ST_STATE 包
-                UtpPacket utpPacket = new UtpPacket();
-                utpPacket.setType(UtpPacket.PacketType.ST_STATE);
-                utpPacket.setConnectionId(connectionId);
-                utpPacket.setWndSize(DEFAULT_WINDOW_SIZE);
-// TODO               utpPacket.setTimestampDifferenceMicroseconds();
-                utpPacket.setSeqNr((short) 0);
-                this.write(msg.getChannel(), utpPacket, ip, port);
-
-
-            }
-        }
-
-    }
-
-    /**
-     * 发送消息 转换成utp packet ,缓存或者发送
-     */
-    public void write(PeerMessage peerMessage) {
-        ByteBuf buf = peerMessage.getBuf();
-        Peer peer = peerMessage.getPeer();
-        checkInit(peer);
-
-        UtpPacket utpPacket = new UtpPacket();
-
-        //判断当前状态
-        switch (state) {
-            case CONNECTING -> {
-
-                state = State.CS_SYN_SENT;
-                utpPacket.setType(UtpPacket.PacketType.ST_SYN);
-                utpPacket.setSeqNr((short) nextSeqNr.getAndIncrement());
-                utpPacket.setConnectionId((this.getConnectionId()));
-                utpPacket.setWndSize(DEFAULT_WINDOW_SIZE);
-                this.write(peer.getTask().getTaskManager().getUdpServer().getChannel(), utpPacket, peer.getIp(), peer.getPort());
-
-            }
-
-        }
-        utpPacket.setType(UtpPacket.PacketType.ST_DATA);
-        utpPacket.setData(buf.array());
-        utpPacket.setConnectionId(connectionId);
-
-    }
-
-    private void checkInit(Peer peer) {
-        if (this.peer == null) {
-            this.peer = peer;
-        }
-
-    }
-
-    private void write(Channel channel, UtpPacket utpPacket, String ip, int port) {
-        switch (utpPacket.getType()) {
-            case ST_DATA -> {
-                utpPacket.setConnectionId((short) (utpPacket.getConnectionId() + (short) 1));
-            }
-        }
-
-
-        ByteBuf encode = utpPacket.encode();
-        log.info("发送utp消息:{}", utpPacket);
-
-        DatagramPacket packet = new DatagramPacket(encode, new InetSocketAddress(ip, port));
-        channel.writeAndFlush(packet);
-    }
-
-
-//
-//// TODO   // 发送包后添加到重传队列
-////    public void addToRetransQueue(UtpPacket packet, Runnable retransTask) {
-////        ScheduledFuture<?> future = UtpScheduler.schedule(retransTask, rto, TimeUnit.MILLISECONDS);
-////        retransQueue.put(packet.getSeqNr(), new RetransmissionEntry(packet, future));
-////    }
-//
-//    // 收到确认后移除重传队列
-//    public void removeFromRetransQueue(int ackNr) {
-//        RetransmissionEntry entry = retransQueue.remove(ackNr - 1); // ackNr = seqNr + 1
-//        if (entry != null) {
-//            entry.getFuture().cancel(false); // 取消重传任务
-//        }
-//    }
-//
-//    // 动态调整 RTT 和 RTO（基于 timestamp_diff）
-//    public void updateRtt(long timestampDiff) {
-//        this.rtt = (rtt * 7 + timestampDiff) / 8; // 指数移动平均
-//        this.rto = rtt * 3; // RTO = 3*RTT（避免过早重传）
-//    }
-//
 
 }

@@ -503,6 +503,9 @@ public class PeerMessageEncode {
         // 参考资料 https://www.bittorrent.org/beps/bep_0006.html
         reserved[7] |= 0x04;  // 二进制：00010000
 
+//TODO        reserved[5] |= 0x08;
+
+
 
         // 将字节数组写入ByteBuf
         buf.writeBytes(reserved);

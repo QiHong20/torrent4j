@@ -21,7 +21,9 @@ public class UtpConnectionManager {
 
     public UtpConnection getNewUtpConnection(String ip, Integer port) {
         Short connectionId = getNewConnectionId();
-        return new UtpConnection(connectionId, ip, port);
+        UtpConnection utpConnection = new UtpConnection(connectionId, ip, port);
+        activeConnections.put(connectId(ip, port), utpConnection);
+        return utpConnection;
     }
 
     public String connectId(String ip, Integer port) {

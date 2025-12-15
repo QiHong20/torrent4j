@@ -590,7 +590,7 @@ public class Peer {
             log.error("channel is not active");
             return;
         }
-        session.getChannel().writeAndFlush(new PeerMessage(this, byteBuf));
+        session.getChannel().writeAndFlush(new PeerMessage(this, byteBuf, session.getChannel()));
     }
 
     public boolean isConnecting() {
@@ -635,7 +635,7 @@ public class Peer {
             log.error("channel is not active");
             return;
         }
-        session.getChannel().write(new PeerMessage(this, byteBuf));
+        session.getChannel().write(new PeerMessage(this, byteBuf, session.getChannel()));
     }
 
     public void closeConnection() {
