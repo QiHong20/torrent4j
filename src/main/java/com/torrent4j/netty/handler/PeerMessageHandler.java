@@ -38,7 +38,7 @@ public class PeerMessageHandler extends SimpleChannelInboundHandler<ByteBuf> {
 
             if (length == 0) {
                 // Keep-alive消息，忽略
-                PeerSessionManager.getPeer(ctx.channel()).setLifeTime(System.currentTimeMillis());
+                PeerSessionManager.getPeer(ctx.channel()).onHeartBeat();
                 log.debug("收到peer:{} keep-alive消息", PeerSessionManager.getPeer(ctx.channel()).getIp());
                 continue;
             }

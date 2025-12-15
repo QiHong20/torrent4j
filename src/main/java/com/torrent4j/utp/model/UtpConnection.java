@@ -37,11 +37,16 @@ public class UtpConnection {
     private volatile long lastActivityTime = System.currentTimeMillis(); // 最后活动时间
 
 
-    // 序列号管理
-    private AtomicInteger nextSeqNr = new AtomicInteger(1);       // 下一个要发送的序列号（初始随机）
-    private AtomicInteger nextAckNr = null;      // 下一个要确认的对方序列号（=已接收的最大 seqNr + 1）
     /**
-     * 被ack 的序列号
+     * 下一个序列号
+     */
+    private AtomicInteger nextSeqNr = new AtomicInteger(1);       // 下一个要发送的序列号（初始随机）
+    /**
+     * 已经接收到的 来自peer序列号
+     */
+    private AtomicInteger ackNr = null;
+    /**
+     * 被peer ack 的序列号
      */
     private int ackedSeqNr = Integer.MIN_VALUE;
 
@@ -65,7 +70,8 @@ public class UtpConnection {
     private Integer timestampDifferenceMicroseconds = null;
 
 
-    private Peer peer;
+    private UtpBtFrameMessageDispatcher utpBtFrameMessageDispatcher;
+
     private Channel channel;
 
     // 数据重组缓存（如果业务数据被 UTP 分片，需缓存分片数据）
@@ -95,16 +101,17 @@ public class UtpConnection {
             if (canSendData()) {
                 UtpPacket utpPacket = cacheSendUtpPacket.get(seqNr);
                 if (utpPacket.getAckNr() == null) {
-                    if (nextAckNr == null) {
+                    if (ackNr == null) {
                         throw new RuntimeException("异常，nextAckNr还未初始化");
                     }
-                    utpPacket.setAckNr((short) nextAckNr.getAndIncrement());
+                    utpPacket.setAckNr((short) ackNr.get());
                 }
                 if (utpPacket.getTimestampDifferenceMicroseconds() == null) {
                     utpPacket.setTimestampDifferenceMicroseconds(this.timestampDifferenceMicroseconds);
                 }
 
                 if (utpPacket.canSend()) {
+                    utpPacket.setLastSendTime(System.currentTimeMillis());
                     this.write(utpPacket, ip, port);
                 }
 
@@ -118,6 +125,9 @@ public class UtpConnection {
         return true;
     }
 
+    /**
+     * 当收到被ack的消息,删除缓存的发送数据
+     */
     private void onAckNr(short ackNr) {
         if (ackNr > ackedSeqNr) {
             ackedSeqNr = ackNr;
@@ -126,37 +136,43 @@ public class UtpConnection {
         }
     }
 
-    private void onSeqNr(short seqNr) {
-        if (nextAckNr == null) {
-            //初始化 握手阶段直接设置为seqNr-1
-            nextAckNr = new AtomicInteger(seqNr - 1);
-        } else {
-            //TODO 确认之前的都收到了。收到了则更新nextAckNr (接收的连续帧的最大序号
-        }
-    }
 
     public void onMessage(UtpMessage msg) {
         try {
             UtpPacket packet = msg.getPacket();
             this.timestampDifferenceMicroseconds = ((int) (System.nanoTime() / 1000 & 0x0000ffffffffL)) - packet.getTimestampMicroseconds();
             this.channel = msg.getChannel();
+            //初始化
+            if (ackNr == null) {
+                //初始化 握手阶段直接设置为seqNr-1
+                ackNr = new AtomicInteger(packet.getSeqNr() - 1);
+//                ackNr = new AtomicInteger(packet.getSeqNr() );
+            }
             switch (packet.getType()) {
                 // 终止
                 case ST_FIN -> {
                     this.onAckNr(packet.getAckNr());
-                    this.onSeqNr(packet.getSeqNr());
-                    peer.closeConnection();
+                    utpBtFrameMessageDispatcher.closeConnection();
                 }
+                //数据帧
                 case ST_DATA -> {
+
+                    short seqNr = packet.getSeqNr();
+
+                    if (seqNr < ackNr.get()) {
+                        //忽略，ack指针已经在后面了
+                        return;
+                    }
+
+                    cacheReceivedUtpPacket.put(seqNr, packet);
                     this.onAckNr(packet.getAckNr());
-                    this.onSeqNr(packet.getSeqNr());
                     this.checkSendState();
+
 
                 }
                 //收到State ,连接成功，开始发送Data数据
                 case ST_STATE -> {
                     this.onAckNr(packet.getAckNr());
-                    this.onSeqNr(packet.getSeqNr());
                     //状态改为已连接
                     if (state == State.CS_SYN_SENT) {
                         state = State.CS_CONNECTED;
@@ -188,7 +204,41 @@ public class UtpConnection {
     /**
      * 检测并发送state帧
      */
-    private void checkSendState() {
+    private synchronized void checkSendState() {
+        int handleSeqData = ackNr.get() + 1;
+        UtpPacket utpPacket = cacheReceivedUtpPacket.get((short) (handleSeqData));
+        if (utpPacket == null) {
+            return;
+        }
+        this.utpBtFrameMessageDispatcher.dispatcherData(utpPacket.getData());
+        ackNr.set(handleSeqData);
+        handleSeqData += 1;
+        while (true) {
+            utpPacket = cacheReceivedUtpPacket.get((short) (handleSeqData));
+            if (utpPacket == null) {
+                break;
+            } else {
+                this.utpBtFrameMessageDispatcher.dispatcherData(utpPacket.getData());
+                ackNr.set(handleSeqData);
+                handleSeqData += 1;
+            }
+        }
+        this.ackNr.set(handleSeqData - 1);
+        this.sendStateFrame();
+
+    }
+
+    private void sendStateFrame() {
+        //发送状态帧
+        UtpPacket utpPacket = new UtpPacket();
+        utpPacket.setType(UtpPacket.PacketType.ST_STATE);
+        utpPacket.setConnectionId(connectionId);
+        utpPacket.setWndSize(DEFAULT_WINDOW_SIZE);
+        utpPacket.setSeqNr((short) (nextSeqNr.get()-1));
+        utpPacket.setAckNr((short) ackNr.get());
+        utpPacket.setTimestampDifferenceMicroseconds(this.timestampDifferenceMicroseconds);
+        this.write(utpPacket, ip, port);
+
     }
 
     private void addNextPacket(PeerMessage peerMessage) {
@@ -199,8 +249,8 @@ public class UtpConnection {
         peerMessage.getBuf().release();
         utpPacket.setWndSize(DEFAULT_WINDOW_SIZE);
         utpPacket.setSeqNr((short) nextSeqNr.getAndIncrement());
-        if (nextAckNr != null) {
-            utpPacket.setAckNr((short) nextAckNr.getAndIncrement());
+        if (ackNr != null) {
+            utpPacket.setAckNr((short) ackNr.get());
         }
 
         utpPacket.setConnectionId(connectionId);
@@ -247,8 +297,9 @@ public class UtpConnection {
     }
 
     private void checkInit(Peer peer) {
-        if (this.peer == null) {
-            this.peer = peer;
+
+        if (utpBtFrameMessageDispatcher == null) {
+            this.utpBtFrameMessageDispatcher = new UtpBtFrameMessageDispatcher(peer);
         }
 
     }

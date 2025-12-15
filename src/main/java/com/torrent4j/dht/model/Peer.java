@@ -83,7 +83,6 @@ public class Peer {
      * 上一次交互的时间
      */
     @Getter
-    @Setter
     private long lifeTime;
 
     /**
@@ -115,6 +114,9 @@ public class Peer {
     public boolean isHandshakeSent() {
         return this.session.isHandShakeSent.get();
     }
+    public boolean isHandshakeReceived() {
+        return this.session.isHandShakeReceived.get();
+    }
 
     public String getIp() {
         return NetUtils.convertIp(ipBytes);
@@ -128,16 +130,11 @@ public class Peer {
     public void handShakeSent() {
         this.session.isHandShakeSent.set(true);
         if (isHandshakeDone()) {
-            this.getTask().emitEvent(new PeerMetadataHandshakeSuccessEvent(this, getTask()));
+            this.getTask().emitEvent(new PeerHandshakeSuccessEvent(this, getTask()));
         }
     }
 
-    public void handShakeReceived() {
-        this.session.isHandShakeReceived.set(true);
-        if (isHandshakeDone()) {
-            this.getTask().emitEvent(new PeerMetadataHandshakeSuccessEvent(this, getTask()));
-        }
-    }
+
 
     public void metadataHandShakeSent() {
         this.session.isMetadataHandShakeSent.set(true);
@@ -321,7 +318,7 @@ public class Peer {
             }
             session.isSendFastMessage.set(true);
         }
-        if (!session.isSendBitFieldMessage.get()) {
+        if (!session.isSendBitFieldMessage.get()&&isHandshakeDone()) {
             ByteBuf bitfieldMessage = PeerMessageEncode.createBitfieldMessage(pieceManager);
             log.info("发送至peer:{},bitfield 消息", getIp());
             write(bitfieldMessage);
@@ -738,14 +735,16 @@ public class Peer {
             closeConnection();
             return;
         }
-
-
         //保存对方的peerId
         this.setPeerId(decode.getPeerIdBytes());
         this.setPeerExtendedSupportInfo(decode.getExtensionBytes());
         log.info("握手成功! 协议: {}", protocol);
         if (!this.isHandshakeSent()) {
             this.sendHandshakeMessage();
+        }
+        this.session.isHandShakeReceived.set(true);
+        if (isHandshakeDone()) {
+            this.getTask().emitEvent(new PeerHandshakeSuccessEvent(this, getTask()));
         }
     }
 
@@ -776,6 +775,13 @@ public class Peer {
         }
 
         return session.getUtpConnection();
+    }
+
+    /**
+     * 收到心跳包
+     */
+    public void onHeartBeat() {
+        this.lifeTime = System.currentTimeMillis();
     }
 
 //    /**

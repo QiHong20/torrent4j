@@ -5,6 +5,8 @@ import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
 import lombok.Data;
 
+import java.util.concurrent.atomic.AtomicInteger;
+
 /**
  * utp 数据包<br>
  * <a href="https://www.bittorrent.org/beps/bep_0029.html">参考资料</a>
@@ -53,13 +55,21 @@ public class UtpPacket {
 
     private byte[] data;           // 负载数据
 
-    private int retryCount = 0;
+    private AtomicInteger retryCount = new AtomicInteger(0);
 
     private long lastSendTime;
 
-    public boolean canSend() {
+    public synchronized boolean canSend() {
         //TODO 通过重试次数及上一次发送时间来判断是否可以发送
-        return true;
+        int andIncrement = retryCount.getAndIncrement();
+        if (andIncrement <= 0) {
+            return true;
+        } else {
+            if (System.currentTimeMillis() - lastSendTime >= 10 * Math.pow(2, andIncrement) * 1000) {
+                return true;
+            }
+        }
+        return false;
     }
 
     @Override
@@ -68,13 +78,13 @@ public class UtpPacket {
                 "type=" + type +
                 ", ver=" + ver +
                 ", extension=" + extension +
-                ", connectionId=" + connectionId +
-                ", timestampMicroseconds=" + timestampMicroseconds +
-                ", timestampDifferenceMicroseconds=" + timestampDifferenceMicroseconds +
-                ", wndSize=" + wndSize +
-                ", seqNr=" + seqNr +
-                ", ackNr=" + ackNr +
-                (data != null ? ", data=" + ByteUtils.bytes2HexString(data) : "") +
+                ", connection_id=" + connectionId +
+                ", timestamp_microseconds=" + timestampMicroseconds +
+                ", timestamp_difference_microseconds=" + (timestampDifferenceMicroseconds == null ? 0 : timestampDifferenceMicroseconds) +
+                ", wnd_size=" + wndSize +
+                ", seq_nr=" + seqNr +
+                ", ack_nr=" + ackNr +
+                (data != null && type == PacketType.ST_FIN ? ", data=" + ByteUtils.bytes2HexString(data) : "") +
                 '}';
     }
 
@@ -102,6 +112,7 @@ public class UtpPacket {
 
     // 序列化：UTP 包 → 字节数组（用于 Netty 发送）
     public ByteBuf encode() {
+        timestampMicroseconds = (int) (System.nanoTime() / 1000 & 0x0000ffffffffL);
 
         // UTP 头长度：4+4+8+16+32+32+32+16+16 = 160bit = 20字节
         int headerLength = 20;

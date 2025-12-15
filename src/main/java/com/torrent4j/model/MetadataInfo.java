@@ -1,11 +1,13 @@
 package com.torrent4j.model;
 
 import com.torrent4j.utils.BEncodeParser;
+import com.torrent4j.utils.ByteUtils;
 import com.torrent4j.utils.TorrentUtils;
 import com.torrent4j.utils.bencode.BEncodeElement;
 import com.torrent4j.utils.bencode.DictBEncodeElement;
 import com.torrent4j.utils.bencode.StringBEncodeElement;
 import lombok.Data;
+import lombok.extern.slf4j.Slf4j;
 
 import java.io.File;
 import java.io.IOException;
@@ -16,6 +18,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
+@Slf4j
 @Data
 public class MetadataInfo {
     private DictBEncodeElement torrentInfo;
@@ -108,7 +111,6 @@ public class MetadataInfo {
                 this.name = BEncodeParser.getString(info, "name", StandardCharsets.UTF_8);
                 this.pieceLength = BEncodeParser.getInt(info, "piece length");
                 this.pieces = BEncodeParser.getBytes(info, "pieces");
-
                 // 判断是单文件还是多文件
                 if (info.containsKey("length")) {
                     // 单文件模式
@@ -124,6 +126,8 @@ public class MetadataInfo {
             } else {
                 throw new RuntimeException("未解析出来");
             }
+            log.info("解析torrentFile successed,infoHash:{},name:{}", ByteUtils.bytes2HexString(infoHash),name);
+
 
 
         } catch (Exception e) {
