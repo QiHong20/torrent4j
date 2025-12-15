@@ -1,8 +1,10 @@
 package com.torrent4j.utp.manager;
 
+import com.torrent4j.utils.NetUtils;
 import com.torrent4j.utp.model.UtpConnection;
 
 import java.net.InetSocketAddress;
+import java.security.MessageDigest;
 import java.util.Map;
 import java.util.Random;
 import java.util.concurrent.ConcurrentHashMap;
@@ -20,7 +22,7 @@ public class UtpConnectionManager {
 
 
     public UtpConnection getNewUtpConnection(String ip, Integer port) {
-        Short connectionId = getNewConnectionId();
+        Short connectionId = getFixConnectionId(ip,port);
         UtpConnection utpConnection = new UtpConnection(connectionId, ip, port);
         activeConnections.put(connectId(ip, port), utpConnection);
         return utpConnection;
@@ -30,12 +32,43 @@ public class UtpConnectionManager {
         return ip + ":" + port;
     }
 
-    private Short getNewConnectionId() {
+    /**
+     * 针对ip和port固定连接id
+     */
+    private Short getFixConnectionId(String remoteIp, int remotePort) {
+
         byte[] data = new byte[2];
-        new Random().nextBytes(data);
+        long seed = ipPortToSeed(remoteIp, remotePort);
+
+
+        Random random = new Random(seed);
+        random.nextBytes(data);
         return (short) (data[0] << 8 | data[1] & 0xFF);
+
     }
 
+    /**
+     * 辅助方法：将 IP+端口 转为 long 种子（确保同一 IP+端口 生成相同种子）
+     */
+    private long ipPortToSeed(String remoteIp, int remotePort) {
+        try {
+            byte[] ipBytes = NetUtils.parseIpToBytes(remoteIp);
+            // 2. 用 SHA-1 哈希 IP 字节数组（生成 20 字节哈希值，确保 IPv6 信息不丢失）
+            MessageDigest sha1 = MessageDigest.getInstance("SHA-1");
+            byte[] ipHash = sha1.digest(ipBytes);
+            // 3. 截取哈希值前 8 字节（64 位），转为 long 类型（避免溢出）
+            long ipHashLong = 0;
+            for (int i = 0; i < 8; i++) { // 只取前 8 字节，刚好适配 long（64位）
+                ipHashLong = (ipHashLong << 8) | (ipHash[i] & 0xFF);
+            }
+            // 4. 种子 = IP哈希值（64位） * 端口范围（65536） + 端口（确保 IP+端口 唯一）
+            // 用异或（^）替代乘法，进一步避免溢出（long 足够容纳，异或更安全）
+            return (ipHashLong << 16) ^ (remotePort & 0xFFFF);
+
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+        }
+    }
 
     public UtpConnection getUtpConnection(InetSocketAddress inetSocketAddress) {
         return activeConnections.get(connectId(inetSocketAddress.getAddress().getHostAddress(), inetSocketAddress.getPort()));
