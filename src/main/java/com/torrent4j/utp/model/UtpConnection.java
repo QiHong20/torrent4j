@@ -13,7 +13,6 @@ import lombok.extern.slf4j.Slf4j;
 import java.net.InetSocketAddress;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * utp 连接管理
@@ -40,11 +39,11 @@ public class UtpConnection {
     /**
      * 下一个序列号
      */
-    private AtomicInteger nextSeqNr = new AtomicInteger(1);       // 下一个要发送的序列号（初始随机）
+    private Short nextSeqNr = 32763;       // 下一个要发送的序列号（初始随机）
     /**
      * 已经接收到的 来自peer序列号
      */
-    private AtomicInteger ackNr = null;
+    private Short receiveAckNr = null;
     /**
      * 被peer ack 的序列号
      */
@@ -76,6 +75,7 @@ public class UtpConnection {
 
     private final TaskManager taskManager;
 
+
     // 数据重组缓存（如果业务数据被 UTP 分片，需缓存分片数据）
     // 简化版：假设业务数据不分片，直接透传；如需分片重组，可扩展为 Map<Short, ByteBuf> 缓存分片
     public UtpConnection(short connectionId, String ip, int port, TaskManager taskManager) {
@@ -99,25 +99,31 @@ public class UtpConnection {
 
         for (Short seqNr : cacheSendUtpPacket.keySet()) {
 
-            if (seqNr <= ackedSeqNr) {
+            if (seqNr <= ackedSeqNr && !((ackedSeqNr - seqNr) >= 32768)) {
                 continue;
             }
             //按照窗口大小发送
-            if (canSendData()) {
-                UtpPacket utpPacket = cacheSendUtpPacket.get(seqNr);
+            UtpPacket utpPacket = cacheSendUtpPacket.get(seqNr);
+            if (canSendData(utpPacket.getData().length)) {
                 if (utpPacket.getAckNr() == null) {
-                    if (ackNr == null) {
+                    if (receiveAckNr == null) {
                         throw new RuntimeException("异常，nextAckNr还未初始化");
                     }
-                    utpPacket.setAckNr((short) ackNr.get());
+                    utpPacket.setAckNr(receiveAckNr);
                 }
-                if (utpPacket.getTimestampDifferenceMicroseconds() == null) {
-                    utpPacket.setTimestampDifferenceMicroseconds(this.timestampDifferenceMicroseconds);
-                }
+
 
                 if (utpPacket.canSend()) {
                     utpPacket.setLastSendTime(System.currentTimeMillis());
+                    if (utpPacket.getTimestampDifferenceMicroseconds() == null) {
+                        utpPacket.setTimestampDifferenceMicroseconds(this.timestampDifferenceMicroseconds);
+                    }
+                    if (utpPacket.getWndSize() == null) {
+                        //TODO 获取窗口大小
+                        utpPacket.setWndSize(this.sendWindowSize);
+                    }
                     this.write(utpPacket, ip, port);
+
                 }
 
             }
@@ -125,20 +131,31 @@ public class UtpConnection {
 
     }
 
-    private boolean canSendData() {
-        //TODO 当前窗口是否还能发送
-        return true;
+    public static void main(String[] args) {
+        System.out.printf(String.valueOf(0xffff));
+    }
+
+    private boolean canSendData(int length) {
+        // 当前窗口是否还能发送
+        long sum = cacheSendUtpPacket.values().stream()
+                .filter(v -> v.getLastSendTime() > 0)
+                .mapToLong(v -> v.getData().length).sum();
+        if (sum < sendWindowSize) {
+            return true;
+        } else {
+            return false;
+        }
+
+
     }
 
     /**
      * 当收到被ack的消息,删除缓存的发送数据
      */
     private void onAckNr(short ackNr) {
-        if (ackNr > ackedSeqNr) {
-            ackedSeqNr = ackNr;
-            //去除缓存中的小于ackNr的缓存数据
-            cacheSendUtpPacket.entrySet().removeIf(entry -> entry.getKey() < ackNr);
-        }
+        ackedSeqNr = ackNr;
+        //去除缓存中的小于ackNr的缓存数据
+        cacheSendUtpPacket.entrySet().removeIf(entry -> entry.getKey() < ackNr || (entry.getKey() - ackNr >= 32768));
     }
 
 
@@ -148,23 +165,20 @@ public class UtpConnection {
             this.timestampDifferenceMicroseconds = ((int) (System.nanoTime() / 1000 & 0x0000ffffffffL)) - packet.getTimestampMicroseconds();
             this.channel = msg.getChannel();
             //初始化
-            if (ackNr == null) {
-                //初始化 握手阶段直接设置为seqNr-1
-                ackNr = new AtomicInteger(packet.getSeqNr() - 1);
-//                ackNr = new AtomicInteger(packet.getSeqNr() );
-            }
             switch (packet.getType()) {
                 // 终止
                 case ST_FIN -> {
-                    this.onAckNr(packet.getAckNr());
                     utpBtFrameMessageDispatcher.closeConnection();
                 }
                 //数据帧
                 case ST_DATA -> {
-
+                    if (state == State.CONNECTING) {
+                        log.error("异常情况");
+                        return;
+                    }
                     short seqNr = packet.getSeqNr();
 
-                    if (seqNr < ackNr.get()) {
+                    if (seqNr < receiveAckNr && !((receiveAckNr - seqNr) >= 32768)) {
                         //忽略，ack指针已经在后面了
                         return;
                     }
@@ -181,7 +195,7 @@ public class UtpConnection {
                     //状态改为已连接
                     if (state == State.CS_SYN_SENT) {
                         state = State.CS_CONNECTED;
-                        this.ackNr = new AtomicInteger(packet.getSeqNr());
+                        this.receiveAckNr = (short) (packet.getSeqNr() - 1);
                     }
 
                     this.checkSendData();
@@ -189,8 +203,10 @@ public class UtpConnection {
                 //收到syn，返回state
                 case ST_SYN -> {
                     //初始化ackNr
-                    ackNr = new AtomicInteger(packet.getSeqNr());
+                    receiveAckNr = packet.getSeqNr();
                     ackedSeqNr = Integer.MIN_VALUE;
+                    cacheSendUtpPacket.clear();
+                    cacheReceivedUtpPacket.clear();
                     state = State.CS_SYN_RECV;
                     utpBtFrameMessageDispatcher.setPeer(null);
                     sendStateFrame();
@@ -208,13 +224,13 @@ public class UtpConnection {
      * 检测并发送state帧
      */
     private synchronized void checkSendState() {
-        int handleSeqData = ackNr.get() + 1;
-        UtpPacket utpPacket = cacheReceivedUtpPacket.get((short) (handleSeqData));
+        short handleSeqData = (short) (receiveAckNr + 1);
+        UtpPacket utpPacket = cacheReceivedUtpPacket.get(handleSeqData);
         if (utpPacket == null) {
             return;
         }
         this.utpBtFrameMessageDispatcher.dispatcherData(utpPacket.getData());
-        ackNr.set(handleSeqData);
+        receiveAckNr = handleSeqData;
         handleSeqData += 1;
         while (true) {
             utpPacket = cacheReceivedUtpPacket.get((short) (handleSeqData));
@@ -222,11 +238,11 @@ public class UtpConnection {
                 break;
             } else {
                 this.utpBtFrameMessageDispatcher.dispatcherData(utpPacket.getData());
-                ackNr.set(handleSeqData);
+                receiveAckNr = handleSeqData;
                 handleSeqData += 1;
             }
         }
-        this.ackNr.set(handleSeqData - 1);
+        this.receiveAckNr = (short) (handleSeqData - 1);
         this.sendStateFrame();
 
     }
@@ -237,8 +253,8 @@ public class UtpConnection {
         utpPacket.setType(UtpPacket.PacketType.ST_STATE);
         utpPacket.setConnectionId(connectionId);
         utpPacket.setWndSize(DEFAULT_WINDOW_SIZE);
-        utpPacket.setSeqNr((short) (nextSeqNr.get() - 1));
-        utpPacket.setAckNr((short) ackNr.get());
+        utpPacket.setSeqNr((short) (nextSeqNr - 1));
+        utpPacket.setAckNr((short) receiveAckNr);
         utpPacket.setTimestampDifferenceMicroseconds(this.timestampDifferenceMicroseconds);
         this.write(utpPacket, ip, port);
 
@@ -258,9 +274,9 @@ public class UtpConnection {
             utpPacket.setType(UtpPacket.PacketType.ST_DATA);
             utpPacket.setData(data);
             utpPacket.setTimestampDifferenceMicroseconds(this.timestampDifferenceMicroseconds);
-            utpPacket.setSeqNr((short) nextSeqNr.getAndIncrement());
-            if (ackNr != null) {
-                utpPacket.setAckNr((short) ackNr.get());
+            utpPacket.setSeqNr(nextSeqNr++);
+            if (receiveAckNr != null) {
+                utpPacket.setAckNr((short) receiveAckNr);
             }
             utpPacket.setConnectionId(connectionId);
             cacheSendUtpPacket.put(utpPacket.getSeqNr(), utpPacket);
@@ -285,7 +301,7 @@ public class UtpConnection {
                     UtpPacket utpPacket = new UtpPacket();
                     state = State.CS_SYN_SENT;
                     utpPacket.setType(UtpPacket.PacketType.ST_SYN);
-                    utpPacket.setSeqNr((short) nextSeqNr.getAndIncrement());
+                    utpPacket.setSeqNr(nextSeqNr++);
                     utpPacket.setConnectionId((this.connectionId));
                     utpPacket.setAckNr((short) 0);
                     utpPacket.setWndSize(0);
@@ -306,7 +322,6 @@ public class UtpConnection {
         }
 
     }
-
 
 
     private void write(UtpPacket utpPacket, String ip, int port) {

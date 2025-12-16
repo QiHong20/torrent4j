@@ -40,6 +40,12 @@ public class UtpPacketTests {
 
     }
 
+    public static void main(String[] args) throws InterruptedException {
+
+        for (short i = 0; i < 65536; i++) {
+            System.out.println(String.valueOf(i));
+        }
+    }
     @Test
     public void decodeState2() {
         String hex = "210047354732b8bb642c902d0010000005cef827";
@@ -64,13 +70,4 @@ public class UtpPacketTests {
 
     }
 
-    public static void main(String[] args) {
-        String hex = "21004735474154bf642c90f30010000005cff829";
-
-        byte[] bytes = ByteUtils.hex2Bytes(hex);
-
-        UtpPacket packet = UtpPacket.decode(bytes);
-
-        System.out.println(packet);
-    }
 }

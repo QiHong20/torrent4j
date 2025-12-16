@@ -1,6 +1,5 @@
 package com.torrent4j.utp.model;
 
-import com.torrent4j.utils.ByteUtils;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
 import lombok.Data;
@@ -43,7 +42,7 @@ public class UtpPacket {
     /**
      * 窗口大小 32bit
      */
-    private int wndSize;
+    private Integer wndSize;
     /**
      * 发送序列号 16bit
      */
@@ -57,7 +56,7 @@ public class UtpPacket {
 
     private AtomicInteger retryCount = new AtomicInteger(0);
 
-    private long lastSendTime;
+    private long lastSendTime = 1L;
 
     public synchronized boolean canSend() {
         //TODO 通过重试次数及上一次发送时间来判断是否可以发送
@@ -85,7 +84,7 @@ public class UtpPacket {
                 ", timestamp_difference_microseconds=" + (timestampDifferenceMicroseconds == null ? 0 : timestampDifferenceMicroseconds) +
                 ", wnd_size=" + wndSize +
 
-                (data != null /*&& type == PacketType.ST_FIN*/ ? ", data=" + ByteUtils.bytes2HexString(data) : "") +
+//                (data != null /*&& type == PacketType.ST_FIN*/ ? ", data=" + ByteUtils.bytes2HexString(data) : "") +
                 '}';
     }
 

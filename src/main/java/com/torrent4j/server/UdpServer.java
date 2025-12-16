@@ -62,6 +62,7 @@ public class UdpServer {
 
 
                         pipeline
+                                .addLast(getTaskManager().getGlobalTrafficShapingHandler())
                                 // 添加数据decoder
                                 .addLast(new UdpMessageHandler(taskManager))
                                 // 添加UTP 协议处理器
