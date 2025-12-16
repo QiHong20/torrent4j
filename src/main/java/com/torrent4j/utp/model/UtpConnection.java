@@ -13,6 +13,8 @@ import lombok.extern.slf4j.Slf4j;
 import java.net.InetSocketAddress;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 /**
  * utp 连接管理
@@ -76,6 +78,11 @@ public class UtpConnection {
     private final TaskManager taskManager;
 
 
+    private final ExecutorService messageCheck = Executors.newSingleThreadExecutor();
+
+
+    private boolean isFinished = false;
+
     // 数据重组缓存（如果业务数据被 UTP 分片，需缓存分片数据）
     // 简化版：假设业务数据不分片，直接透传；如需分片重组，可扩展为 Map<Short, ByteBuf> 缓存分片
     public UtpConnection(short connectionId, String ip, int port, TaskManager taskManager) {
@@ -84,6 +91,19 @@ public class UtpConnection {
         this.port = port;
         this.taskManager = taskManager;
         this.utpBtFrameMessageDispatcher = new UtpBtFrameMessageDispatcher(taskManager, ip, port, this);
+        messageCheck.submit(() -> {
+            while (true) {
+                if (isFinished) {
+                    return;
+                }
+                try {
+                    Thread.sleep(10000);
+                    log.info("正在检查数据");
+                } catch (InterruptedException e) {
+
+                }
+            }
+        });
 
     }
 
@@ -155,7 +175,7 @@ public class UtpConnection {
     private void onAckNr(short ackNr) {
         ackedSeqNr = ackNr;
         //去除缓存中的小于ackNr的缓存数据
-        cacheSendUtpPacket.entrySet().removeIf(entry -> entry.getKey() < ackNr || (entry.getKey() - ackNr >= 32768));
+        cacheSendUtpPacket.entrySet().removeIf(entry -> (entry.getKey() <= ackNr || entry.getKey() - ackNr >= 32768));
     }
 
 
@@ -178,7 +198,7 @@ public class UtpConnection {
                     }
                     short seqNr = packet.getSeqNr();
 
-                    if (seqNr < receiveAckNr && !((receiveAckNr - seqNr) >= 32768)) {
+                    if (seqNr <= receiveAckNr && !((receiveAckNr - seqNr) >= 32768)) {
                         //忽略，ack指针已经在后面了
                         return;
                     }
@@ -230,14 +250,17 @@ public class UtpConnection {
             return;
         }
         this.utpBtFrameMessageDispatcher.dispatcherData(utpPacket.getData());
+        cacheReceivedUtpPacket.remove(handleSeqData);
+
         receiveAckNr = handleSeqData;
         handleSeqData += 1;
         while (true) {
-            utpPacket = cacheReceivedUtpPacket.get((short) (handleSeqData));
+            utpPacket = cacheReceivedUtpPacket.get(handleSeqData);
             if (utpPacket == null) {
                 break;
             } else {
                 this.utpBtFrameMessageDispatcher.dispatcherData(utpPacket.getData());
+                cacheReceivedUtpPacket.remove(handleSeqData);
                 receiveAckNr = handleSeqData;
                 handleSeqData += 1;
             }
