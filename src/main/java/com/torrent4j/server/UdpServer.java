@@ -32,7 +32,7 @@ public class UdpServer {
         this.peerId = peerId;
         this.port = port;
         this.taskManager = taskManager;
-        this.utpConnectionManager = new UtpConnectionManager();
+        this.utpConnectionManager = new UtpConnectionManager(taskManager);
 
     }
 
@@ -63,7 +63,7 @@ public class UdpServer {
 
                         pipeline
                                 // 添加数据decoder
-                                .addLast(new UdpMessageHandler())
+                                .addLast(new UdpMessageHandler(taskManager))
                                 // 添加UTP 协议处理器
                                 .addLast(new UtpMessageHandler(taskManager))
                                 //添加DHT 协议处理器

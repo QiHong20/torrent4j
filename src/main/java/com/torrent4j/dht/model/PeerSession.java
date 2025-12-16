@@ -5,9 +5,8 @@ import com.torrent4j.model.FastExtendedInfo;
 import com.torrent4j.model.MetadataExtendInfo;
 import com.torrent4j.model.PeerExtendedSupportInfo;
 import com.torrent4j.model.PeerSessionInfo;
+import com.torrent4j.server.message.PeerMessage;
 import com.torrent4j.utils.PeerMessageEncode;
-import com.torrent4j.utp.manager.UtpConnectionManager;
-import com.torrent4j.utp.model.UtpConnection;
 import io.netty.buffer.ByteBuf;
 import io.netty.channel.Channel;
 import io.netty.util.concurrent.ScheduledFuture;
@@ -27,9 +26,6 @@ public class PeerSession {
     @Getter
     private final Peer peer;
 
-
-    @Getter
-    private UtpConnection utpConnection;
 
     /**
      * 本机的状态
@@ -115,13 +111,10 @@ public class PeerSession {
         startTimer();
     }
 
-    /**
-     * 初始化utp连接
-     */
-    public void initUtpConnection() {
-        UtpConnectionManager utpConnectionManager = peer.getTask().getTaskManager().getUdpServer().getUtpConnectionManager();
-        this.utpConnection = utpConnectionManager.getNewUtpConnection(peer.getIp(), peer.getPort());
+    public void write(ByteBuf data) {
+        channel.write(new PeerMessage(peer, data, channel));
     }
+
 
 //public    void initUtpConnection(short connectionId) {
 //
@@ -145,7 +138,7 @@ public class PeerSession {
 
             if ((System.currentTimeMillis() - lastLifeTime) > 60 * 1000) {
                 lastLifeTime = System.currentTimeMillis();
-                channel.write(PeerMessageEncode.createKeepAliveMessage());
+                write(PeerMessageEncode.createKeepAliveMessage());
                 log.debug("发送 peer:{}心跳", peer.getIp());
                 isWrite = true;
             }
@@ -155,7 +148,7 @@ public class PeerSession {
             Integer pieceIndex = pieceManager.getOneNotHavePieceIndex(peer);
             if (pieceIndex != null) {
                 log.debug("发送peer :{},have: {}", peer.getIp(), pieceIndex);
-                channel.write(PeerMessageEncode.createHaveMessage(pieceIndex));
+                write(PeerMessageEncode.createHaveMessage(pieceIndex));
                 isWrite = true;
             }
 

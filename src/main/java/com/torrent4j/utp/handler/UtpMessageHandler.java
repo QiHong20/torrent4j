@@ -9,8 +9,6 @@ import io.netty.channel.SimpleChannelInboundHandler;
 import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
 
-import java.util.Objects;
-
 @Slf4j
 public class UtpMessageHandler extends SimpleChannelInboundHandler<UtpMessage> {
     @Getter
@@ -23,18 +21,11 @@ public class UtpMessageHandler extends SimpleChannelInboundHandler<UtpMessage> {
     @Override
     protected void channelRead0(ChannelHandlerContext ctx, UtpMessage msg) throws Exception {
 
-        //TODO 处理utp消息。拼接，完成peer 的握手、metadata握手、等其他数据交互
+        // 处理utp消息。拼接，完成peer 的握手、metadata握手、等其他数据交互
         UtpPacket packet = msg.getPacket();
         log.info("收到utp消息 ：{}", packet);
 
-        short connectionId = packet.getConnectionId();
-
-        UtpConnection utpConnection = taskManager.getUdpServer().getUtpConnectionManager().getUtpConnection(msg.getSender());
-        if (utpConnection == null || Objects.equals(utpConnection.getConnectionId(), connectionId)) {
-            //TODO 初始化一个utpConnection对象
-            log.info("初始化一个utpConnection对象");
-        } else {
-            utpConnection.onMessage(msg);
-        }
+        UtpConnection utpConnection = taskManager.getUdpServer().getUtpConnectionManager().getReceUtpConnectionOrGenerate(packet.getConnectionId(), msg.getSender().getAddress().getHostAddress(), msg.getSender().getPort());
+        utpConnection.onMessage(msg);
     }
 }

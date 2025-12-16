@@ -1,6 +1,7 @@
 package com.torrent4j.utp.model;
 
 import com.torrent4j.dht.model.Peer;
+import com.torrent4j.manager.TaskManager;
 import com.torrent4j.server.message.PeerMessage;
 import com.torrent4j.server.message.UtpMessage;
 import com.torrent4j.utils.ByteUtils;
@@ -70,16 +71,21 @@ public class UtpConnection {
     private Integer timestampDifferenceMicroseconds = null;
 
 
-    private UtpBtFrameMessageDispatcher utpBtFrameMessageDispatcher;
+    private final UtpBtFrameMessageDispatcher utpBtFrameMessageDispatcher;
 
     private Channel channel;
 
+    private final TaskManager taskManager;
+
     // 数据重组缓存（如果业务数据被 UTP 分片，需缓存分片数据）
     // 简化版：假设业务数据不分片，直接透传；如需分片重组，可扩展为 Map<Short, ByteBuf> 缓存分片
-    public UtpConnection(short connectionId, String ip, int port) {
+    public UtpConnection(short connectionId, String ip, int port, TaskManager taskManager) {
         this.connectionId = connectionId;
         this.ip = ip;
         this.port = port;
+        this.taskManager = taskManager;
+        this.utpBtFrameMessageDispatcher = new UtpBtFrameMessageDispatcher(taskManager, ip, port, this);
+
     }
 
     /**
@@ -176,19 +182,24 @@ public class UtpConnection {
                     //状态改为已连接
                     if (state == State.CS_SYN_SENT) {
                         state = State.CS_CONNECTED;
+                        this.ackNr = new AtomicInteger(packet.getSeqNr());
                     }
 
                     this.checkSendData();
                 }
                 //收到syn，返回state
                 case ST_SYN -> {
+                    //初始化ackNr
+                    ackNr = new AtomicInteger(packet.getSeqNr());
                     state = State.CS_SYN_RECV;
+                    utpBtFrameMessageDispatcher.setPeer(null);
                     //发送ST_STATE 包
                     UtpPacket utpPacket = new UtpPacket();
                     utpPacket.setType(UtpPacket.PacketType.ST_STATE);
                     utpPacket.setConnectionId(connectionId);
-//                utpPacket.setWndSize(DEFAULT_WINDOW_SIZE);
-// TODO               utpPacket.setTimestampDifferenceMicroseconds();
+                    utpPacket.setWndSize(DEFAULT_WINDOW_SIZE);
+                    utpPacket.setTimestampDifferenceMicroseconds(this.timestampDifferenceMicroseconds);
+                    utpPacket.setAckNr((short) (ackNr.get() - 1));
                     utpPacket.setSeqNr((short) nextSeqNr.getAndIncrement());
                     this.write(utpPacket, ip, port);
 
@@ -234,7 +245,7 @@ public class UtpConnection {
         utpPacket.setType(UtpPacket.PacketType.ST_STATE);
         utpPacket.setConnectionId(connectionId);
         utpPacket.setWndSize(DEFAULT_WINDOW_SIZE);
-        utpPacket.setSeqNr((short) (nextSeqNr.get()-1));
+        utpPacket.setSeqNr((short) (nextSeqNr.get() - 1));
         utpPacket.setAckNr((short) ackNr.get());
         utpPacket.setTimestampDifferenceMicroseconds(this.timestampDifferenceMicroseconds);
         this.write(utpPacket, ip, port);
@@ -263,9 +274,8 @@ public class UtpConnection {
      */
     public void write(PeerMessage peerMessage) {
         try {
-            ByteBuf buf = peerMessage.getBuf();
             Peer peer = peerMessage.getPeer();
-            checkInit(peer);
+            this.utpBtFrameMessageDispatcher.setPeer(peer);
             this.channel = peerMessage.getChannel();
 
             //判断当前状态
@@ -296,13 +306,7 @@ public class UtpConnection {
 
     }
 
-    private void checkInit(Peer peer) {
 
-        if (utpBtFrameMessageDispatcher == null) {
-            this.utpBtFrameMessageDispatcher = new UtpBtFrameMessageDispatcher(peer);
-        }
-
-    }
 
     private void write(UtpPacket utpPacket, String ip, int port) {
         ByteBuf encode = utpPacket.encode();

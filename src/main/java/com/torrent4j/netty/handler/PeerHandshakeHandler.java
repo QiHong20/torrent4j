@@ -3,6 +3,7 @@ package com.torrent4j.netty.handler;
 import com.torrent4j.dht.model.Peer;
 import com.torrent4j.dht.model.PeerSessionManager;
 import com.torrent4j.server.TcpServer;
+import com.torrent4j.utils.NetUtils;
 import io.netty.buffer.ByteBuf;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.ChannelInboundHandlerAdapter;
@@ -51,7 +52,7 @@ public class PeerHandshakeHandler extends ChannelInboundHandlerAdapter {
                 peer.onHandshakeMessage(buf);
             } else {
                 //通过任务管理器来接收握手消息并初始化peer对象
-                tcpServer.getTaskManager().onHandshakeMessage(ctx, buf);
+                tcpServer.getTaskManager().onHandshakeMessage(ctx.channel(), NetUtils.getIp(ctx), NetUtils.getPort(ctx), buf);
             }
             this.toMessageHandler(ctx, buf);
         } else {

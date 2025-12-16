@@ -1,6 +1,6 @@
 package com.torrent4j.server;
 
-import com.torrent4j.dht.model.Peer;
+import com.torrent4j.manager.TaskManager;
 import com.torrent4j.server.message.DhtReceivedMessage;
 import com.torrent4j.server.message.PeerMessage;
 import com.torrent4j.server.message.UtpMessage;
@@ -16,6 +16,12 @@ import lombok.extern.slf4j.Slf4j;
 
 @Slf4j
 public class UdpMessageHandler extends ChannelDuplexHandler {
+    private final TaskManager taskManager;
+
+    public UdpMessageHandler(TaskManager taskManager) {
+        this.taskManager = taskManager;
+    }
+
     /**
      * 检测数据包是否为DHT数据包/utp数据包
      * DHT数据包
@@ -61,27 +67,25 @@ public class UdpMessageHandler extends ChannelDuplexHandler {
 
     @Override
     public void write(ChannelHandlerContext ctx, Object msg, ChannelPromise promise) throws Exception {
-        //判断消息类型
-        //如果是DatagramPacket 则直接发送,DHT消息(Bencode
-        if (msg instanceof DatagramPacket) {
-            ctx.write(msg, promise);
+        try {
+            //判断消息类型
+            //如果是DatagramPacket 则直接发送,DHT消息(Bencode
+            if (msg instanceof DatagramPacket) {
+                ctx.write(msg, promise);
+            }
+            //PeerMessage peer消息，转换成utp消息发送
+            else if (msg instanceof PeerMessage peerMessage) {
+                UtpConnection utpConnection = taskManager.getUdpServer().getUtpConnectionManager().getSendUtpConnectionOrGenerate(peerMessage.getPeer().getIp(), peerMessage.getPeer().getPort());
+                utpConnection.write(peerMessage);
+            } else {
+                log.error("异常的情况");
+                ctx.write(msg, promise);
+            }
+
+        } catch (Exception e) {
+            log.error("error is ", e);
+            throw e;
         }
-        //TODO Peer握手消息（第一个字节0x19,一共68字节），转成utp消息发送
-        //TODO PEER消息(第一个字节为长度4字节，转成utp发送
-        //PeerMessage peer消息，转换成utp消息发送
-        else if (msg instanceof PeerMessage peerMessage) {
-
-
-            Peer peer = peerMessage.getPeer();
-
-            UtpConnection utpConnection = peer.getUtpConnection();
-
-            utpConnection.write(peerMessage);
-
-
-        }
-
-
     }
 
 }

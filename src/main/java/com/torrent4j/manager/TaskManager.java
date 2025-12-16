@@ -8,10 +8,9 @@ import com.torrent4j.model.TorrentHandle;
 import com.torrent4j.server.TcpServer;
 import com.torrent4j.server.UdpServer;
 import com.torrent4j.utils.ByteUtils;
-import com.torrent4j.utils.NetUtils;
 import com.torrent4j.utils.PeerMessageDecode;
 import io.netty.buffer.ByteBuf;
-import io.netty.channel.ChannelHandlerContext;
+import io.netty.channel.Channel;
 import io.netty.handler.traffic.GlobalTrafficShapingHandler;
 import lombok.Getter;
 import lombok.Setter;
@@ -193,28 +192,28 @@ public class TaskManager {
     /**
      * 处理握手消息
      *
-     * @param ctx
-     * @param buf
      */
-    public void onHandshakeMessage(ChannelHandlerContext ctx, ByteBuf buf) {
+    public Peer onHandshakeMessage(Channel channel, String ip, int port, ByteBuf buf) {
 
         log.info("收到握手消息: {}", ByteUtils.bytes2HexString(ByteUtils.byteBuf2Bytes(buf)));
         PeerHandshakeMessageDecode decode = PeerMessageDecode.decodeHandshakeMessage(buf);
         log.info("对方文件infohash : {}", ByteUtils.bytes2HexString(decode.getInfoHashBytes()));
         log.info("对方Peer ID: {}", ByteUtils.bytes2HexString(decode.getPeerIdBytes()));
-        log.info("对方地址: {}", ctx.channel().remoteAddress());
+        log.info("对方地址: {}:{}", ip, port);
         //初始化peer
         Task task = getRunningTask(ByteUtils.bytes2HexString(decode.getInfoHashBytes()));
         if (task == null) {
             log.error("未找到任务");
-            ctx.channel().close();
+            channel.close();
         }
 
-        Peer peer = task.getOrCreatePeer(NetUtils.getIp(ctx), NetUtils.getPort(ctx));
-        PeerSessionManager.initSession(ctx.channel(), peer);
+        Peer peer = task.getOrCreatePeer(ip, port);
+        PeerSessionManager.initSession(channel, peer);
         task.addPeer(peer);
 
         peer.onHandshakeMessage(decode);
+
+        return peer;
 
 
     }

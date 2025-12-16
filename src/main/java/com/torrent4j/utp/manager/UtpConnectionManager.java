@@ -1,9 +1,9 @@
 package com.torrent4j.utp.manager;
 
+import com.torrent4j.manager.TaskManager;
 import com.torrent4j.utils.NetUtils;
 import com.torrent4j.utp.model.UtpConnection;
 
-import java.net.InetSocketAddress;
 import java.security.MessageDigest;
 import java.util.Map;
 import java.util.Random;
@@ -20,10 +20,22 @@ public class UtpConnectionManager {
      */
     private Map<String, UtpConnection> activeConnections = new ConcurrentHashMap<>();
 
+    private final TaskManager taskManager;
 
-    public UtpConnection getNewUtpConnection(String ip, Integer port) {
-        Short connectionId = getFixConnectionId(ip,port);
-        UtpConnection utpConnection = new UtpConnection(connectionId, ip, port);
+    public UtpConnectionManager(TaskManager taskManager) {
+        this.taskManager = taskManager;
+    }
+
+
+    private UtpConnection getNewUtpConnection(String ip, Integer port) {
+        Short connectionId = getFixConnectionId(ip, port);
+        UtpConnection utpConnection = new UtpConnection(connectionId, ip, port, taskManager);
+        activeConnections.put(connectId(ip, port), utpConnection);
+        return utpConnection;
+    }
+
+    private UtpConnection getNewUtpConnection(Short connectionId, String ip, Integer port) {
+        UtpConnection utpConnection = new UtpConnection(connectionId, ip, port, taskManager);
         activeConnections.put(connectId(ip, port), utpConnection);
         return utpConnection;
     }
@@ -70,7 +82,25 @@ public class UtpConnectionManager {
         }
     }
 
-    public UtpConnection getUtpConnection(InetSocketAddress inetSocketAddress) {
-        return activeConnections.get(connectId(inetSocketAddress.getAddress().getHostAddress(), inetSocketAddress.getPort()));
+    /**
+     * 一般是发送端调用
+     */
+    public UtpConnection getSendUtpConnectionOrGenerate(String ip, int port) {
+        UtpConnection utpConnection = activeConnections.get(connectId(ip, port));
+        if (utpConnection == null) {
+            return getNewUtpConnection(ip, port);
+        }
+        return utpConnection;
+    }
+
+    /**
+     * 接收端调用
+     */
+    public UtpConnection getReceUtpConnectionOrGenerate(Short connectionId, String ip, int port) {
+        UtpConnection utpConnection = activeConnections.get(connectId(ip, port));
+        if (utpConnection == null) {
+            return getNewUtpConnection(connectionId, ip, port);
+        }
+        return utpConnection;
     }
 }

@@ -84,7 +84,7 @@ public class UtpPacket {
                 ", wnd_size=" + wndSize +
                 ", seq_nr=" + seqNr +
                 ", ack_nr=" + ackNr +
-                (data != null && type == PacketType.ST_FIN ? ", data=" + ByteUtils.bytes2HexString(data) : "") +
+                (data != null /*&& type == PacketType.ST_FIN*/ ? ", data=" + ByteUtils.bytes2HexString(data) : "") +
                 '}';
     }
 

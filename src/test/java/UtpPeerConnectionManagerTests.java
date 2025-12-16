@@ -35,9 +35,9 @@ public class UtpPeerConnectionManagerTests {
         TaskManager taskManager = new TaskManager(port, false);
         taskManager.setWriteLimit(1024 * 1024);
         taskManager.setConnectionMode(2);
-        TorrentHandle torrentHandle = taskManager.addTorrentFile(new File("D://111.torrent"), new File("D://testDownload"));
-//        torrentHandle.addAndConnectPeer("127.0.0.1", 12560);
-        torrentHandle.addAndConnectPeer("192.168.2.54", 12560);
+        TorrentHandle torrentHandle = taskManager.addTorrentFile(new File("D://111.torrent"), new File("D://testDownloadself"));
+        torrentHandle.addAndConnectPeer("127.0.0.1", port + 1);
+//        torrentHandle.addAndConnectPeer("192.168.2.54", 12560);
         Thread.sleep(5000000);
     }
 
