@@ -4,7 +4,6 @@ import com.torrent4j.dht.model.Peer;
 import com.torrent4j.manager.TaskManager;
 import com.torrent4j.server.message.PeerMessage;
 import com.torrent4j.server.message.UtpMessage;
-import com.torrent4j.utils.ByteUtils;
 import io.netty.buffer.ByteBuf;
 import io.netty.channel.Channel;
 import io.netty.channel.socket.DatagramPacket;
@@ -191,17 +190,10 @@ public class UtpConnection {
                 case ST_SYN -> {
                     //初始化ackNr
                     ackNr = new AtomicInteger(packet.getSeqNr());
+                    ackedSeqNr = Integer.MIN_VALUE;
                     state = State.CS_SYN_RECV;
                     utpBtFrameMessageDispatcher.setPeer(null);
-                    //发送ST_STATE 包
-                    UtpPacket utpPacket = new UtpPacket();
-                    utpPacket.setType(UtpPacket.PacketType.ST_STATE);
-                    utpPacket.setConnectionId(connectionId);
-                    utpPacket.setWndSize(DEFAULT_WINDOW_SIZE);
-                    utpPacket.setTimestampDifferenceMicroseconds(this.timestampDifferenceMicroseconds);
-                    utpPacket.setAckNr((short) (ackNr.get() - 1));
-                    utpPacket.setSeqNr((short) nextSeqNr.getAndIncrement());
-                    this.write(utpPacket, ip, port);
+                    sendStateFrame();
 
 
                 }
@@ -253,19 +245,28 @@ public class UtpConnection {
     }
 
     private void addNextPacket(PeerMessage peerMessage) {
-        UtpPacket utpPacket = new UtpPacket();
-        utpPacket.setType(UtpPacket.PacketType.ST_DATA);
-        utpPacket.setData(ByteUtils.byteBuf2Bytes(peerMessage.getBuf()));
-        utpPacket.setTimestampDifferenceMicroseconds(this.timestampDifferenceMicroseconds);
-        peerMessage.getBuf().release();
-        utpPacket.setWndSize(DEFAULT_WINDOW_SIZE);
-        utpPacket.setSeqNr((short) nextSeqNr.getAndIncrement());
-        if (ackNr != null) {
-            utpPacket.setAckNr((short) ackNr.get());
+        //分包逻辑
+        ByteBuf buf = peerMessage.getBuf();
+
+        while (true) {
+            if (buf.readableBytes() <= 0) {
+                break;
+            }
+            byte[] data = new byte[Math.min(buf.readableBytes(), 1200)];
+            buf.readBytes(data);
+            UtpPacket utpPacket = new UtpPacket();
+            utpPacket.setType(UtpPacket.PacketType.ST_DATA);
+            utpPacket.setData(data);
+            utpPacket.setTimestampDifferenceMicroseconds(this.timestampDifferenceMicroseconds);
+            utpPacket.setSeqNr((short) nextSeqNr.getAndIncrement());
+            if (ackNr != null) {
+                utpPacket.setAckNr((short) ackNr.get());
+            }
+            utpPacket.setConnectionId(connectionId);
+            cacheSendUtpPacket.put(utpPacket.getSeqNr(), utpPacket);
         }
 
-        utpPacket.setConnectionId(connectionId);
-        cacheSendUtpPacket.put(utpPacket.getSeqNr(), utpPacket);
+
     }
 
 

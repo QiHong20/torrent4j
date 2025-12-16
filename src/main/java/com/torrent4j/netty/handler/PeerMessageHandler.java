@@ -19,9 +19,6 @@ public class PeerMessageHandler extends SimpleChannelInboundHandler<ByteBuf> {
 
     @Override
     public void handlerAdded(ChannelHandlerContext ctx) throws Exception {
-        Peer peer = PeerSessionManager.getPeer(ctx.channel());
-        peer.sendInitMessage();
-        ctx.flush();
         super.handlerAdded(ctx);
     }
 

@@ -76,14 +76,15 @@ public class UtpPacket {
     public String toString() {
         return "UtpPacket{" +
                 "type=" + type +
+                ", seq_nr=" + seqNr +
+                ", ack_nr=" + ackNr +
                 ", ver=" + ver +
                 ", extension=" + extension +
                 ", connection_id=" + connectionId +
                 ", timestamp_microseconds=" + timestampMicroseconds +
                 ", timestamp_difference_microseconds=" + (timestampDifferenceMicroseconds == null ? 0 : timestampDifferenceMicroseconds) +
                 ", wnd_size=" + wndSize +
-                ", seq_nr=" + seqNr +
-                ", ack_nr=" + ackNr +
+
                 (data != null /*&& type == PacketType.ST_FIN*/ ? ", data=" + ByteUtils.bytes2HexString(data) : "") +
                 '}';
     }

@@ -294,13 +294,14 @@ public class Peer {
     public void sendInitMessage() {
         boolean isWrite = false;
 
-
-        if (this.sendMetadataHandshakeMessage()) isWrite = true;
+        if (this.sendMetadataHandshakeMessage()) {
+            isWrite = true;
+        }
         // 发送bitfield消息
         this.initHavePieces();
 
         PieceManager pieceManager = this.getPieceManager();
-        if (!pieceManager.getVerifyed().get()) {
+        if (!pieceManager.getVerified().get()) {
             return;
         }
         //支持快速扩展
@@ -744,6 +745,8 @@ public class Peer {
         this.session.isHandShakeReceived.set(true);
         if (isHandshakeDone()) {
             this.getTask().emitEvent(new PeerHandshakeSuccessEvent(this, getTask()));
+
+            this.sendInitMessage();
         }
     }
 

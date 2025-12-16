@@ -299,6 +299,10 @@ public class PeerHandler {
      * @param payload piece消息负载
      */
     public void onPieceMessage(byte[] payload) {
+        if (!peer.getPieceManager().isVerified()) {
+            log.error("还未检测完文件数据");
+            return;
+        }
         log.debug("收到peer:{} piece数据消息", peer.getIp());
 
         ByteBuffer buffer = ByteBuffer.wrap(payload);

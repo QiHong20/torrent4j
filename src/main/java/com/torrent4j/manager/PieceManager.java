@@ -96,7 +96,7 @@ public class PieceManager {
      * 是否校验完成
      */
     @Getter
-    private final AtomicBoolean verifyed = new AtomicBoolean(false);
+    private final AtomicBoolean verified = new AtomicBoolean(false);
 
     @Getter
     private final AtomicLong downloadedLength = new AtomicLong(0);
@@ -170,7 +170,7 @@ public class PieceManager {
                 }
 
                 //校验完成
-                this.verifyed.set(true);
+                this.verified.set(true);
                 this.task.emitEvent(new TorrentCheckedEvent(this.task));
                 this.task.getPeersConnectionManager().batchOperation(Peer::sendInitMessage);
             } catch (Exception e) {
@@ -295,6 +295,7 @@ public class PieceManager {
         // 这里实现分片数据组装和验证
 
         Piece piece = pieces.get(pieceIndex);
+
         int blockIndex = offset / (16 * 1024);
         log.debug("收到分片 {} 的块数据, 偏移: {}, 大小: {},第{}/{}块,{}%", pieceIndex, offset, data.length, blockIndex, getMetadataInfo().getPieceLength() / (16 * 1024) - 1, piece.getCompletedRate() * 100);
         piece.storeBlock(offset, data);
@@ -314,6 +315,9 @@ public class PieceManager {
         return havePieces.isEmpty();
     }
 
+    public boolean isVerified() {
+        return getVerified().get();
+    }
 
     /**
      * 获取几个 piece  请求分片数组 <br>
@@ -332,7 +336,7 @@ public class PieceManager {
         if (this.getMetadataInfo() == null) {
             return null;
         }
-        if (!this.verifyed.get()) {
+        if (!this.verified.get()) {
             return null;
         }
         //下载首先是选择正在下载中的并且当前peer存在的

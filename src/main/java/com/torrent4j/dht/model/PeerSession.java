@@ -126,6 +126,10 @@ public class PeerSession {
     public void startTimer() {
         //添加定时任务。心跳及检测peer补充
         ScheduledFuture<?> timer = channel.eventLoop().scheduleAtFixedRate(() -> {
+            if (!(this.isMetadataHandShakeSent.get() && this.isMetadataHandShakeReceived.get())) {
+                return;
+            }
+
 
             if (!channel.isActive()) {
                 log.debug("peer:{}连接已关闭", peer.getIp());
