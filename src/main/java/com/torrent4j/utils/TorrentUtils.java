@@ -198,6 +198,7 @@ public class TorrentUtils {
             int pieceLength = metadataInfo.getPieceLength();
             int threadSize = 50 / (pieceLength / 1024 / 1024);
 
+            long start = System.currentTimeMillis();
             CountDownLatch countDownLatch = new CountDownLatch(threadSize + 1);
 
             LinkedBlockingQueue<VerifyUnit> waitVerifyPiece = new LinkedBlockingQueue<>(threadSize * 2);
@@ -318,7 +319,8 @@ public class TorrentUtils {
 
             //等待
             countDownLatch.await(5, TimeUnit.MINUTES);
-            log.info("校验结束");
+            long end=System.currentTimeMillis();
+            log.info("校验结束,花费时间:{}秒", (end-start)/1000);
 
             List<Integer> haveDataPieceList = new ArrayList<>();
             haveDataPiece.drainTo(haveDataPieceList, Integer.MAX_VALUE);

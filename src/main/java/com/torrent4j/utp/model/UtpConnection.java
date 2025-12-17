@@ -276,8 +276,8 @@ public class UtpConnection {
         utpPacket.setType(UtpPacket.PacketType.ST_STATE);
         utpPacket.setConnectionId(connectionId);
         utpPacket.setWndSize(DEFAULT_WINDOW_SIZE);
-        utpPacket.setSeqNr((short) (nextSeqNr - 1));
-        utpPacket.setAckNr((short) receiveAckNr);
+        utpPacket.setSeqNr( (nextSeqNr ));
+        utpPacket.setAckNr( receiveAckNr);
         utpPacket.setTimestampDifferenceMicroseconds(this.timestampDifferenceMicroseconds);
         this.write(utpPacket, ip, port);
 
