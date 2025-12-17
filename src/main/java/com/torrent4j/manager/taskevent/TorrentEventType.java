@@ -1,4 +1,4 @@
-package com.torrent4j.manager.event;
+package com.torrent4j.manager.taskevent;
 
 public enum TorrentEventType {
     TORRENT_ADDED,          // 任务已添加到下载器

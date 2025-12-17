@@ -2,7 +2,7 @@ package com.torrent4j.model;
 
 import com.torrent4j.dht.model.Peer;
 import com.torrent4j.manager.Task;
-import com.torrent4j.manager.event.TorrentListener;
+import com.torrent4j.manager.taskevent.TorrentListener;
 import com.torrent4j.utils.ByteUtils;
 import lombok.Setter;
 
@@ -38,10 +38,11 @@ public class TorrentHandle {
         task.connectToPeer(peer);
     }
 
-    /**
-     * 暂停任务（停止所有网络活动，但保持状态）
-     */
-//TODO    public void pause();
+    public String infoHashHex() {
+        return task.getInfoHash();
+    }
+
+
 
     /**
      * 停止任务
@@ -53,4 +54,40 @@ public class TorrentHandle {
     public void removeTask() {
         task.getTaskManager().removeTask(task);
     }
+
+    public boolean havePiece(int pieceIndex) {
+        return task.havePiece(pieceIndex);
+    }
+
+    public boolean isValid() {
+        return task.isValid();
+    }
+
+    /**
+     * 暂停任务（停止所有网络活动，但保持状态）
+     */
+    public void pause() {
+        //TODO
+    }
+
+    public void resume() {
+        //TODO
+    }
+
+    public void piecePriority(int pieceIndex, int priority) {
+        task.piecePriority(pieceIndex, priority);
+    }
+
+    public Long getFileSize(int fileIndex) {
+        return getMetadataInfo().getFileSize(fileIndex);
+    }
+
+    public double progress() {
+        return task.getDownloadRate();
+    }
+
+    public Integer pieceCount() {
+        return task.getMetadataInfo().getPieceCount();
+    }
+
 }

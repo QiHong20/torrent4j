@@ -4,7 +4,7 @@ import com.torrent4j.contants.MetadataExtendContants;
 import com.torrent4j.dht.DhtManager;
 import com.torrent4j.dht.model.Peer;
 import com.torrent4j.manager.TaskManager;
-import com.torrent4j.manager.event.BlockRequestedByPeerEvent;
+import com.torrent4j.manager.taskevent.BlockRequestedByPeerEvent;
 import com.torrent4j.utils.BEncodeParser;
 import com.torrent4j.utils.ByteUtils;
 import com.torrent4j.utils.PeerMessageEncode;
@@ -142,7 +142,7 @@ public class PeerHandler {
         }
 
 
-        byte[] data = peer.getMetadataInfo().getMetadata().getData();
+        byte[] data = peer.getMetadataInfo().getMetadataBytes();
         byte[] pieceData = Arrays.copyOfRange(data, pieceIndex * (16 * 1024), Math.min(((pieceIndex + 1) * (16 * 1024)), data.length));
         this.writeAndFlush(PeerMessageEncode.createMetadataPieceMessage(peer, pieceIndex, pieceData));
 

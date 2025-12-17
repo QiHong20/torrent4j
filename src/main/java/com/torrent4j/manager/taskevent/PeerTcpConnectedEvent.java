@@ -1,18 +1,18 @@
-package com.torrent4j.manager.event;
+package com.torrent4j.manager.taskevent;
 
 import com.torrent4j.dht.model.Peer;
 import com.torrent4j.manager.Task;
 import lombok.Getter;
 
 
-public class PeerHandshakeSuccessEvent extends TorrentEventData {
+public class PeerTcpConnectedEvent extends TorrentEventData {
     @Getter
     private final Long connectTimestamp; // 连接建立时间戳
 
     @Getter
     private final Peer peer;
 
-    public PeerHandshakeSuccessEvent(Peer peer, Task task) {
+    public PeerTcpConnectedEvent(Peer peer, Task task) {
         super(task);
         this.peer = peer;
         this.connectTimestamp = System.currentTimeMillis();
@@ -20,6 +20,6 @@ public class PeerHandshakeSuccessEvent extends TorrentEventData {
 
     @Override
     public TorrentEventType getEventType() {
-        return TorrentEventType.PEER_HANDSHAKE_SUCCEEDED;
+        return TorrentEventType.TCP_CONNECTED;
     }
 }

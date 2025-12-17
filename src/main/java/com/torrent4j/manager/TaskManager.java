@@ -3,9 +3,9 @@ package com.torrent4j.manager;
 import com.torrent4j.dht.DhtManager;
 import com.torrent4j.dht.model.Peer;
 import com.torrent4j.dht.model.PeerSessionManager;
-import com.torrent4j.manager.event.MetadataReceivedEvent;
-import com.torrent4j.manager.event.TorrentEventData;
-import com.torrent4j.manager.event.TorrentListener;
+import com.torrent4j.manager.event.EventData;
+import com.torrent4j.manager.event.TaskManagerListener;
+import com.torrent4j.manager.taskevent.MetadataReceivedEvent;
 import com.torrent4j.model.MetadataInfo;
 import com.torrent4j.model.PeerHandshakeMessageDecode;
 import com.torrent4j.model.TorrentHandle;
@@ -27,10 +27,7 @@ import lombok.extern.slf4j.Slf4j;
 
 import java.io.File;
 import java.util.Objects;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.ScheduledExecutorService;
-import java.util.concurrent.TimeUnit;
+import java.util.concurrent.*;
 
 @Slf4j
 public class TaskManager {
@@ -70,6 +67,24 @@ public class TaskManager {
     private final GlobalTrafficShapingHandler globalTrafficShapingHandler;
 
 
+    /**
+     * 监听器
+     */
+    private static final CopyOnWriteArrayList<TaskManagerListener> listeners = new CopyOnWriteArrayList<>();
+
+    // 固定大小多线程池（核心线程=最大线程=EVENT_THREAD_COUNT，队列容量1000）
+    private static final ExecutorService eventExecutor = Executors.newFixedThreadPool(
+            4,
+            r -> {
+                Thread thread = new Thread(r);
+                thread.setName("taskmanager-event-dispatcher-" + thread.getId());
+                thread.setDaemon(true); // 守护线程，不阻塞程序退出
+                thread.setPriority(Thread.NORM_PRIORITY - 1); // 降低线程优先级，避免抢占下载核心线程的CPU
+                return thread;
+            }
+    );
+
+
     public TaskManager(int port) {
 
         this(port, true);
@@ -77,7 +92,6 @@ public class TaskManager {
     }
 
     public TaskManager(int port, boolean startDhtNetwork) {
-
         this.port = port;
         this.dhtManager = new DhtManager(this);
         globalTrafficShapingHandler = new UdpGlobalTrafficShapingHandler(new MultiThreadIoEventLoopGroup(NioIoHandler.newFactory()), 0, 0);
@@ -91,9 +105,30 @@ public class TaskManager {
         if (startDhtNetwork) {
             this.startDhtNetwork();
         }
-
-
     }
+
+    public void addListener(TaskManagerListener listener) {
+        listeners.add(listener);
+    }
+
+    public void removeListener(TaskManagerListener listener) {
+        listeners.remove(listener);
+    }
+
+
+    /**
+     * 推送事件，一般由内部触发
+     *
+     * @param eventData 事件
+     */
+    public void emitEvent(EventData eventData) {
+        eventExecutor.submit(() -> {
+            for (TaskManagerListener listener : listeners) {
+                listener.onEvent(eventData);
+            }
+        });
+    }
+
 
     public void removeTask(Task task) {
         tasks.remove(task.getInfoHash());
@@ -141,12 +176,12 @@ public class TaskManager {
      *
      * @param bytes
      */
-    public void setWriteLimit(long bytes) {
+    public void downloadRateLimit(long bytes) {
         this.globalTrafficShapingHandler.setWriteLimit(bytes);
 //        this.getUdpGlobalTrafficShapingHandler().setWriteLimit(bytes);
     }
 
-    public void setReadLimit(long bytes) {
+    public void uploadRateLimit(long bytes) {
         this.globalTrafficShapingHandler.setReadLimit(bytes);
 //        this.getUdpGlobalTrafficShapingHandler().setReadLimit(bytes);
     }
@@ -167,7 +202,7 @@ public class TaskManager {
      * @param magnetUrl 磁力链接
      * @param savePath  保存位置
      */
-    public TorrentHandle addMagnetUrl(String magnetUrl, File savePath) {
+    public TorrentHandle download(String magnetUrl, File savePath) {
         //暂时忽略tracker相关
         //获取任务infoHash
         String infoHash = getMagnetInfoHash(magnetUrl).toUpperCase();
@@ -180,6 +215,21 @@ public class TaskManager {
         return new TorrentHandle(task);
     }
 
+    public TorrentHandle download(MetadataInfo metadataInfo, File savePath) {
+        //暂时忽略tracker相关
+        //获取任务infoHash
+        Task task = new Task(this, metadataInfo, savePath);
+        task.initPeerManager(tcpServer, udpServer);
+        this.tasks.put(task.getInfoHash().toUpperCase(), task);
+        task.startFindPeer(this.dhtManager);
+        return new TorrentHandle(task);
+    }
+
+    public TorrentHandle getTorrentHandle(String infoHashHex) {
+        return new TorrentHandle(this.tasks.get(infoHashHex));
+    }
+
+
 
     /**
      * 添加种子文件<br>
@@ -187,11 +237,9 @@ public class TaskManager {
      * @param torrentFile 种子文件地址
      * @param savePath    保存位置
      */
-    public TorrentHandle addTorrentFile(File torrentFile, File savePath) {
+    public TorrentHandle download(File torrentFile, File savePath) {
         //暂时忽略tracker相关
         //获取任务infoHash
-
-//        Task task = new Task(infoHash, pieceManager, metadataPieceManager, peersConnectionManager);
         Task task = new Task(this, torrentFile, savePath);
         task.initPeerManager(tcpServer, udpServer);
         this.tasks.put(task.getInfoHash().toUpperCase(), task);
@@ -244,7 +292,7 @@ public class TaskManager {
      */
     public MetadataInfo fetchMagnet(String url, int timeout) {
         try {
-            TorrentHandle torrentHandle = this.addMagnetUrl(url, null);
+            TorrentHandle torrentHandle = this.download(url, null);
             FetchMagnetResult fetchMagnetResult = new FetchMagnetResult();
             CountDownLatch countDownLatch = new CountDownLatch(1);
             torrentHandle.addListener(torrentEventData -> {

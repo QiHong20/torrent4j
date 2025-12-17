@@ -72,9 +72,9 @@ public class TorrentUtils {
         ByteBuffer pieceBuffer = ByteBuffer.allocate(pieceActualLen);
         for (TorrentFile file : files) {
             //文件开始的位置
-            long fileAbsStart = file.getBegin();
+            long fileAbsStart = file.getBeginOfTorrent();
             //文件结束的位置
-            long fileAbsEnd = file.getEnd();
+            long fileAbsEnd = file.getEndOfTorrent();
 
             //与当前 Piece 无重叠
             if (fileAbsEnd <= pieceAbsStart || fileAbsStart >= pieceAbsEnd) {
@@ -219,7 +219,7 @@ public class TorrentUtils {
                             for (TorrentFile file : metadataInfo.getFiles()) {
                                 //当前文件的pieceIndex
 
-                                pieceIndex = restBytes == null ? Math.toIntExact(file.getBegin() / pieceLength) : pieceIndex;
+                                pieceIndex = restBytes == null ? Math.toIntExact(file.getBeginOfTorrent() / pieceLength) : pieceIndex;
                                 File fileFullPath = file.getFullPath(savePath, metadataInfo.getName());
                                 if (!fileFullPath.exists()) {
                                     restBytes = null;

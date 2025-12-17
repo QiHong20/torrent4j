@@ -2,7 +2,7 @@ package com.torrent4j.manager;
 
 import com.torrent4j.dht.model.Peer;
 import com.torrent4j.dht.model.PeerSessionManager;
-import com.torrent4j.manager.event.PeerTcpConnectedEvent;
+import com.torrent4j.manager.taskevent.PeerTcpConnectedEvent;
 import com.torrent4j.server.TcpServer;
 import com.torrent4j.server.UdpServer;
 import io.netty.buffer.ByteBuf;

@@ -5,7 +5,7 @@ import com.google.common.cache.CacheLoader;
 import com.google.common.cache.LoadingCache;
 import com.google.common.cache.Weigher;
 import com.torrent4j.dht.model.Peer;
-import com.torrent4j.manager.event.*;
+import com.torrent4j.manager.taskevent.*;
 import com.torrent4j.model.MetadataInfo;
 import com.torrent4j.model.Piece;
 import com.torrent4j.model.TorrentFile;
@@ -490,5 +490,16 @@ public class PieceManager {
 
         });
 
+    }
+
+    /**
+     * TODO 优先级完善
+     *
+     * @param pieceIndex
+     * @param priority
+     */
+    public void piecePriority(int pieceIndex, int priority) {
+        Piece piece = pieces.get(pieceIndex);
+        piece.setPriority(priority);
     }
 }

@@ -6,7 +6,7 @@ import com.torrent4j.utils.TorrentUtils;
 import com.torrent4j.utils.bencode.BEncodeElement;
 import com.torrent4j.utils.bencode.DictBEncodeElement;
 import com.torrent4j.utils.bencode.StringBEncodeElement;
-import lombok.Data;
+import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
 
 import java.io.File;
@@ -19,16 +19,18 @@ import java.util.Collections;
 import java.util.List;
 
 @Slf4j
-@Data
 public class MetadataInfo {
     private DictBEncodeElement torrentInfo;
     private DictBEncodeElement metadata;
 
     private final byte[] infoHash;
+
+    @Getter
     private final String name;
     /**
      * 每个piece的大小
      */
+    @Getter
     private final int pieceLength;
     /**
      * pieces
@@ -37,8 +39,9 @@ public class MetadataInfo {
     /**
      * 总长度
      */
+    @Getter
     private final long totalLength;
-
+    @Getter
     private final List<TorrentFile> files;
     /**
      * 是否单文件
@@ -47,6 +50,30 @@ public class MetadataInfo {
 
 
     private String announce;
+
+    public byte[] getMetadataBytes() {
+        return metadata.getData();
+    }
+
+    public Integer numFiles() {
+        return files.size();
+    }
+
+    public Integer numPieces() {
+        return getPieceCount();
+    }
+
+    public Integer pieceLength() {
+        return pieceLength;
+    }
+
+    public long totalSize() {
+        return totalLength;
+    }
+
+    public String name() {
+        return name;
+    }
 
     /**
      * 获取piece的sha1
@@ -57,6 +84,9 @@ public class MetadataInfo {
         return Arrays.copyOfRange(pieces, pieceIndex * 20, (pieceIndex + 1) * 20);
     }
 
+    public Long getFileSize(int fileIndex) {
+        return getFiles().get(fileIndex).getLength();
+    }
 
     public MetadataInfo(byte[] metadataBytes) {
 
@@ -126,8 +156,7 @@ public class MetadataInfo {
             } else {
                 throw new RuntimeException("未解析出来");
             }
-            log.info("解析torrentFile successed,infoHash:{},name:{}", ByteUtils.bytes2HexString(infoHash),name);
-
+            log.info("解析torrentFile successed,infoHash:{},name:{}", ByteUtils.bytes2HexString(infoHash), name);
 
 
         } catch (Exception e) {
@@ -204,5 +233,10 @@ public class MetadataInfo {
 
     public long getMetadataSize() {
         return this.metadata.getData().length;
+    }
+
+
+    public String getFilePath(int fileIndex) {
+        return this.files.get(fileIndex).getFullPath();
     }
 }

@@ -2,10 +2,10 @@ package com.torrent4j.manager;
 
 import com.torrent4j.dht.DhtManager;
 import com.torrent4j.dht.model.Peer;
-import com.torrent4j.manager.event.TorrentDownloadSpeedEvent;
-import com.torrent4j.manager.event.TorrentEventData;
-import com.torrent4j.manager.event.TorrentListener;
-import com.torrent4j.manager.event.TorrentUploadSpeedEvent;
+import com.torrent4j.manager.taskevent.TorrentDownloadSpeedEvent;
+import com.torrent4j.manager.taskevent.TorrentEventData;
+import com.torrent4j.manager.taskevent.TorrentListener;
+import com.torrent4j.manager.taskevent.TorrentUploadSpeedEvent;
 import com.torrent4j.model.MetadataInfo;
 import com.torrent4j.server.TcpServer;
 import com.torrent4j.server.UdpServer;
@@ -19,6 +19,7 @@ import java.io.File;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * 任务实体
@@ -64,6 +65,9 @@ public class Task {
     @Setter
     @Getter
     private int connectionMode = 1;
+
+    //TODO 失效情况
+    private AtomicBoolean isValid = new AtomicBoolean(true);
     /**
      * 单线程池 用于查找peer
      */
@@ -88,29 +92,30 @@ public class Task {
             }
     );
 
-    public Task(String infoHash, File savePath) {
+
+    public Task(TaskManager taskManager, String infoHash, File savePath) {
+        this.taskManager = taskManager;
         this.metadataPieceManager = new MetadataPieceManager(this, infoHash, new File(savePath, infoHash + ".torrent"));
         this.infoHash = infoHash.toUpperCase();
         this.pieceManager = new PieceManager(this, infoHash, savePath);
     }
 
 
-    public Task(TaskManager taskManager, String infoHash, File savePath) {
-        this(infoHash, savePath);
-        this.taskManager = taskManager;
-    }
-
     public Task(TaskManager taskManager, File torrentFile, File savePath) {
-        this(torrentFile, savePath);
-        this.taskManager = taskManager;
+        this(taskManager, new MetadataInfo(torrentFile), savePath);
     }
 
-    public Task(File torrentFile, File savePath) {
-        this.metadataInfo = new MetadataInfo(torrentFile);
+    public Task(TaskManager taskManager, MetadataInfo metadataInfo, File savePath) {
+        this.metadataInfo = metadataInfo;
         this.infoHash = this.metadataInfo.getInfoHashHex().toUpperCase();
         this.metadataPieceManager = new MetadataPieceManager(this, infoHash, new File(savePath, infoHash + ".torrent"));
         this.pieceManager = new PieceManager(this, infoHash, savePath);
         this.pieceManager.init();
+        this.taskManager = taskManager;
+    }
+
+    public boolean havePiece(int pieceIndex) {
+        return getPieceManager().getHavePieces().get(pieceIndex);
     }
 
     public byte[] getInfoHashBytes() {
@@ -178,8 +183,6 @@ public class Task {
             }
         });
     }
-
-
 
 
     public void initPeerManager(TcpServer tcpServer, UdpServer udpServer) {
@@ -253,6 +256,14 @@ public class Task {
         return peer;
     }
 
+
+    public boolean isValid() {
+        return isValid.get();
+    }
+
+    public void piecePriority(int pieceIndex, int priority) {
+        pieceManager.piecePriority(pieceIndex, priority);
+    }
 
 //
 //    public Task(byte[] torrentFileBytes, File savePath) {

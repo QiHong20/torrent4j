@@ -1,7 +1,7 @@
 package com.torrent4j.manager;
 
-import com.torrent4j.manager.event.TorrentEventData;
-import com.torrent4j.manager.event.TorrentEventType;
+import com.torrent4j.manager.taskevent.TorrentEventData;
+import com.torrent4j.manager.taskevent.TorrentEventType;
 import lombok.Getter;
 
 /**

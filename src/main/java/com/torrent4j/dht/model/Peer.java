@@ -6,7 +6,7 @@ import com.torrent4j.manager.MetadataPieceManager;
 import com.torrent4j.manager.PieceManager;
 import com.torrent4j.manager.Task;
 import com.torrent4j.manager.TaskManager;
-import com.torrent4j.manager.event.*;
+import com.torrent4j.manager.taskevent.*;
 import com.torrent4j.model.*;
 import com.torrent4j.server.message.PeerMessage;
 import com.torrent4j.utils.*;

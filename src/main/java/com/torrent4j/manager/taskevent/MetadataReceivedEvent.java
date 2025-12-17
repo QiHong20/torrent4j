@@ -1,8 +1,7 @@
-package com.torrent4j.manager.event;
+package com.torrent4j.manager.taskevent;
 
 
 import com.torrent4j.manager.Task;
-import lombok.Getter;
 
 public class MetadataReceivedEvent extends TorrentEventData {
 

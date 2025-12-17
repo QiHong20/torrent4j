@@ -1,7 +1,7 @@
 package com.torrent4j.model;
 
 import com.torrent4j.manager.PieceManager;
-import lombok.Data;
+import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
@@ -11,7 +11,6 @@ import java.io.RandomAccessFile;
 import java.util.List;
 
 @NoArgsConstructor
-@Data
 @Slf4j
 public class TorrentFile {
     /**
@@ -21,6 +20,7 @@ public class TorrentFile {
     /**
      * 文件大小
      */
+    @Getter
     public long length;
     /**
      * 文件名
@@ -29,30 +29,33 @@ public class TorrentFile {
     /**
      * 开始的字节(在整个torrent中的定位
      */
-    private long begin;
+    @Getter
+    private long beginOfTorrent;
     /**
      * 结束的字节(整个torrent中的定位
      */
-    private long end;
+    @Getter
+    private long endOfTorrent;
 
     private long writedBytes = 0;
 
+    @Getter
     private RandomAccessFile raf;
 
     private boolean isSingleFile = false;
 
-    public TorrentFile(String name, long length, long begin) {
+    public TorrentFile(String name, long length, long beginOfTorrent) {
 
-        this(List.of(name), length, begin);
+        this(List.of(name), length, beginOfTorrent);
         this.isSingleFile = true;
     }
 
-    public TorrentFile(List<String> path, long length, long begin) {
+    public TorrentFile(List<String> path, long length, long beginOfTorrent) {
         this.path = path;
         this.length = length;
         this.name = path.isEmpty() ? "" : path.get(path.size() - 1);
-        this.begin = begin;
-        this.end = begin + length;
+        this.beginOfTorrent = beginOfTorrent;
+        this.endOfTorrent = beginOfTorrent + length;
         this.isSingleFile = false;
 
     }
@@ -98,7 +101,7 @@ public class TorrentFile {
         // piece在整个torrent中的结束字节
         long pieceEndInTotal = pieceBeginInTotal + piece.getData().length;
         // 判断是否超出文件范围
-        if (pieceBeginInTotal > this.end || pieceEndInTotal < this.begin) {
+        if (pieceBeginInTotal > this.endOfTorrent || pieceEndInTotal < this.beginOfTorrent) {
             return;
         }
 
@@ -126,11 +129,11 @@ public class TorrentFile {
 
         // 定位
 
-        long fileSeek = this.begin > pieceBeginInTotal ? 0 :  (pieceBeginInTotal - this.begin);
+        long fileSeek = this.beginOfTorrent > pieceBeginInTotal ? 0 : (pieceBeginInTotal - this.beginOfTorrent);
 
         //可能一部分是该文件。另一部分是下一个文件
-        int pieceOffset = Math.toIntExact(this.begin > pieceBeginInTotal ? (this.begin - pieceBeginInTotal) : 0);
-        int len = (int) (Math.min(this.end, pieceEndInTotal) - Math.max(pieceBeginInTotal, this.begin));
+        int pieceOffset = Math.toIntExact(this.beginOfTorrent > pieceBeginInTotal ? (this.beginOfTorrent - pieceBeginInTotal) : 0);
+        int len = (int) (Math.min(this.endOfTorrent, pieceEndInTotal) - Math.max(pieceBeginInTotal, this.beginOfTorrent));
         raf.seek(fileSeek);
         raf.write(piece.getData(), pieceOffset, len);
         this.writedBytes += len;

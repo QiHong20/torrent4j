@@ -1,7 +1,7 @@
 import com.torrent4j.manager.TaskManager;
-import com.torrent4j.manager.event.PeerHandshakeSuccessEvent;
-import com.torrent4j.manager.event.TorrentDownloadSpeedEvent;
-import com.torrent4j.manager.event.TorrentUploadSpeedEvent;
+import com.torrent4j.manager.taskevent.PeerHandshakeSuccessEvent;
+import com.torrent4j.manager.taskevent.TorrentDownloadSpeedEvent;
+import com.torrent4j.manager.taskevent.TorrentUploadSpeedEvent;
 import com.torrent4j.model.TorrentHandle;
 import lombok.extern.slf4j.Slf4j;
 import org.junit.jupiter.api.Test;
@@ -21,8 +21,8 @@ public class UtpPeerConnectionManagerTests {
     @Test
     public void downloadAllFromOnePeerAndMagnetLink() throws InterruptedException {
         TaskManager taskManager = new TaskManager(port, false);
-        taskManager.setWriteLimit(1024 * 1024);
-        TorrentHandle torrentHandle = taskManager.addMagnetUrl("magnet:?xt=urn:btih:e2467cbf021192c241367b892230dc1e05c0580e", new File("D://testDownload"));
+        taskManager.downloadRateLimit(1024 * 1024);
+        TorrentHandle torrentHandle = taskManager.download("magnet:?xt=urn:btih:e2467cbf021192c241367b892230dc1e05c0580e", new File("D://testDownload"));
         torrentHandle.addAndConnectPeer("192.168.3.32", 12560);
         Thread.sleep(500000);
 
@@ -38,7 +38,7 @@ public class UtpPeerConnectionManagerTests {
         TaskManager taskManager = new TaskManager(port-1, false);
 //        taskManager.setReadLimit(100 * 1024);
         taskManager.setConnectionMode(2);
-        TorrentHandle torrentHandle = taskManager.addTorrentFile(new File("D://111.torrent"), new File("D://testDownloadself121702"));
+        TorrentHandle torrentHandle = taskManager.download(new File("D://111.torrent"), new File("D://testDownloadself121702"));
         torrentHandle.addListener(torrentEventData -> {
             if (torrentEventData instanceof PeerHandshakeSuccessEvent peerHandshakeSuccessEvent) {
                 log.info("peer:{} connected", peerHandshakeSuccessEvent.getPeer().getIp());
@@ -62,8 +62,8 @@ public class UtpPeerConnectionManagerTests {
     @Test
     public void seed() throws InterruptedException {
         TaskManager taskManager = new TaskManager(port + 1, false);
-        taskManager.setWriteLimit(100 * 1024);
-        TorrentHandle torrentHandle = taskManager.addTorrentFile(new File("D://111.torrent"), new File("D://testDownload"));
+        taskManager.downloadRateLimit(100 * 1024);
+        TorrentHandle torrentHandle = taskManager.download(new File("D://111.torrent"), new File("D://testDownload"));
         Thread.sleep(500000);
     }
 

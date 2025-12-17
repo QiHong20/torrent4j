@@ -1,13 +1,7 @@
 import com.torrent4j.manager.TaskManager;
-import com.torrent4j.manager.event.PeerHandshakeSuccessEvent;
-import com.torrent4j.manager.event.TorrentDownloadSpeedEvent;
-import com.torrent4j.manager.event.TorrentUploadSpeedEvent;
 import com.torrent4j.model.MetadataInfo;
-import com.torrent4j.model.TorrentHandle;
 import lombok.extern.slf4j.Slf4j;
 import org.junit.jupiter.api.Test;
-
-import java.io.File;
 
 @Slf4j
 public class FetchMagnetTests {
