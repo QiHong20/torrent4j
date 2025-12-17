@@ -57,6 +57,14 @@ public class Task {
     private TaskManager taskManager;
 
     /**
+     * 连接模式
+     * 1 tcp 2 utp 3 tcp+utp
+     * TODO 连接模式跟着task
+     */
+    @Setter
+    @Getter
+    private int connectionMode = 1;
+    /**
      * 单线程池 用于查找peer
      */
     private final ExecutorService queryPeerExecutor = Executors.newSingleThreadExecutor();
