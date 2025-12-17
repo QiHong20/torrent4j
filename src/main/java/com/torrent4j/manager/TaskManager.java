@@ -3,6 +3,10 @@ package com.torrent4j.manager;
 import com.torrent4j.dht.DhtManager;
 import com.torrent4j.dht.model.Peer;
 import com.torrent4j.dht.model.PeerSessionManager;
+import com.torrent4j.manager.event.MetadataReceivedEvent;
+import com.torrent4j.manager.event.TorrentEventData;
+import com.torrent4j.manager.event.TorrentListener;
+import com.torrent4j.model.MetadataInfo;
 import com.torrent4j.model.PeerHandshakeMessageDecode;
 import com.torrent4j.model.TorrentHandle;
 import com.torrent4j.server.TcpServer;
@@ -16,6 +20,7 @@ import io.netty.channel.nio.NioIoHandler;
 import io.netty.channel.socket.DatagramPacket;
 import io.netty.channel.socket.SocketChannel;
 import io.netty.handler.traffic.GlobalTrafficShapingHandler;
+import lombok.Data;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
@@ -23,7 +28,9 @@ import lombok.extern.slf4j.Slf4j;
 import java.io.File;
 import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
 
 @Slf4j
 public class TaskManager {
@@ -88,12 +95,17 @@ public class TaskManager {
 
     }
 
+    public void removeTask(Task task) {
+        tasks.remove(task.getInfoHash());
+    }
+
 
     public static class UdpGlobalTrafficShapingHandler extends GlobalTrafficShapingHandler {
 
         public UdpGlobalTrafficShapingHandler(ScheduledExecutorService executor, long writeLimit, long readLimit) {
             super(executor, writeLimit, readLimit);
         }
+
         @Override
         public void write(ChannelHandlerContext ctx, Object msg, ChannelPromise promise) throws Exception {
             super.write(ctx, msg, promise);
@@ -205,7 +217,7 @@ public class TaskManager {
         if (Objects.equals(magnetUrl.length(), 40)) {
             return magnetUrl;
         }
-        return magnetUrl.substring(magnetUrl.indexOf("btih:") + 5, magnetUrl.indexOf("btih:") + 45);
+        return magnetUrl.substring(magnetUrl.indexOf("btih:") + 5, magnetUrl.indexOf("btih:") + 45).toUpperCase();
     }
 
 
@@ -218,17 +230,34 @@ public class TaskManager {
         return this.tasks.get(infoHash.toUpperCase());
     }
 
+
+    @Data
+    public static class FetchMagnetResult {
+        private MetadataInfo metadataInfo;
+    }
+
     /**
      * 获取磁力链接信息
      *
      * @param url     磁力链接
-     * @param timeout 超时时间
+     * @param timeout 超时时间 单位seconds
      */
-    public byte[] fetchMagnet(String url, int timeout) {
+    public MetadataInfo fetchMagnet(String url, int timeout) {
         try {
+            TorrentHandle torrentHandle = this.addMagnetUrl(url, null);
+            FetchMagnetResult fetchMagnetResult = new FetchMagnetResult();
+            CountDownLatch countDownLatch = new CountDownLatch(1);
+            torrentHandle.addListener(torrentEventData -> {
+                if (torrentEventData instanceof MetadataReceivedEvent) {
+                    torrentHandle.stop();
+                    fetchMagnetResult.setMetadataInfo(torrentHandle.getMetadataInfo());
 
-            //TODO
-            return null;
+                    torrentHandle.removeTask();
+                    countDownLatch.countDown();
+                }
+            });
+            countDownLatch.await(timeout, TimeUnit.SECONDS);
+            return fetchMagnetResult.getMetadataInfo();
         } catch (Exception e) {
             log.error("fetchMagnet error is ", e);
             return null;
