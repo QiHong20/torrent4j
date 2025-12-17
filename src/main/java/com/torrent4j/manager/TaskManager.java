@@ -10,7 +10,10 @@ import com.torrent4j.server.UdpServer;
 import com.torrent4j.utils.ByteUtils;
 import com.torrent4j.utils.PeerMessageDecode;
 import io.netty.buffer.ByteBuf;
-import io.netty.channel.Channel;
+import io.netty.buffer.ByteBufHolder;
+import io.netty.channel.*;
+import io.netty.channel.nio.NioIoHandler;
+import io.netty.channel.socket.DatagramPacket;
 import io.netty.handler.traffic.GlobalTrafficShapingHandler;
 import lombok.Getter;
 import lombok.Setter;
@@ -19,6 +22,7 @@ import lombok.extern.slf4j.Slf4j;
 import java.io.File;
 import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ScheduledExecutorService;
 
 @Slf4j
 public class TaskManager {
@@ -57,6 +61,7 @@ public class TaskManager {
     @Getter
     private final GlobalTrafficShapingHandler globalTrafficShapingHandler;
 
+
     public TaskManager(int port) {
 
         this(port, true);
@@ -64,19 +69,59 @@ public class TaskManager {
     }
 
     public TaskManager(int port, boolean startDhtNetwork) {
+
         this.port = port;
         this.dhtManager = new DhtManager(this);
-        this.tcpServer = new TcpServer(dhtManager.getNodeId(), port, this);
-        this.tcpServer.start();
-        this.udpServer = new UdpServer(dhtManager.getNodeId(), port, this);
-        this.udpServer.start();
-        globalTrafficShapingHandler = new GlobalTrafficShapingHandler(this.tcpServer.getBossGroup(), 0, 0);
-//        GLOBAL_TRAFFIC_HANDLER.setWriteBurstSize(WRITE_BURST_SIZE);
+        globalTrafficShapingHandler = new UdpGlobalTrafficShapingHandler(new MultiThreadIoEventLoopGroup(NioIoHandler.newFactory()), 0, 0);
         globalTrafficShapingHandler.trafficCounter().start();
+        this.tcpServer = new TcpServer(dhtManager.getNodeId(), port, this);
+        this.udpServer = new UdpServer(dhtManager.getNodeId(), port, this);
+
+        this.tcpServer.start();
+
+        this.udpServer.start();
         if (startDhtNetwork) {
             this.startDhtNetwork();
         }
+
+
     }
+
+
+    public static class UdpGlobalTrafficShapingHandler extends GlobalTrafficShapingHandler {
+
+        public UdpGlobalTrafficShapingHandler(ScheduledExecutorService executor, long writeLimit, long readLimit) {
+            super(executor, writeLimit, readLimit);
+        }
+        @Override
+        public void write(ChannelHandlerContext ctx, Object msg, ChannelPromise promise) throws Exception {
+            super.write(ctx, msg, promise);
+        }
+
+        @Override
+        public void channelRead(ChannelHandlerContext ctx, Object msg) throws Exception {
+            super.channelRead(ctx, msg);
+        }
+
+        @Override
+        protected long calculateSize(Object msg) {
+            if (msg instanceof DatagramPacket) {
+                return ((DatagramPacket) msg).content().readableBytes();
+            }
+            if (msg instanceof ByteBuf) {
+                return ((ByteBuf) msg).readableBytes();
+            }
+            if (msg instanceof ByteBufHolder) {
+                return ((ByteBufHolder) msg).content().readableBytes();
+            }
+            if (msg instanceof FileRegion) {
+                return ((FileRegion) msg).count();
+            }
+
+            return -1;
+        }
+    }
+
 
     /**
      * 设置上传限速
@@ -85,11 +130,12 @@ public class TaskManager {
      */
     public void setWriteLimit(long bytes) {
         this.globalTrafficShapingHandler.setWriteLimit(bytes);
+//        this.getUdpGlobalTrafficShapingHandler().setWriteLimit(bytes);
     }
 
     public void setReadLimit(long bytes) {
         this.globalTrafficShapingHandler.setReadLimit(bytes);
-
+//        this.getUdpGlobalTrafficShapingHandler().setReadLimit(bytes);
     }
 
 

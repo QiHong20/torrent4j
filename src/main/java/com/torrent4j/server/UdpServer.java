@@ -13,6 +13,7 @@ import lombok.extern.slf4j.Slf4j;
 
 @Slf4j
 public class UdpServer {
+    @Getter
     private MultiThreadIoEventLoopGroup group;
 
     private Bootstrap bootstrap;
@@ -33,6 +34,8 @@ public class UdpServer {
         this.port = port;
         this.taskManager = taskManager;
         this.utpConnectionManager = new UtpConnectionManager(taskManager);
+        // 1. 初始化 EventLoopGroup（线程池），Netty 自动管理线程
+        group = new MultiThreadIoEventLoopGroup(NioIoHandler.newFactory()); // 单线程组（UDP 接收无需多线程）
 
     }
 
@@ -46,8 +49,7 @@ public class UdpServer {
     }
 
     public void startServer() {
-        // 1. 初始化 EventLoopGroup（线程池），Netty 自动管理线程
-        group = new MultiThreadIoEventLoopGroup(NioIoHandler.newFactory()); // 单线程组（UDP 接收无需多线程）
+
         // 2. Bootstrap 配置 UDP 服务端
         bootstrap = new Bootstrap()
                 .group(group)
@@ -59,12 +61,10 @@ public class UdpServer {
                     protected void initChannel(NioDatagramChannel ch) {
                         // 3. 配置 Pipeline（责任链模式），添加自定义处理器
                         ChannelPipeline pipeline = ch.pipeline();
-
-
                         pipeline
-                                .addLast(getTaskManager().getGlobalTrafficShapingHandler())
+                                .addLast(taskManager.getGlobalTrafficShapingHandler())
                                 // 添加数据decoder
-                                .addLast(new UdpMessageHandler(taskManager))
+                                .addLast(new UdpMessageDuplexHandler(taskManager))
                                 // 添加UTP 协议处理器
                                 .addLast(new UtpMessageHandler(taskManager))
                                 //添加DHT 协议处理器

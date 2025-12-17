@@ -78,7 +78,8 @@ public class TcpServer {
                     protected void initChannel(SocketChannel ch) {
                         ch.pipeline()
                                 //流量控制器
-                                .addLast(getTaskManager().getGlobalTrafficShapingHandler())
+                                .addLast(taskManager.getGlobalTrafficShapingHandler())
+
                                 .addLast(new TcpMessageHandler())
                                 //握手处理
                                 .addLast(new PeerHandshakeHandler(TcpServer.this));
@@ -105,7 +106,8 @@ public class TcpServer {
                     protected void initChannel(SocketChannel ch) {
                         ch.pipeline()
                                 //流量控制器
-                                .addLast(getTaskManager().getGlobalTrafficShapingHandler())
+                                .addLast(taskManager.getGlobalTrafficShapingHandler())
+
                                 .addLast(new TcpMessageHandler())
                                 //握手处理
                                 .addLast(new PeerHandshakeHandler(TcpServer.this));

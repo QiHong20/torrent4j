@@ -99,6 +99,7 @@ public class UtpConnection {
                 try {
                     Thread.sleep(10000);
                     log.info("正在检查数据");
+                    //TODO 重发消息
                 } catch (InterruptedException e) {
 
                 }
@@ -276,8 +277,8 @@ public class UtpConnection {
         utpPacket.setType(UtpPacket.PacketType.ST_STATE);
         utpPacket.setConnectionId(connectionId);
         utpPacket.setWndSize(DEFAULT_WINDOW_SIZE);
-        utpPacket.setSeqNr( (nextSeqNr ));
-        utpPacket.setAckNr( receiveAckNr);
+        utpPacket.setSeqNr((nextSeqNr));
+        utpPacket.setAckNr(receiveAckNr);
         utpPacket.setTimestampDifferenceMicroseconds(this.timestampDifferenceMicroseconds);
         this.write(utpPacket, ip, port);
 
@@ -348,10 +349,10 @@ public class UtpConnection {
 
 
     private void write(UtpPacket utpPacket, String ip, int port) {
-        ByteBuf encode = utpPacket.encode();
+        ByteBuf byteBuf = utpPacket.encode();
         log.info("发送utp消息:{}", utpPacket);
 
-        DatagramPacket packet = new DatagramPacket(encode, new InetSocketAddress(ip, port));
+        DatagramPacket packet = new DatagramPacket(byteBuf, new InetSocketAddress(ip, port));
         channel.writeAndFlush(packet);
     }
 

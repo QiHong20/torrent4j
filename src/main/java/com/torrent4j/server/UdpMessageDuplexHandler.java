@@ -15,10 +15,10 @@ import io.netty.channel.socket.DatagramPacket;
 import lombok.extern.slf4j.Slf4j;
 
 @Slf4j
-public class UdpMessageHandler extends ChannelDuplexHandler {
+public class UdpMessageDuplexHandler extends ChannelDuplexHandler {
     private final TaskManager taskManager;
 
-    public UdpMessageHandler(TaskManager taskManager) {
+    public UdpMessageDuplexHandler(TaskManager taskManager) {
         this.taskManager = taskManager;
     }
 
