@@ -23,9 +23,12 @@ public class UtpMessageHandler extends SimpleChannelInboundHandler<UtpMessage> {
 
         // 处理utp消息。拼接，完成peer 的握手、metadata握手、等其他数据交互
         UtpPacket packet = msg.getPacket();
-        log.info("收到utp消息 ：{}", packet);
+        String hostAddress = msg.getSender().getAddress().getHostAddress();
+        int port = msg.getSender().getPort();
+        log.info("收到utp消息 {}:{} ：{}", hostAddress, port, packet);
 
-        UtpConnection utpConnection = taskManager.getUdpServer().getUtpConnectionManager().getReceUtpConnectionOrGenerate(packet.getConnectionId(), msg.getSender().getAddress().getHostAddress(), msg.getSender().getPort());
+
+        UtpConnection utpConnection = taskManager.getUdpServer().getUtpConnectionManager().getReceUtpConnectionOrGenerate(packet.getConnectionId(), hostAddress, port);
         utpConnection.onMessage(msg);
     }
 }

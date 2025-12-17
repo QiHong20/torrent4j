@@ -29,8 +29,8 @@ public class UtpConnection {
     @Getter
     private short connectionId;
 
-    private String ip;
-    private int port;
+    private final String ip;
+    private final int port;
 
     private volatile State state = State.CONNECTING;
 
@@ -50,6 +50,7 @@ public class UtpConnection {
      * 被peer ack 的序列号
      */
     private int ackedSeqNr = Integer.MIN_VALUE;
+    private long lastResponseTime = System.currentTimeMillis();
 
     /**
      * 缓存的发送数据包（用于重发
@@ -81,7 +82,12 @@ public class UtpConnection {
     private final ExecutorService messageCheck = Executors.newSingleThreadExecutor();
 
 
+    @Getter
     private boolean isFinished = false;
+
+    private long sentTime = 0;
+
+    private UtpPacket synPacket;
 
     // 数据重组缓存（如果业务数据被 UTP 分片，需缓存分片数据）
     // 简化版：假设业务数据不分片，直接透传；如需分片重组，可扩展为 Map<Short, ByteBuf> 缓存分片
@@ -96,9 +102,28 @@ public class UtpConnection {
                 if (isFinished) {
                     return;
                 }
+                if (state == State.CS_SYN_SENT) {
+                    //
+                    if (java.lang.System.currentTimeMillis() - sentTime > 20 * 1000) {
+                        isFinished = true;
+                    }
+                }
+                //一分钟未响应也断开连接
+                if (System.currentTimeMillis() - lastResponseTime > 60 * 1000) {
+                    isFinished = true;
+                }
+
                 try {
                     Thread.sleep(10000);
-                    log.info("正在检查数据");
+
+                    if (state == State.CS_SYN_SENT) {
+                        write(synPacket);
+                    }
+                    else if (state == State.CS_CONNECTED) {
+                        checkSendData();
+                    }
+
+
                     //TODO 重发消息
                 } catch (InterruptedException e) {
 
@@ -125,7 +150,9 @@ public class UtpConnection {
             }
             //按照窗口大小发送
             UtpPacket utpPacket = cacheSendUtpPacket.get(seqNr);
-            if (canSendData(utpPacket.getData().length)) {
+            //已经发送过的重发的.或者没发过的需要计算剩余窗口
+            if (utpPacket.getLastSendTime()>0L||canSendData(utpPacket.getData().length)) {
+                //初始化ack值
                 if (utpPacket.getAckNr() == null) {
                     if (receiveAckNr == null) {
                         throw new RuntimeException("异常，nextAckNr还未初始化");
@@ -135,6 +162,9 @@ public class UtpConnection {
 
 
                 if (utpPacket.canSend()) {
+                    if (utpPacket.getLastSendTime() > 0) {
+                        log.info("重发数据包{}", utpPacket);
+                    }
                     utpPacket.setLastSendTime(System.currentTimeMillis());
                     if (utpPacket.getTimestampDifferenceMicroseconds() == null) {
                         utpPacket.setTimestampDifferenceMicroseconds(this.timestampDifferenceMicroseconds);
@@ -143,7 +173,7 @@ public class UtpConnection {
                         //TODO 获取窗口大小
                         utpPacket.setWndSize(this.sendWindowSize);
                     }
-                    this.write(utpPacket, ip, port);
+                    this.write(utpPacket);
 
                 }
 
@@ -174,6 +204,7 @@ public class UtpConnection {
      * 当收到被ack的消息,删除缓存的发送数据
      */
     private void onAckNr(short ackNr) {
+        lastResponseTime = System.currentTimeMillis();
         ackedSeqNr = ackNr;
         //去除缓存中的小于ackNr的缓存数据
         cacheSendUtpPacket.entrySet().removeIf(entry -> (entry.getKey() <= ackNr || entry.getKey() - ackNr >= 32768));
@@ -190,12 +221,16 @@ public class UtpConnection {
                 // 终止
                 case ST_FIN -> {
                     utpBtFrameMessageDispatcher.closeConnection();
+                    isFinished = true;
                 }
                 //数据帧
                 case ST_DATA -> {
                     if (state == State.CONNECTING) {
                         log.error("异常情况");
                         return;
+                    }
+                    if (state == State.CS_SYN_RECV) {
+                        state = State.CS_CONNECTED;
                     }
                     short seqNr = packet.getSeqNr();
 
@@ -280,7 +315,7 @@ public class UtpConnection {
         utpPacket.setSeqNr((nextSeqNr));
         utpPacket.setAckNr(receiveAckNr);
         utpPacket.setTimestampDifferenceMicroseconds(this.timestampDifferenceMicroseconds);
-        this.write(utpPacket, ip, port);
+        this.write(utpPacket);
 
     }
 
@@ -322,14 +357,16 @@ public class UtpConnection {
             //判断当前状态
             switch (state) {
                 case CONNECTING -> {
-                    UtpPacket utpPacket = new UtpPacket();
                     state = State.CS_SYN_SENT;
+                    sentTime = System.currentTimeMillis();
+                    UtpPacket utpPacket = new UtpPacket();
                     utpPacket.setType(UtpPacket.PacketType.ST_SYN);
                     utpPacket.setSeqNr(nextSeqNr++);
                     utpPacket.setConnectionId((this.connectionId));
                     utpPacket.setAckNr((short) 0);
                     utpPacket.setWndSize(0);
-                    this.write(utpPacket, peer.getIp(), peer.getPort());
+                    this.synPacket=utpPacket;
+                    this.write(utpPacket);
                     this.connectionId++;
 
                 }
@@ -348,12 +385,16 @@ public class UtpConnection {
     }
 
 
-    private void write(UtpPacket utpPacket, String ip, int port) {
+    private void write(UtpPacket utpPacket) {
         ByteBuf byteBuf = utpPacket.encode();
-        log.info("发送utp消息:{}", utpPacket);
+        log.info("发送utp消息{}:{} :{}", ip, port, utpPacket);
 
         DatagramPacket packet = new DatagramPacket(byteBuf, new InetSocketAddress(ip, port));
         channel.writeAndFlush(packet);
+    }
+
+    public boolean isConnected() {
+        return state == State.CS_CONNECTED;
     }
 
 

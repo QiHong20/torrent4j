@@ -12,6 +12,8 @@ import com.torrent4j.server.message.PeerMessage;
 import com.torrent4j.utils.*;
 import io.netty.buffer.ByteBuf;
 import io.netty.channel.Channel;
+import io.netty.channel.socket.DatagramChannel;
+import io.netty.channel.socket.SocketChannel;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
@@ -592,11 +594,9 @@ public class Peer {
 
     public boolean isConnecting() {
         if (session == null) {
-            log.error("session is null");
             return false;
         }
         if (session.getChannel() == null) {
-            log.error("channel is null");
             return false;
         }
         return session.getChannel().isActive();
@@ -645,7 +645,11 @@ public class Peer {
         if (!session.getChannel().isActive()) {
             return;
         }
-        session.getChannel().close();
+        if (session.getChannel() instanceof SocketChannel) {
+            session.getChannel().close();
+        }else if(session.getChannel() instanceof DatagramChannel){
+            //
+        }
         this.session = null;
     }
 
@@ -690,7 +694,7 @@ public class Peer {
         ByteBuf handshake = PeerMessageEncode.createHandshakeMessage(this);
         this.handShakeSent();
         writeAndFlush(handshake);
-        log.info("发送握手消息到: {}", this.getIp());
+        log.info("发送握手消息到: {}:{}", this.getIp(),this.getPort());
 
     }
 

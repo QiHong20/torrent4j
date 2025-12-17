@@ -121,7 +121,7 @@ public class DhtManager {
         NodeId target = new NodeId(ByteUtils.hex2Bytes(infoHashHex));
         //已查询过的node
         List<String> alreadyQueryNode = new ArrayList<>();
-        List<DhtNode> closestNodes = this.routingTable.findClosestNodes(target, 5);
+        List<DhtNode> closestNodes = this.routingTable.findClosestNodes(target, 10);
 
         for (DhtNode closestNode : closestNodes) {
             if (!closestNode.canRequest()) {

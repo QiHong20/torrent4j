@@ -60,8 +60,10 @@ public class UdpMessageDuplexHandler extends ChannelDuplexHandler {
             } catch (Exception e) {
                 System.err.println("处理 DHT 数据包失败：" + e.getMessage());
             }
+        } else {
+            log.error("异常的udpRead");
+            ctx.fireChannelRead(msg);
         }
-
 
     }
 

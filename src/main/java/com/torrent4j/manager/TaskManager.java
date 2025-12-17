@@ -14,6 +14,7 @@ import io.netty.buffer.ByteBufHolder;
 import io.netty.channel.*;
 import io.netty.channel.nio.NioIoHandler;
 import io.netty.channel.socket.DatagramPacket;
+import io.netty.channel.socket.SocketChannel;
 import io.netty.handler.traffic.GlobalTrafficShapingHandler;
 import lombok.Getter;
 import lombok.Setter;
@@ -250,7 +251,9 @@ public class TaskManager {
         Task task = getRunningTask(ByteUtils.bytes2HexString(decode.getInfoHashBytes()));
         if (task == null) {
             log.error("未找到任务");
-            channel.close();
+            if (channel instanceof SocketChannel) {
+                channel.close();
+            }
         }
 
         Peer peer = task.getOrCreatePeer(ip, port);

@@ -163,7 +163,7 @@ public class DhtMessageHandler extends SimpleChannelInboundHandler<DhtReceivedMe
                 if (value instanceof StringBEncodeElement valueString) {
                     byte[] nodeData = valueString.getStringBytes();
                     Peer peer = Peer.parse(nodeData, infoHashBytes);
-                    log.info("寻找到peer: {}", peer);
+                    log.debug("寻找到peer: {}", peer);
                     //保存到dhtManager
                     dhtManager.addPeer(peer);
                 } else {

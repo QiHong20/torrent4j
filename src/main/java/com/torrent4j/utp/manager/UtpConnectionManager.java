@@ -3,15 +3,19 @@ package com.torrent4j.utp.manager;
 import com.torrent4j.manager.TaskManager;
 import com.torrent4j.utils.NetUtils;
 import com.torrent4j.utp.model.UtpConnection;
+import lombok.extern.slf4j.Slf4j;
 
 import java.security.MessageDigest;
 import java.util.Map;
 import java.util.Random;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 /**
  * utp 连接管理器
  */
+@Slf4j
 public class UtpConnectionManager {
     /**
      * utp连接<br>
@@ -21,9 +25,23 @@ public class UtpConnectionManager {
     private Map<String, UtpConnection> activeConnections = new ConcurrentHashMap<>();
 
     private final TaskManager taskManager;
+    private final ExecutorService cleanTask = Executors.newSingleThreadExecutor();
+
 
     public UtpConnectionManager(TaskManager taskManager) {
         this.taskManager = taskManager;
+        cleanTask.submit(() -> {
+            while (true) {
+                activeConnections.entrySet().removeIf(entry -> entry.getValue().isFinished());
+                log.info("当前utp连接：{}", activeConnections.values().stream().filter(v -> v.isConnected()).count());
+
+                try {
+                    Thread.sleep(10000);
+                } catch (InterruptedException e) {
+
+                }
+            }
+        });
     }
 
 
