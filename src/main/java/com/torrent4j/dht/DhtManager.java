@@ -97,7 +97,10 @@ public class DhtManager {
     public void start() {
         //建立路由表
         //查找自身，初步建立路由表
-        this.startFindNode(getNodeId());
+        sendThreadPool.submit(() -> {
+            this.startFindNode(getNodeId());
+        });
+
     }
 
 
@@ -306,7 +309,7 @@ public class DhtManager {
 
 
     public void addPeer(Peer peer) {
-        String infoHash = ByteUtils.bytes2HexString(peer.getFileNodeId());
+        String infoHash = ByteUtils.bytes2HexString(peer.getFileNodeId()).toUpperCase();
         Task task = taskManager.getTask(infoHash);
         peer = task.addPeer(peer);
         try {

@@ -14,6 +14,10 @@ public class TorrentHandle {
         this.task = task;
     }
 
+    public MetadataInfo getMetadataInfo() {
+        return task.getMetadataInfo();
+    }
+
     public void addListener(TorrentListener listener) {
         this.task.addListener(listener);
     }
@@ -24,6 +28,7 @@ public class TorrentHandle {
 
     /**
      * 手动添加一个节点
+     *
      * @param ip
      * @param port
      */
@@ -38,5 +43,14 @@ public class TorrentHandle {
      */
 //TODO    public void pause();
 
+    /**
+     * 停止任务
+     */
+    public void stop() {
 
+    }
+
+    public void removeTask() {
+        task.getTaskManager().removeTask(task);
+    }
 }
