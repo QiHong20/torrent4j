@@ -1,4 +1,7 @@
 import com.torrent4j.manager.TaskManager;
+import com.torrent4j.manager.event.PeerHandshakeSuccessEvent;
+import com.torrent4j.manager.event.TorrentDownloadSpeedEvent;
+import com.torrent4j.manager.event.TorrentUploadSpeedEvent;
 import com.torrent4j.model.TorrentHandle;
 import lombok.extern.slf4j.Slf4j;
 import org.junit.jupiter.api.Test;
@@ -32,12 +35,23 @@ public class UtpPeerConnectionManagerTests {
      */
     @Test
     public void downloadAllFromOnePeerAndTorrentFile() throws InterruptedException {
-        TaskManager taskManager = new TaskManager(port, false);
-        taskManager.setWriteLimit(1024 * 1024);
+        TaskManager taskManager = new TaskManager(port-1, false);
+//        taskManager.setReadLimit(100 * 1024);
         taskManager.setConnectionMode(2);
-        TorrentHandle torrentHandle = taskManager.addTorrentFile(new File("D://111.torrent"), new File("D://testDownloadself"));
+        TorrentHandle torrentHandle = taskManager.addTorrentFile(new File("D://111.torrent"), new File("D://testDownloadself121702"));
+        torrentHandle.addListener(torrentEventData -> {
+            if (torrentEventData instanceof PeerHandshakeSuccessEvent peerHandshakeSuccessEvent) {
+                log.info("peer:{} connected", peerHandshakeSuccessEvent.getPeer().getIp());
+            } else if (torrentEventData instanceof TorrentDownloadSpeedEvent downloadSpeedEvent) {
+                log.info("当前下载速度：{}KB/s,当前进度：{}%", downloadSpeedEvent.getSpeed() / 1024, torrentEventData.getTask().getDownloadRate());
+            } else if (torrentEventData instanceof TorrentUploadSpeedEvent uploadSpeedEvent) {
+                log.info("当前上传速度：{}KB/s", uploadSpeedEvent.getSpeed() / 1024);
+            }
+        });
 //        torrentHandle.addAndConnectPeer("127.0.0.1", port + 1);
-        torrentHandle.addAndConnectPeer("192.168.3.32", 12560);
+        torrentHandle.addAndConnectPeer("192.168.2.62", 12560);
+//        torrentHandle.addAndConnectPeer("36.225.141.217", 21141);
+//        torrentHandle.addAndConnectPeer("2409:8a28:27cb:67b0:9209:d0ff:fe40:562f", 24676);
         Thread.sleep(5000000);
     }
 
@@ -48,7 +62,7 @@ public class UtpPeerConnectionManagerTests {
     @Test
     public void seed() throws InterruptedException {
         TaskManager taskManager = new TaskManager(port + 1, false);
-        taskManager.setWriteLimit(1024 * 1024);
+        taskManager.setWriteLimit(100 * 1024);
         TorrentHandle torrentHandle = taskManager.addTorrentFile(new File("D://111.torrent"), new File("D://testDownload"));
         Thread.sleep(500000);
     }
