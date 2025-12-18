@@ -531,6 +531,7 @@ public class PieceManager {
                 log.debug("发送分片块至peer:{}: pieceIndex: {}, blockIndex: {}, blockLength: {}", peer.getIp(), pieceIndex, blockOffset, blockLength);
                 //TODO 统一发送
                 peer.writeAndFlush(PeerMessageEncode.createPieceMessage(pieceIndex, blockOffset, blockData));
+                peer.getDownloaded().addAndGet(blockData.length);
                 getTask().emitUploadData(blockLength);
 
             } catch (Exception e) {

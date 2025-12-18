@@ -26,7 +26,7 @@ import java.util.concurrent.atomic.AtomicLong;
 @Slf4j
 public class Peer {
     /**
-     * 传输的torrent 的fileid
+     * 传输的torrent的infoHash
      * TODO 所有peer共用同一个bytes,节省内存
      */
     @Getter
@@ -39,10 +39,12 @@ public class Peer {
     /**
      * 已下载的字节数 对面下载的，也就是我这边上传给他的
      */
+    @Getter
     private final AtomicLong downloaded = new AtomicLong(0);
     /**
      * 上传的字节数  对面上传的，也就是我这边下载的
      */
+    @Getter
     private final AtomicLong uploaded = new AtomicLong(0);
 
 
@@ -97,9 +99,9 @@ public class Peer {
     /**
      * 缓存请求数据
      */
-    private List<ByteBuf> cachedRequestDataList = new ArrayList<>();
+    private final List<ByteBuf> cachedRequestDataList = new ArrayList<>();
 
-    private AtomicBoolean isPause = new AtomicBoolean(false);
+    private final AtomicBoolean isPause = new AtomicBoolean(false);
 
 
     public boolean isMetadataHandShakeDone() {
@@ -211,7 +213,7 @@ public class Peer {
      */
     public int getRestPieceBlockRequestCount() {
         int size = 16 - session.pieceBlockRequestTimestampMap.size();
-        return size > 0 ? size : 0;
+        return Math.max(size, 0);
     }
 
     public MetadataInfo getMetadataInfo() {
@@ -272,18 +274,17 @@ public class Peer {
     /**
      * 发送metadata扩展握手消息
      */
-    private boolean sendMetadataHandshakeMessage() {
+    private void sendMetadataHandshakeMessage() {
         if (isMetadataHandShakeSent()) {
-            return false;
+            return;
         }
         //发送metadata扩展信息
         if (!isSupportMetadataExtension()) {
-            return false;
+            return;
         }
         // 发送metadata扩展信息
         write(PeerMessageEncode.createMetadataHandshakeMessage(this));
         metadataHandShakeSent();
-        return true;
     }
 
     public boolean isSupportFastExtension() {
@@ -297,11 +298,8 @@ public class Peer {
      * 发送初始化消息 fast扩展 bitfield unchoke interested
      */
     public void sendInitMessage() {
-        boolean isWrite = false;
 
-        if (this.sendMetadataHandshakeMessage()) {
-            isWrite = true;
-        }
+        this.sendMetadataHandshakeMessage();
         // 发送bitfield消息
         this.initHavePieces();
 
@@ -503,18 +501,16 @@ public class Peer {
 
         //尝试请求
         List<ByteBuf> requestPieceMessages = this.getPieceManager().getRequestPieceMessages(this);
-            this.cachedRequestDataList.addAll(requestPieceMessages);
+        this.cachedRequestDataList.addAll(requestPieceMessages);
 
 
         if (this.cachedRequestDataList.size() > 8
                 //或者获取不到请求了
-                ||(requestPieceMessages.isEmpty()&& !this.cachedRequestDataList.isEmpty())
+                || (requestPieceMessages.isEmpty() && !this.cachedRequestDataList.isEmpty())
                 //如果是估计是最后一次，也直接发送
                 || (!this.cachedRequestDataList.isEmpty() && this.getPieceManager().getMetadataInfo().getPieceCount() - getPieceManager().getDownloadedPieces().get() <= 1)) {
 
-            this.cachedRequestDataList.forEach(v -> {
-                write(v);
-            });
+            this.cachedRequestDataList.forEach(this::write);
             this.cachedRequestDataList.clear();
             flush();
             return true;
@@ -698,12 +694,12 @@ public class Peer {
         log.info("发送握手消息到: {}:{}", this.getIp(), this.getPort());
 
     }
+
     private void sendChokeMessage() {
         ByteBuf chokeMessage = PeerMessageEncode.createChokeMessage();
         writeAndFlush(chokeMessage);
         log.info("发送choked消息到: {}:{}", this.getIp(), this.getPort());
     }
-
 
 
     public void onHandshakeMessage(PeerHandshakeMessageDecode decode) {
@@ -764,8 +760,6 @@ public class Peer {
 
     /**
      * 处理握手消息
-     *
-     * @param buf
      */
     public void onHandshakeMessage(ByteBuf buf) {
 

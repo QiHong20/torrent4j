@@ -312,6 +312,7 @@ public class PeerHandler {
         buffer.get(blockData);
         peer.onReceivedPieceBlock(pieceIndex, offset / (16 * 1024), payload.length - 8);
         peer.getPieceManager().onBlockReceived(pieceIndex, offset, blockData);
+        this.peer.getUploaded().addAndGet(blockData.length);
         peer.requestMorePiece();
     }
 
