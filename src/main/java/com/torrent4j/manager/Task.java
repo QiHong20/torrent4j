@@ -1,14 +1,12 @@
 package com.torrent4j.manager;
 
-import com.torrent4j.dht.DhtManager;
 import com.torrent4j.dht.model.Peer;
+import com.torrent4j.enums.TaskState;
 import com.torrent4j.manager.taskevent.TorrentDownloadSpeedEvent;
 import com.torrent4j.manager.taskevent.TorrentEventData;
 import com.torrent4j.manager.taskevent.TorrentListener;
 import com.torrent4j.manager.taskevent.TorrentUploadSpeedEvent;
 import com.torrent4j.model.MetadataInfo;
-import com.torrent4j.server.TcpServer;
-import com.torrent4j.server.UdpServer;
 import com.torrent4j.utils.ByteUtils;
 import com.torrent4j.utils.SlidingWindowSpeedCalculator;
 import lombok.Getter;
@@ -27,30 +25,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
 @Slf4j
 public class Task {
 
-    public boolean isPaused() {
-        return state == TaskState.PAUSE || state == TaskState.STOP;
-    }
 
-    enum TaskState {
-        /**
-         * 停止
-         */
-        STOP,
-        /**
-         * 暂停
-         */
-        PAUSE,
-        /**
-         * 运行
-         */
-        RUNNING,
-        /**
-         * 做种
-         */
-        SEED;
-    }
-
-    private TaskState state = TaskState.RUNNING;
+    private TaskState state = TaskState.STOP;
 
     @Getter
     private final String infoHash;
@@ -76,7 +52,7 @@ public class Task {
     private final MetadataPieceManager metadataPieceManager;
 
     @Getter
-    private PeersConnectionManager peersConnectionManager;
+    private final PeersConnectionManager peersConnectionManager;
 
     @Setter
     @Getter
@@ -123,6 +99,7 @@ public class Task {
         this.metadataPieceManager = new MetadataPieceManager(this, infoHash, new File(savePath, infoHash + ".torrent"));
         this.infoHash = infoHash.toUpperCase();
         this.pieceManager = new PieceManager(this, infoHash, savePath);
+        this.peersConnectionManager = new PeersConnectionManager(this, taskManager.getTcpServer(), taskManager.getUdpServer());
     }
 
 
@@ -137,6 +114,8 @@ public class Task {
         this.pieceManager = new PieceManager(this, infoHash, savePath);
         this.pieceManager.init();
         this.taskManager = taskManager;
+        this.peersConnectionManager = new PeersConnectionManager(this, taskManager.getTcpServer(), taskManager.getUdpServer());
+
     }
 
     public boolean havePiece(int pieceIndex) {
@@ -210,17 +189,21 @@ public class Task {
     }
 
 
-    public void initPeerManager(TcpServer tcpServer, UdpServer udpServer) {
-
-        this.peersConnectionManager = new PeersConnectionManager(this, tcpServer, udpServer);
-
-    }
-
-    public void startFindPeer(DhtManager dhtManager) {
+    /**
+     * 启动查找peer
+     */
+    private void startFindPeer() {
         queryPeerExecutor.submit(() -> {
             while (true) {
-                dhtManager.queryPeers(infoHash);
                 try {
+                    if (isPaused()) {
+                        Thread.sleep(5000);
+                        continue;
+                    }
+                    if (isStopped()) {
+                        break;
+                    }
+                    taskManager.getDhtManager().queryPeers(infoHash);
                     Thread.sleep(5000);
                 } catch (InterruptedException e) {
                     break;
@@ -229,8 +212,17 @@ public class Task {
         });
         foundPeerExecutor.submit(() -> {
             while (true) {
+
                 try {
-                    Peer take = dhtManager.getFilePeersQueue(infoHash).take();
+
+                    if (isPaused()) {
+                        Thread.sleep(5000);
+                        continue;
+                    }
+                    if (isStopped()) {
+                        break;
+                    }
+                    Peer take = taskManager.getDhtManager().getFilePeersQueue(infoHash).take();
                     peersConnectionManager.connectToPeer(take);
                 } catch (InterruptedException e) {
                     break;
@@ -290,6 +282,11 @@ public class Task {
         pieceManager.piecePriority(pieceIndex, priority);
     }
 
+    public void start() {
+        state=TaskState.RUNNING;
+        startFindPeer();
+    }
+
     /**
      * 停止每个 peer 连接（断开所有连接）
      */
@@ -313,6 +310,12 @@ public class Task {
     public void resume() {
         this.state=TaskState.RUNNING;
         peersConnectionManager.resume();
+    }
+    public boolean isPaused() {
+        return state == TaskState.PAUSE ;
+    }
+    public boolean isStopped() {
+        return state == TaskState.STOP;
     }
 
 }

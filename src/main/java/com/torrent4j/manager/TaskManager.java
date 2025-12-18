@@ -145,6 +145,7 @@ public class TaskManager {
 
     /**
      * 设置下载限速
+     *
      * @param bytes 下载限速单位字节
      */
     public void downloadRateLimit(long bytes) {
@@ -168,32 +169,29 @@ public class TaskManager {
      * @param savePath  保存位置
      */
     public TorrentHandle download(String magnetUrl, File savePath) {
-        //暂时忽略tracker相关
+        //TODO 暂时忽略tracker相关
         //获取任务infoHash
         String infoHash = getMagnetInfoHash(magnetUrl).toUpperCase();
 
-//        Task task = new Task(infoHash, pieceManager, metadataPieceManager, peersConnectionManager);
         Task task = new Task(this, infoHash, savePath);
-        task.initPeerManager(tcpServer, udpServer);
         this.tasks.put(infoHash.toUpperCase(), task);
-        task.startFindPeer(this.dhtManager);
+        task.start();
         return new TorrentHandle(task);
     }
 
     public TorrentHandle download(MetadataInfo metadataInfo, File savePath) {
-        //暂时忽略tracker相关
         //获取任务infoHash
         Task task = new Task(this, metadataInfo, savePath);
-        task.initPeerManager(tcpServer, udpServer);
         this.tasks.put(task.getInfoHash().toUpperCase(), task);
-        task.startFindPeer(this.dhtManager);
+        task.start();
         return new TorrentHandle(task);
     }
+
+
 
     public TorrentHandle getTorrentHandle(String infoHashHex) {
         return new TorrentHandle(this.tasks.get(infoHashHex));
     }
-
 
 
     /**
@@ -206,9 +204,8 @@ public class TaskManager {
         //暂时忽略tracker相关
         //获取任务infoHash
         Task task = new Task(this, torrentFile, savePath);
-        task.initPeerManager(tcpServer, udpServer);
         this.tasks.put(task.getInfoHash().toUpperCase(), task);
-        task.startFindPeer(this.dhtManager);
+        task.start();
         return new TorrentHandle(task);
     }
 

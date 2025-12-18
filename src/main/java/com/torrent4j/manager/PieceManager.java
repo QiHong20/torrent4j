@@ -339,7 +339,7 @@ public class PieceManager {
         if (!this.verified.get()) {
             return null;
         }
-        if (task.isPaused()) {
+        if (task.isPaused()||task.isStopped()) {
             return null;
         }
         //下载首先是选择正在下载中的并且当前peer存在的

@@ -88,5 +88,8 @@ public class TorrentHandle {
     public Integer pieceCount() {
         return task.getMetadataInfo().getPieceCount();
     }
+    public void start() {
+        task.start();
+    }
 
 }
