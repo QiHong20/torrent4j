@@ -503,12 +503,12 @@ public class Peer {
 
         //尝试请求
         List<ByteBuf> requestPieceMessages = this.getPieceManager().getRequestPieceMessages(this);
-        if (requestPieceMessages != null) {
             this.cachedRequestDataList.addAll(requestPieceMessages);
-        }
 
 
         if (this.cachedRequestDataList.size() > 8
+                //或者获取不到请求了
+                ||(requestPieceMessages.isEmpty()&& !this.cachedRequestDataList.isEmpty())
                 //如果是估计是最后一次，也直接发送
                 || (!this.cachedRequestDataList.isEmpty() && this.getPieceManager().getMetadataInfo().getPieceCount() - getPieceManager().getDownloadedPieces().get() <= 1)) {
 
@@ -523,9 +523,6 @@ public class Peer {
     }
 
     public void addRequestData(List<ByteBuf> requestPieceMessages) {
-        if (requestPieceMessages == null) {
-            return;
-        }
         cachedRequestDataList.addAll(requestPieceMessages);
 
     }

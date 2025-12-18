@@ -49,6 +49,8 @@ public class MetadataInfo {
 
     private String announce;
 
+
+
     public byte[] getMetadataBytes() {
         return metadata.getData();
     }
@@ -86,7 +88,7 @@ public class MetadataInfo {
         return getFiles().get(fileIndex).getLength();
     }
 
-    public MetadataInfo(byte[] metadataBytes) {
+    private MetadataInfo(byte[] metadataBytes) {
 
         BEncodeElement decode = BEncodeParser.decode(metadataBytes);
         if (decode instanceof DictBEncodeElement metadata) {
@@ -241,7 +243,8 @@ public class MetadataInfo {
 
     public void setFilePriorities(Map<Integer, FilePriority> filePrioritieMap) {
         for (Integer index : filePrioritieMap.keySet()) {
-            files.get(index).setPriority(filePrioritieMap.get(index));
+            FilePriority priority = filePrioritieMap.get(index);
+            files.get(index).setPriority(priority);
         }
     }
 
@@ -249,5 +252,11 @@ public class MetadataInfo {
         for (TorrentFile file : files) {
             file.setPriority(defaultFilePriority);
         }
+    }
+    public static MetadataInfo getMetadataInfo(File file) {
+        return new MetadataInfo(file);
+    }
+    public static MetadataInfo getMetadataInfo(byte[] data) {
+        return new MetadataInfo(data);
     }
 }

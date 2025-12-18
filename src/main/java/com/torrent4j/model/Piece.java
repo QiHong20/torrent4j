@@ -31,6 +31,8 @@ public class Piece {
      */
     private final List<Integer> belongsFileIndexArr;
 
+    private final Set<Integer> writeenFileIndexSet = new HashSet<>();
+
     /**
      * 是否已经存储
      */
@@ -207,4 +209,14 @@ public class Piece {
         }
     }
 
+    public boolean isWrittenThisFile(int index) {
+        return writeenFileIndexSet.contains(index);
+    }
+    public void writtenThisFile(int index) {
+        writeenFileIndexSet.add(index);
+    }
+
+    public boolean writtenDone() {
+        return writeenFileIndexSet.size() == belongsFileIndexArr.size();
+    }
 }

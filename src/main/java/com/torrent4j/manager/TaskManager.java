@@ -245,7 +245,7 @@ public class TaskManager {
     }
 
     public MetadataInfo getMetadataInfo(File torrentFile) {
-        return new MetadataInfo(torrentFile);
+        return MetadataInfo.getMetadataInfo(torrentFile);
     }
 
 

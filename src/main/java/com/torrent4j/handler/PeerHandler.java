@@ -58,7 +58,7 @@ public class PeerHandler {
             default:
                 //我方的metadata消息类型
                 if (Objects.equals(subType, MetadataExtendContants.utMetadataId)) {
-                     this.onMetadataExtendOperationMessage(data);
+                    this.onMetadataExtendOperationMessage(data);
 
                     peer.requestMorePiece();
                 } else if (Objects.equals(subType, MetadataExtendContants.utPex)) {
@@ -119,10 +119,8 @@ public class PeerHandler {
         if (peer.getMetadataInfo() != null) {
             //发送请求piece消息
             List<ByteBuf> requestPieceMessages = peer.getPieceManager().getRequestPieceMessages(peer);
-            if (requestPieceMessages != null) {
-                requestPieceMessages.forEach(this::writeAndFlush);
-                flush();
-            }
+            requestPieceMessages.forEach(this::writeAndFlush);
+            flush();
 
 
         }

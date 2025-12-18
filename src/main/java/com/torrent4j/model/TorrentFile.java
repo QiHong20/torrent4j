@@ -3,7 +3,6 @@ package com.torrent4j.model;
 import com.torrent4j.enums.FilePriority;
 import com.torrent4j.manager.PieceManager;
 import lombok.Getter;
-import lombok.NoArgsConstructor;
 import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
 
@@ -53,6 +52,9 @@ public class TorrentFile {
 
     @Getter
     private RandomAccessFile raf;
+    @Setter
+    @Getter
+    private boolean isCompleted=false;
 
     private boolean isSingleFile = false;
 
@@ -98,6 +100,10 @@ public class TorrentFile {
      * @param piece
      */
     public void writePieceData(Piece piece, PieceManager pieceManager) throws IOException {
+        if (piece.isWrittenThisFile(this.getIndex())) {
+            return;
+        }
+
 
         MetadataInfo metadataInfo = pieceManager.getMetadataInfo();
 
@@ -149,6 +155,7 @@ public class TorrentFile {
         int len = (int) (Math.min(this.endOfTorrent, pieceEndInTotal) - Math.max(pieceBeginInTotal, this.beginOfTorrent));
         raf.seek(fileSeek);
         raf.write(piece.getData(), pieceOffset, len);
+        piece.writtenThisFile(this.index);
         this.writtenBytes += len;
         if (this.writtenBytes >= this.length) {
             raf.close();

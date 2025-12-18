@@ -5,6 +5,7 @@ import com.google.common.cache.CacheLoader;
 import com.google.common.cache.LoadingCache;
 import com.google.common.cache.Weigher;
 import com.torrent4j.dht.model.Peer;
+import com.torrent4j.enums.FilePriority;
 import com.torrent4j.enums.PiecePriority;
 import com.torrent4j.manager.taskevent.*;
 import com.torrent4j.model.MetadataInfo;
@@ -171,14 +172,19 @@ public class PieceManager {
 
                     PiecePriority piecePriority = PiecePriority.IGNORE;
                     for (TorrentFile file : metadataInfo.getFiles()) {
-                        if (currentStart <= file.getEndOfTorrent() && currentEnd >= file.getBeginOfTorrent()) {
+                        long beginOfTorrent = file.getBeginOfTorrent();
+                        long endOfTorrent = file.getEndOfTorrent();
+                        if (file.getPriority() == FilePriority.IGNORE) {
+
+                            continue;
+                        }
+
+                        if (currentStart <= endOfTorrent && currentEnd >= beginOfTorrent) {
                             // 有交集的处理逻辑
                             fileIndexArr.add(file.getIndex());
-
                             if (file.getPriority().value > piecePriority.value) {
                                 piecePriority = file.getPriority().getPiecePriority();
                             }
-
                         }
                     }
                     //piece优先级
@@ -298,6 +304,8 @@ public class PieceManager {
         if (!(
                 //完成数大于16
                 (completedPieces.size() >= 16)
+                        //完成数等于总分片数
+                        || (Objects.equals(havePieces.cardinality(), getMetadataInfo().getPieceCount()))
                         //或最后十六块
                         || (getMetadataInfo().getPieceCount() - downloadedPieces.intValue() <= 16)
                         //或者一个文件句柄还没有拿到
@@ -310,19 +318,24 @@ public class PieceManager {
         completedPieces.drainTo(pieces, 100);
         //将piece批量写入
 
-        files.forEach(file -> pieces.forEach(piece -> {
-            try {
-                file.writePieceData(piece, this);
-            } catch (Exception e) {
-                log.error("写入文件失败!", e);
-            }
-            //表示已经写入并释放内存
-        //TODO 判断什么时候释放
-             piece.setIsStore();
-        }));
+        files.stream().filter(v -> v.getPriority() != FilePriority.IGNORE)
+                .forEach(file -> pieces
+                        .forEach(piece -> {
+                            try {
+                                file.writePieceData(piece, this);
+                            } catch (Exception e) {
+                                log.error("写入文件失败!", e);
+                            }
+                            if (piece.writtenDone()) {
+                                piece.setIsStore();
+                            }
+                        }));
+        //释放掉已经写入本地的piece
 
 
     }
+
+
 
     public void onBlockReceived(int pieceIndex, int offset, byte[] data) {
         // 这里实现分片数据组装和验证
@@ -360,20 +373,21 @@ public class PieceManager {
      * @param peer 当前需要获取的peer
      */
     public List<ByteBuf> getRequestPieceMessages(Peer peer) {
+        List<ByteBuf> bufList = new ArrayList<>();
 
         // 判断是否被阻塞
         if (peer.getPeerSessionInfo().getIsChoked()) {
-            return null;
+            return bufList;
         }
         // 判断元数据是否初始化
         if (this.getMetadataInfo() == null) {
-            return null;
+            return bufList;
         }
         if (!this.verified.get()) {
-            return null;
+            return bufList;
         }
         if (task.isPaused() || task.isStopped()) {
-            return null;
+            return bufList;
         }
         //下载首先是选择正在下载中的并且当前peer存在的
         //没有则获取新的piece下载（通过挑选算法
@@ -391,7 +405,6 @@ public class PieceManager {
         list.sort(Comparator.comparingInt(v -> v.getPeersHaveAmount().intValue()));
 
 
-        List<ByteBuf> bufList = new ArrayList<>();
 
         int index = 0;
         while (true) {

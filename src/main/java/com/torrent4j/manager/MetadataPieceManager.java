@@ -166,7 +166,7 @@ public class MetadataPieceManager {
 
                 byte[] bytes = ByteUtils.byteBuf2Bytes(buf);
 
-                task.setMetadataInfo(new MetadataInfo(bytes));
+                task.setMetadataInfo( MetadataInfo.getMetadataInfo(bytes));
                 peer.getPieceManager().init();
                 task.emitEvent(new MetadataReceivedEvent(task));
             } else {
