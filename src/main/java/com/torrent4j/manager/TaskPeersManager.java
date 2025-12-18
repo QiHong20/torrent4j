@@ -2,6 +2,7 @@ package com.torrent4j.manager;
 
 import com.torrent4j.dht.model.Peer;
 import com.torrent4j.dht.model.PeerSessionManager;
+import com.torrent4j.dht.model.PendingPeer;
 import com.torrent4j.manager.taskevent.PeerTcpConnectedEvent;
 import com.torrent4j.server.TcpServer;
 import com.torrent4j.server.UdpServer;
@@ -16,16 +17,22 @@ import java.util.function.Consumer;
 import java.util.function.Predicate;
 
 /**
- * 节点连接管理器（任务的
+ * 任务的节点连接管理器
  */
 @Slf4j
-public class PeersConnectionManager {
+public class TaskPeersManager {
 
     @Getter
     private final Task task;
 
+    /**
+     * ip:port => peer
+     */
+    private final Map<String, Peer> peerMap = new ConcurrentHashMap<>();
 
-    private final Map<Integer, Peer> peerMap = new ConcurrentHashMap<>(); // 线程安全哈希表
+    protected TaskPeersManager(Task task) {
+        this.task = task;
+    }
 
 
     /**
@@ -53,62 +60,41 @@ public class PeersConnectionManager {
                 .forEach(consumer);
     }
 
-    /**
-     *
-     */
-    protected PeersConnectionManager(Task task) {
-        this.task = task;
-
-    }
-
-    public void start() {
-
-    }
-
-
-    public TcpServer getTcpServer() {
-        return task.getTaskManager().getTcpServer();
-    }
-
-    public UdpServer getUdpServer() {
-        return task.getTaskManager().getUdpServer();
-    }
 
     /**
-     * 连接 peer <br>
-     * 判断是否要连接
-     *
+     * 主动 连接 一个节点 <br>
      */
-    public void connectToPeer(Peer peer) {
-        if (peer.isConnecting()) {
-            return;
+    public void connectToPeer(PendingPeer pendingPeer) {
+        Peer peer = peerMap.get(peerMapKey(pendingPeer.getIp(), pendingPeer.getPort()));
+        if (peer != null) {
+            if (!this.canConnectThisPeer(peer)) {
+                return;
+            }
         }
-        peer = checkOrExistedPeer(peer);
-        if (!this.canConnectThisPeer(peer)) {
-            return;
-        }
-        Peer finalPeer = peer;
+//        task.addPeer(finalPeer);
+
         switch (task.getTaskManager().getConnectionMode()) {
             case TCP -> {
+                //发起tcp连接
                 this.getTcpServer()
-                        .connect(peer.getIp(), peer.getPort())
+                        .connect(pendingPeer.getIp(), pendingPeer.getPort())
                         .addListener((ChannelFuture future) -> {
-                            if (future.isSuccess()) {
-                                //初始化会话
-                                PeerSessionManager.initSession(future.channel(), finalPeer);
-                                task.emitEvent(new PeerTcpConnectedEvent(finalPeer, task));
-                                log.info("成功连接到peer: {}", finalPeer);
-                            } else {
-                                //TODO
-                                this.peerMap.remove(finalPeer.hashCode());
-                                log.info("连接peer失败: {}, 原因: {},now PeerSize={}", finalPeer, future.cause().getMessage(), peerMap.size());
-                            }
+//  TODO                         if (future.isSuccess()) {
+//  TODO                             //初始化会话
+//  TODO                             PeerSessionManager.initSession(future.channel(), finalPeer);
+//  TODO                             task.emitEvent(new PeerTcpConnectedEvent(finalPeer, task));
+//  TODO                             log.info("成功连接到peer: {}", finalPeer);
+//  TODO                         } else {
+//  TODO                             //TODO
+//  TODO                             this.peerMap.remove(finalPeer.hashCode());
+//  TODO                             log.info("连接peer失败: {}, 原因: {},now PeerSize={}", finalPeer, future.cause().getMessage(), peerMap.size());
+//  TODO                         }
                         });
             }
             case UTP -> {
                 //初始化会话
-                peer.initSession(this.getUdpServer().getChannel());
-                peer.sendHandshakeMessage();
+//TODO               pendingPeer.initSession(this.getUdpServer().getChannel());
+//TODO               pendingPeer.sendHandshakeMessage();
             }
 
             case TCP_UTP -> {
@@ -116,22 +102,11 @@ public class PeersConnectionManager {
                 //先尝试utp，然后再尝试tcp
 
             }
-
-
         }
 
 
     }
 
-    /**
-     * 检测是否已存在，已存在则返回已存在的peer
-     */
-    public Peer checkOrExistedPeer(Peer peer) {
-        if (peerMap.containsKey(peer.hashCode())) {
-            return peerMap.get(peer.hashCode());
-        }
-        return peer;
-    }
 
     /**
      * 判断是否能连这个peer
@@ -145,7 +120,7 @@ public class PeersConnectionManager {
     }
 
     protected void addPeer(Peer peer) {
-        this.peerMap.put(peer.hashCode(), peer);
+        this.peerMap.put(peerMapKey(peer), peer);
     }
 
     public void pause() {
@@ -159,5 +134,27 @@ public class PeersConnectionManager {
 
     public void resume() {
         peerMap.values().forEach(Peer::resume);
+    }
+
+
+    private TcpServer getTcpServer() {
+        return task.getTaskManager().getTcpServer();
+    }
+
+    private UdpServer getUdpServer() {
+        return task.getTaskManager().getUdpServer();
+    }
+
+    private String peerMapKey(String ip, int port) {
+        return ip + ":" + port;
+    }
+
+    private String peerMapKey(Peer peer) {
+        return peerMapKey(peer.getIp(), peer.getPort());
+    }
+
+
+    public Peer getPeer(String ip, int port) {
+        return peerMap.get(peerMapKey(ip, port));
     }
 }

@@ -80,7 +80,7 @@ public class UtpBtFrameMessageDispatcher {
                 cache.readBytes(data);
                 this.peer = taskManager.onHandshakeMessage(taskManager.getUdpServer().getChannel(), ip, port, Unpooled.wrappedBuffer(data));
             }
-            //两种情况，bt握手和bt消息，
+           /* //两种情况，bt握手和bt消息，
             else if (!peer.isHandshakeReceived()) {
 
                 if (cache.readableBytes() < 68) {
@@ -98,8 +98,8 @@ public class UtpBtFrameMessageDispatcher {
                 }
                 byte[] data = new byte[68];
                 cache.readBytes(data);
-                peer.onHandshakeMessage(Unpooled.wrappedBuffer(data));
-            } else {
+                peer.onHandshakeDone(Unpooled.wrappedBuffer(data));
+            }*/ else {
                 int length = cache.readInt();
                 if (cache.readableBytes() < length) {
                     cache.resetReaderIndex();

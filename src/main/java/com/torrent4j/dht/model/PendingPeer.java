@@ -1,0 +1,62 @@
+package com.torrent4j.dht.model;
+
+import com.torrent4j.utils.ByteUtils;
+import com.torrent4j.utils.NetUtils;
+import lombok.Getter;
+import lombok.Setter;
+
+import java.util.Arrays;
+
+/**
+ * 待连接待确认的peer（peer的初始状态
+ */
+public class PendingPeer {
+
+
+    @Getter
+    @Setter
+    private final byte[] fileNodeId;
+
+    private final byte[] ipBytes;
+
+    private final byte[] portBytes;
+
+
+
+
+    public PendingPeer(byte[] ipBytes, byte[] portBytes, byte[] fileNodeId) {
+        this.ipBytes = ipBytes;
+        this.portBytes = portBytes;
+        this.fileNodeId = fileNodeId;
+    }
+    public PendingPeer(byte[] fileNodeId, String ip, int port) {
+        this(fileNodeId, NetUtils.parseIpToBytes(ip), NetUtils.parsePortToBytes(port));
+    }
+
+
+
+    public String getInfoHashHex() {
+        return ByteUtils.bytes2HexString(fileNodeId);
+    }
+    public static String getMapKey(String fileInfoHash, String ip, int port) {
+        return fileInfoHash + ":" + ip + ":" + port;
+    }
+
+    public String getIp() {
+        return NetUtils.convertIp(ipBytes);
+    }
+
+    public Integer getPort() {
+        return NetUtils.convertPort(portBytes);
+    }
+
+    public static PendingPeer parse(byte[] nodeData, byte[] infoHashBytes) {
+        //ipv4
+        if (nodeData.length <= 6) {
+            return new PendingPeer(infoHashBytes, Arrays.copyOfRange(nodeData, 0, 4), Arrays.copyOfRange(nodeData, 4, 6));
+        } else {
+            return new PendingPeer(infoHashBytes, Arrays.copyOfRange(nodeData, 0, 16), Arrays.copyOfRange(nodeData, 16, 18));
+
+        }
+    }
+}

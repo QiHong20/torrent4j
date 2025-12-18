@@ -45,15 +45,16 @@ public class PeerHandshakeHandler extends ChannelInboundHandlerAdapter {
     @Override
     public void channelRead(ChannelHandlerContext ctx, Object msg) {
         ByteBuf buf = (ByteBuf) msg;
-        Peer peer = PeerSessionManager.getPeer(ctx.channel());
+
+//        Peer peer = PeerSessionManager.getPeer(ctx.channel());
         if (buf.readableBytes() >= 68) {
             // 处理握手消息
-            if (peer != null) {
-                peer.onHandshakeMessage(buf);
-            } else {
-                //通过任务管理器来接收握手消息并初始化peer对象
-                tcpServer.getTaskManager().onHandshakeMessage(ctx.channel(), NetUtils.getIp(ctx), NetUtils.getPort(ctx), buf);
-            }
+//            if (peer != null) {
+//                peer.onHandshakeMessage(buf);
+//            } else {
+            //通过任务管理器来接收握手消息并初始化peer对象
+            tcpServer.getTaskManager().onHandshakeMessage(ctx.channel(), NetUtils.getIp(ctx), NetUtils.getPort(ctx), buf);
+//            }
             this.toMessageHandler(ctx, buf);
         } else {
             // 数据不完整，等待更多数据
@@ -64,7 +65,6 @@ public class PeerHandshakeHandler extends ChannelInboundHandlerAdapter {
 
     private void toMessageHandler(ChannelHandlerContext ctx, ByteBuf buf) {
 
-        Peer peer = PeerSessionManager.getPeer(ctx.channel());
         ctx.pipeline().addLast(
                 new LengthFieldBasedFrameDecoder(Integer.MAX_VALUE, 0, 4, 0, 0, true),
                 new PeerMessageHandler()

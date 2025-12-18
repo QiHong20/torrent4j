@@ -205,7 +205,7 @@ public class PieceManager {
                 //校验完成
                 this.verified.set(true);
                 this.task.emitEvent(new TorrentCheckedEvent(this.task));
-                this.task.getPeersConnectionManager().batchOperation(Peer::sendInitMessage);
+                this.task.getTaskPeersManager().batchOperation(Peer::sendInitMessage);
             } catch (Exception e) {
                 log.error("文件校验异常", e);
                 throw new RuntimeException(e);

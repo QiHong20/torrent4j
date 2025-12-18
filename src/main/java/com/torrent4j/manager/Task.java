@@ -1,6 +1,7 @@
 package com.torrent4j.manager;
 
 import com.torrent4j.dht.model.Peer;
+import com.torrent4j.dht.model.PendingPeer;
 import com.torrent4j.enums.ConnectionMode;
 import com.torrent4j.enums.PiecePriority;
 import com.torrent4j.enums.TaskState;
@@ -54,7 +55,7 @@ public class Task {
     private final MetadataPieceManager metadataPieceManager;
 
     @Getter
-    private final PeersConnectionManager peersConnectionManager;
+    private final TaskPeersManager taskPeersManager;
 
     @Setter
     @Getter
@@ -99,7 +100,7 @@ public class Task {
         this.metadataPieceManager = new MetadataPieceManager(this, infoHash, new File(savePath, infoHash + ".torrent"));
         this.infoHash = infoHash.toUpperCase();
         this.pieceManager = new PieceManager(this, infoHash, savePath);
-        this.peersConnectionManager = new PeersConnectionManager(this, taskManager.getTcpServer(), taskManager.getUdpServer());
+        this.taskPeersManager = new TaskPeersManager(this);
     }
 
 
@@ -114,7 +115,7 @@ public class Task {
         this.pieceManager = new PieceManager(this, infoHash, savePath);
         this.pieceManager.init();
         this.taskManager = taskManager;
-        this.peersConnectionManager = new PeersConnectionManager(this, taskManager.getTcpServer(), taskManager.getUdpServer());
+        this.taskPeersManager = new TaskPeersManager(this);
 
     }
 
@@ -212,9 +213,7 @@ public class Task {
         });
         foundPeerExecutor.submit(() -> {
             while (true) {
-
                 try {
-
                     if (isPaused()) {
                         Thread.sleep(5000);
                         continue;
@@ -222,8 +221,8 @@ public class Task {
                     if (isStopped()) {
                         break;
                     }
-                    Peer take = taskManager.getDhtManager().getFilePeersQueue(infoHash).take();
-                    peersConnectionManager.connectToPeer(take);
+                    PendingPeer pendingPeer = taskManager.getDhtManager().getFilePeersQueue(infoHash).take();
+                    taskPeersManager.connectToPeer(pendingPeer);
                 } catch (InterruptedException e) {
                     break;
                 }
@@ -247,30 +246,22 @@ public class Task {
     }
 
     /**
-     * 添加一个peer
-     *
-     * @param peer
-     * @return
+     * 添加一个peer,挂载对象
      */
-    public Peer addPeer(Peer peer) {
-        peer = peersConnectionManager.checkOrExistedPeer(peer);
-        peersConnectionManager.addPeer(peer);
+    public void addPeer(Peer peer) {
+        taskPeersManager.addPeer(peer);
         // 注入pieceManager
         peer.setPieceManager(this.getPieceManager());
-
         // 注入metadataPieceManager
         peer.setMetadataPieceManager(this.getMetadataPieceManager());
-        return peer;
     }
 
-    public void connectToPeer(Peer peer) {
-        getPeersConnectionManager().connectToPeer(peer);
+    public void connectToPeer(PendingPeer pendingPeer) {
+        getTaskPeersManager().connectToPeer(pendingPeer);
     }
 
-    public Peer getOrCreatePeer(String ip, int port) {
-        Peer peer = getPeersConnectionManager().checkOrExistedPeer(new Peer(ByteUtils.hex2Bytes(getInfoHash()), ip, port));
-        this.addPeer(peer);
-        return peer;
+    public Peer getPeer(String ip, int port) {
+        return getTaskPeersManager().getPeer(ip, port);
     }
 
 
@@ -292,7 +283,7 @@ public class Task {
      */
     public void stop() {
         this.state = TaskState.STOP;
-        peersConnectionManager.stop();
+        taskPeersManager.stop();
     }
 
 
@@ -301,7 +292,7 @@ public class Task {
      */
     public void pause() {
         this.state = TaskState.PAUSE;
-        peersConnectionManager.pause();
+        taskPeersManager.pause();
     }
 
     /**
@@ -309,7 +300,7 @@ public class Task {
      */
     public void resume() {
         this.state = TaskState.RUNNING;
-        peersConnectionManager.resume();
+        taskPeersManager.resume();
     }
 
     public boolean isPaused() {

@@ -112,6 +112,27 @@ public class Peer {
     private final AtomicBoolean isPause = new AtomicBoolean(false);
 
 
+    private Peer(byte[] fileNodeId, byte[] ipBytes, byte[] portBytes) {
+        this.fileNodeId = fileNodeId;
+        this.ipBytes = ipBytes;
+        this.portBytes = portBytes;
+        this.peerHandler = new PeerHandler(this);
+    }
+
+    private Peer(byte[] fileNodeId, String ip, int port) {
+        this(fileNodeId, NetUtils.parseIpToBytes(ip), NetUtils.parsePortToBytes(port));
+    }
+
+    public static Peer from(PendingPeer pendingPeer) {
+        return new Peer(pendingPeer.getFileNodeId(), pendingPeer.getIp(), pendingPeer.getPort());
+
+    }
+
+    public static Peer from(byte[] infoHashBytes, String ip, int port) {
+        return new Peer(infoHashBytes, ip, port);
+    }
+
+
     public boolean isMetadataHandShakeDone() {
         return this.session.isMetadataHandShakeSent.get() && this.session.isMetadataHandShakeReceived.get();
     }
@@ -121,17 +142,17 @@ public class Peer {
     }
 
 
-    public boolean isHandshakeDone() {
-        return this.session.isHandShakeSent.get() && this.session.isHandShakeReceived.get();
-    }
+//    public boolean isHandshakeDone() {
+//        return this.session.isHandShakeSent.get() && this.session.isHandShakeReceived.get();
+//    }
 
-    public boolean isHandshakeSent() {
-        return this.session.isHandShakeSent.get();
-    }
-
-    public boolean isHandshakeReceived() {
-        return this.session.isHandShakeReceived.get();
-    }
+//    public boolean isHandshakeSent() {
+//        return this.session.isHandShakeSent.get();
+//    }
+//
+//    public boolean isHandshakeReceived() {
+//        return this.session.isHandShakeReceived.get();
+//    }
 
     public String getIp() {
         return NetUtils.convertIp(ipBytes);
@@ -142,12 +163,12 @@ public class Peer {
     }
 
 
-    public void handShakeSent() {
-        this.session.isHandShakeSent.set(true);
-        if (isHandshakeDone()) {
-            this.getTask().emitEvent(new PeerHandshakeSuccessEvent(this, getTask()));
-        }
-    }
+//    public void handShakeSent() {
+////        this.session.isHandShakeSent.set(true);
+//        if (isHandshakeDone()) {
+//            this.getTask().emitEvent(new PeerHandshakeSuccessEvent(this, getTask()));
+//        }
+//    }
 
 
     public void metadataHandShakeSent() {
@@ -239,18 +260,6 @@ public class Peer {
     //TODO 是否已连接
 
 
-    public Peer(byte[] fileNodeId, byte[] ipBytes, byte[] portBytes) {
-        this.fileNodeId = fileNodeId;
-        this.ipBytes = ipBytes;
-        this.portBytes = portBytes;
-        this.peerHandler = new PeerHandler(this);
-    }
-
-    public Peer(byte[] fileNodeId, String ip, int port) {
-        this(fileNodeId, NetUtils.parseIpToBytes(ip), NetUtils.parsePortToBytes(port));
-    }
-
-
     public boolean isIpv4() {
         return ipBytes.length == 4;
     }
@@ -259,16 +268,6 @@ public class Peer {
         return ipBytes.length == 16;
     }
 
-
-    public static Peer parse(byte[] nodeData, byte[] infoHashBytes) {
-        //ipv4
-        if (nodeData.length <= 6) {
-            return new Peer(infoHashBytes, Arrays.copyOfRange(nodeData, 0, 4), Arrays.copyOfRange(nodeData, 4, 6));
-        } else {
-            return new Peer(infoHashBytes, Arrays.copyOfRange(nodeData, 0, 16), Arrays.copyOfRange(nodeData, 16, 18));
-
-        }
-    }
 
     public int compareTo(Peer o) {
         //对比ip和port
@@ -329,7 +328,7 @@ public class Peer {
             }
             session.isSendFastMessage.set(true);
         }
-        if (!session.isSendBitFieldMessage.get() && isHandshakeDone()) {
+        if (!session.isSendBitFieldMessage.get() /*&& isHandshakeDone()*/) {
             ByteBuf bitfieldMessage = PeerMessageEncode.createBitfieldMessage(pieceManager);
             log.info("发送至peer:{},bitfield 消息", getIp());
             write(bitfieldMessage);
@@ -467,7 +466,7 @@ public class Peer {
                     .filter(v -> !v.isDropped())
                     //TODO 判断当前是否加密（优先选择当前配置的加密模式的peer
                     .forEach(v -> taskManager.getDhtManager()
-                            .addPeer(new Peer(this.fileNodeId, v.getIpBytes(), v.getPortBytes())));
+                            .addPendingPeer(new PendingPeer(this.fileNodeId, v.getIpBytes(), v.getPortBytes())));
         }
 
     }
@@ -697,7 +696,7 @@ public class Peer {
      */
     public void sendHandshakeMessage() {
         ByteBuf handshake = PeerMessageEncode.createHandshakeMessage(this);
-        this.handShakeSent();
+//        this.handShakeSent();
         writeAndFlush(handshake);
         log.info("发送握手消息到: {}:{}", this.getIp(), this.getPort());
 
@@ -710,7 +709,7 @@ public class Peer {
     }
 
 
-    public void onHandshakeMessage(PeerHandshakeMessageDecode decode) {
+    public void onHandshakeDone(PeerHandshakeMessageDecode decode) {
 
         // 读取协议长度
         if (decode.getProtocolLength() != 19) {
@@ -754,29 +753,29 @@ public class Peer {
         this.setPeerId(decode.getPeerIdBytes());
         this.setPeerExtendedSupportInfo(decode.getExtensionBytes());
         log.info("握手成功! 协议: {}", protocol);
-        if (!this.isHandshakeSent()) {
-            this.sendHandshakeMessage();
-        }
-        this.session.isHandShakeReceived.set(true);
-        if (isHandshakeDone()) {
-            this.getTask().emitEvent(new PeerHandshakeSuccessEvent(this, getTask()));
+//        if (!this.isHandshakeSent()) {
+//            this.sendHandshakeMessage();
+//        }
+//        this.session.isHandShakeReceived.set(true);
+//        if (isHandshakeDone()) {
+//            this.getTask().emitEvent(new PeerHandshakeSuccessEvent(this, getTask()));
 
             this.sendInitMessage();
-        }
+//        }
     }
 
 
     /**
      * 处理握手消息
      */
-    public void onHandshakeMessage(ByteBuf buf) {
+    public void onHandshakeDone(ByteBuf buf) {
 
         log.info("收到握手消息: {}", ByteUtils.bytes2HexString(ByteUtils.byteBuf2Bytes(buf)));
         PeerHandshakeMessageDecode decode = PeerMessageDecode.decodeHandshakeMessage(buf);
         log.info("对方文件infohash : {}", ByteUtils.bytes2HexString(decode.getInfoHashBytes()));
         log.info("对方Peer ID: {}", ByteUtils.bytes2HexString(decode.getPeerIdBytes()));
         log.info("对方地址: {}", this.getIp());
-        this.onHandshakeMessage(decode);
+        this.onHandshakeDone(decode);
 
 
     }

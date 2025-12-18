@@ -4,7 +4,7 @@ import com.google.common.cache.Cache;
 import com.google.common.cache.CacheBuilder;
 import com.torrent4j.dht.config.DHTConfig;
 import com.torrent4j.dht.model.DhtNode;
-import com.torrent4j.dht.model.Peer;
+import com.torrent4j.dht.model.PendingPeer;
 import com.torrent4j.dht.utils.DhtMessageEncoder;
 import com.torrent4j.kad.NodeId;
 import com.torrent4j.kad.RoutingTable;
@@ -67,7 +67,7 @@ public class DhtManager {
     /**
      * 查找到的peer
      */
-    private final Map<String, LinkedBlockingQueue<Peer>> searchedPeers = new ConcurrentHashMap<>();
+    private final Map<String, LinkedBlockingQueue<PendingPeer>> searchedPeers = new ConcurrentHashMap<>();
 
     public DhtManager(TaskManager taskManager) {
         this(NodeId.random().id, taskManager);
@@ -81,7 +81,7 @@ public class DhtManager {
         this.routingTable = new RoutingTable<>(localId, 20);
     }
 
-    public LinkedBlockingQueue<Peer> getFilePeersQueue(String fileInfoHash) {
+    public LinkedBlockingQueue<PendingPeer> getFilePeersQueue(String fileInfoHash) {
         return searchedPeers.computeIfAbsent(fileInfoHash.toUpperCase(), k -> new LinkedBlockingQueue<>());
     }
 
@@ -308,12 +308,10 @@ public class DhtManager {
     }
 
 
-    public void addPeer(Peer peer) {
-        String infoHash = ByteUtils.bytes2HexString(peer.getFileNodeId()).toUpperCase();
-        Task task = taskManager.getTask(infoHash);
-        peer = task.addPeer(peer);
+    public void addPendingPeer(PendingPeer pendingPeer) {
+        String infoHash = ByteUtils.bytes2HexString(pendingPeer.getFileNodeId()).toUpperCase();
         try {
-            this.getFilePeersQueue(infoHash).put(peer);
+            this.getFilePeersQueue(infoHash).put(pendingPeer);
         } catch (Exception e) {
             log.error("添加peer失败: {}", e.getMessage());
 

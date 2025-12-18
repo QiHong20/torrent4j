@@ -1,6 +1,7 @@
 package com.torrent4j.model;
 
 import com.torrent4j.dht.model.Peer;
+import com.torrent4j.dht.model.PendingPeer;
 import com.torrent4j.enums.PiecePriority;
 import com.torrent4j.manager.Task;
 import com.torrent4j.manager.taskevent.TorrentListener;
@@ -34,8 +35,7 @@ public class TorrentHandle {
      * @param port port
      */
     public void addAndConnectPeer(String ip, int port) {
-        Peer peer = new Peer(ByteUtils.hex2Bytes(task.getInfoHash()), ip, port);
-        task.addPeer(peer);
+        PendingPeer peer = new PendingPeer(ByteUtils.hex2Bytes(task.getInfoHash()), ip, port);
         task.connectToPeer(peer);
     }
 

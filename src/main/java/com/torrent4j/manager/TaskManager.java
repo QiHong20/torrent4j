@@ -3,10 +3,12 @@ package com.torrent4j.manager;
 import com.torrent4j.dht.DhtManager;
 import com.torrent4j.dht.model.Peer;
 import com.torrent4j.dht.model.PeerSessionManager;
+import com.torrent4j.dht.model.PendingPeer;
 import com.torrent4j.enums.ConnectionMode;
 import com.torrent4j.manager.event.EventData;
 import com.torrent4j.manager.event.TaskManagerListener;
 import com.torrent4j.manager.taskevent.MetadataReceivedEvent;
+import com.torrent4j.manager.taskevent.PeerHandshakeSuccessEvent;
 import com.torrent4j.model.*;
 import com.torrent4j.netty.handler.UdpTcpGlobalTrafficShapingHandler;
 import com.torrent4j.server.TcpServer;
@@ -39,6 +41,8 @@ public class TaskManager {
     private final TcpServer tcpServer;
     @Getter
     private final UdpServer udpServer;
+
+    private final ConcurrentHashMap<String, PendingPeer> pendingPeers = new ConcurrentHashMap<>();
 
 
     @Getter
@@ -100,6 +104,17 @@ public class TaskManager {
         this.udpServer.start();
         if (startDhtNetwork) {
             this.startDhtNetwork();
+        }
+    }
+
+
+    private PendingPeer getPendingPeer(String fileInfoHash, String ip, int port) {
+        return this.pendingPeers.get(PendingPeer.getMapKey(fileInfoHash, ip, port));
+    }
+
+    private void removePendingPeer(PendingPeer pendingPeer) {
+        if (pendingPeer != null) {
+            this.pendingPeers.remove(PendingPeer.getMapKey(pendingPeer.getInfoHashHex(), pendingPeer.getIp(), pendingPeer.getPort()));
         }
     }
 
@@ -286,23 +301,49 @@ public class TaskManager {
 
         log.info("收到握手消息: {}", ByteUtils.bytes2HexString(ByteUtils.byteBuf2Bytes(buf)));
         PeerHandshakeMessageDecode decode = PeerMessageDecode.decodeHandshakeMessage(buf);
-        log.info("对方文件infohash : {}", ByteUtils.bytes2HexString(decode.getInfoHashBytes()));
+        byte[] infoHashBytes = decode.getInfoHashBytes();
+        String fileInfoHash = ByteUtils.bytes2HexString(infoHashBytes);
+        log.info("对方文件infohash : {}", fileInfoHash);
         log.info("对方Peer ID: {}", ByteUtils.bytes2HexString(decode.getPeerIdBytes()));
         log.info("对方地址: {}:{}", ip, port);
-        //初始化peer
+        //查找task
         Task task = getRunningTask(ByteUtils.bytes2HexString(decode.getInfoHashBytes()));
+        PendingPeer pendingPeer = getPendingPeer(fileInfoHash, ip, port);
         if (task == null) {
+            this.removePendingPeer(pendingPeer);
             log.error("未找到任务");
             if (channel instanceof SocketChannel) {
                 channel.close();
             }
+            throw new RuntimeException("未找到任务");
         }
+        Peer peer = null;
 
-        Peer peer = task.getOrCreatePeer(ip, port);
+        if (pendingPeer == null) {
+            peer = task.getPeer(ip, port);
+            //TODO 没有则直接生成peer并挂载到Task对象中,并且发送握手消息
+            if (peer == null) {
+                peer = Peer.from(infoHashBytes, ip, port);
+            }
+            task.addPeer(peer);
+            peer.sendHandshakeMessage();
+        } else {
+
+            //TODO 存在则生成peer并挂载到Task对象中，并且删除待连接对象
+            peer = task.getPeer(ip, port);
+            if (peer == null) {
+                peer = Peer.from(pendingPeer);
+            }
+            task.addPeer(peer);
+            this.removePendingPeer(pendingPeer);
+
+        }
+        task.emitEvent(new PeerHandshakeSuccessEvent(peer, task));
+
+        //收到握手后初始化会话
         PeerSessionManager.initSession(channel, peer);
-        task.addPeer(peer);
 
-        peer.onHandshakeMessage(decode);
+        peer.onHandshakeDone(decode);
 
         return peer;
 
@@ -331,4 +372,8 @@ public class TaskManager {
 //    // 5. 文件操作
 //    public void setFilePriority(TorrentHandle handle,
 //                                int fileIndex, int priority);
+
+
+    //TODO 定时清理pendingPeer
 }
+

@@ -1,5 +1,7 @@
 package com.torrent4j.utils;
 
+import com.torrent4j.dht.model.Peer;
+import com.torrent4j.dht.model.PendingPeer;
 import io.netty.channel.ChannelHandlerContext;
 import lombok.extern.slf4j.Slf4j;
 
@@ -85,4 +87,6 @@ public class NetUtils {
         return "";
 
     }
+
+
 }
