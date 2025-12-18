@@ -458,7 +458,7 @@ public class PeerMessageEncode {
     /**
      * 创建握手消息
      */
-    public static ByteBuf createHandshakeMessage(Peer peer) {
+    public static ByteBuf createHandshakeMessage(byte[] fileNodeId, byte[] peerId) {
         ByteBuf buf = Unpooled.buffer(68);
 
         // 协议长度 (1字节)
@@ -474,10 +474,12 @@ public class PeerMessageEncode {
         extensionData.release();
 
         // Info hash (20字节)
-        buf.writeBytes(peer.getFileNodeId());
+//        buf.writeBytes(peer.getFileNodeId());
+        buf.writeBytes(fileNodeId);
 
         // Peer ID (20字节) (nodeId
-        buf.writeBytes(peer.getTask().getTaskManager().getDhtManager().getNodeId());
+//        buf.writeBytes(peer.getTask().getTaskManager().getDhtManager().getNodeId());
+        buf.writeBytes(peerId);
         log.info("发送握手消息: {}", ByteUtils.bytes2HexString(ByteUtils.byteBuf2Bytes(buf)));
         return buf;
 

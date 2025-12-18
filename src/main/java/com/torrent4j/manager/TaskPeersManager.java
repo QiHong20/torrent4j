@@ -1,9 +1,7 @@
 package com.torrent4j.manager;
 
 import com.torrent4j.dht.model.Peer;
-import com.torrent4j.dht.model.PeerSessionManager;
 import com.torrent4j.dht.model.PendingPeer;
-import com.torrent4j.manager.taskevent.PeerTcpConnectedEvent;
 import com.torrent4j.server.TcpServer;
 import com.torrent4j.server.UdpServer;
 import io.netty.buffer.ByteBuf;
@@ -73,22 +71,23 @@ public class TaskPeersManager {
         }
 //        task.addPeer(finalPeer);
 
+        task.getTaskManager().addPendingPeer(pendingPeer);
         switch (task.getTaskManager().getConnectionMode()) {
             case TCP -> {
                 //发起tcp连接
                 this.getTcpServer()
                         .connect(pendingPeer.getIp(), pendingPeer.getPort())
                         .addListener((ChannelFuture future) -> {
-//  TODO                         if (future.isSuccess()) {
-//  TODO                             //初始化会话
-//  TODO                             PeerSessionManager.initSession(future.channel(), finalPeer);
-//  TODO                             task.emitEvent(new PeerTcpConnectedEvent(finalPeer, task));
-//  TODO                             log.info("成功连接到peer: {}", finalPeer);
-//  TODO                         } else {
-//  TODO                             //TODO
-//  TODO                             this.peerMap.remove(finalPeer.hashCode());
-//  TODO                             log.info("连接peer失败: {}, 原因: {},now PeerSize={}", finalPeer, future.cause().getMessage(), peerMap.size());
-//  TODO                         }
+                            if (future.isSuccess()) {
+                                //初始化会话
+                                log.info("成功连接到peer: {}", pendingPeer);
+                                //发送握手
+                                task.getTaskManager().sendHandshakeMessage(future.channel(), pendingPeer.getFileNodeId(), task.getTaskManager().getDhtManager().getNodeId(), pendingPeer.getIp(), pendingPeer.getPort());
+
+                            } else {
+                                task.getTaskManager().removePendingPeer(pendingPeer);
+                                log.info("连接peer失败: {}, 原因: {},now PeerSize={}", pendingPeer, future.cause().getMessage(), peerMap.size());
+                            }
                         });
             }
             case UTP -> {

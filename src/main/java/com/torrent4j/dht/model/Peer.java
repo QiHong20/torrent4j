@@ -690,17 +690,7 @@ public class Peer {
         }
     }
 
-    /**
-     * 发送握手信息
-     * <a href="https://www.bittorrent.org/beps/bep_0003.html">参考资料</a>
-     */
-    public void sendHandshakeMessage() {
-        ByteBuf handshake = PeerMessageEncode.createHandshakeMessage(this);
-//        this.handShakeSent();
-        writeAndFlush(handshake);
-        log.info("发送握手消息到: {}:{}", this.getIp(), this.getPort());
 
-    }
 
     private void sendChokeMessage() {
         ByteBuf chokeMessage = PeerMessageEncode.createChokeMessage();
@@ -765,20 +755,7 @@ public class Peer {
     }
 
 
-    /**
-     * 处理握手消息
-     */
-    public void onHandshakeDone(ByteBuf buf) {
 
-        log.info("收到握手消息: {}", ByteUtils.bytes2HexString(ByteUtils.byteBuf2Bytes(buf)));
-        PeerHandshakeMessageDecode decode = PeerMessageDecode.decodeHandshakeMessage(buf);
-        log.info("对方文件infohash : {}", ByteUtils.bytes2HexString(decode.getInfoHashBytes()));
-        log.info("对方Peer ID: {}", ByteUtils.bytes2HexString(decode.getPeerIdBytes()));
-        log.info("对方地址: {}", this.getIp());
-        this.onHandshakeDone(decode);
-
-
-    }
 
 
     /**

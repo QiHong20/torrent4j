@@ -1,7 +1,5 @@
 package com.torrent4j.utils;
 
-import com.torrent4j.dht.model.Peer;
-import com.torrent4j.dht.model.PendingPeer;
 import io.netty.channel.ChannelHandlerContext;
 import lombok.extern.slf4j.Slf4j;
 
@@ -71,14 +69,14 @@ public class NetUtils {
     }
 
     public static int getPort(ChannelHandlerContext ctx) {
-        if (ctx instanceof InetSocketAddress inetSocketAddress) {
+        if (ctx.channel().remoteAddress() instanceof InetSocketAddress inetSocketAddress) {
            return inetSocketAddress.getPort();
         }
         return 0;
     }
 
     public static String getIp(ChannelHandlerContext ctx) {
-        if (ctx instanceof InetSocketAddress inetSocketAddress) {
+        if (ctx.channel().remoteAddress() instanceof InetSocketAddress inetSocketAddress) {
 
 
             return  inetSocketAddress.getAddress().getHostAddress();

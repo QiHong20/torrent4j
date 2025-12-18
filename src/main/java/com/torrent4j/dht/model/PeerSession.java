@@ -143,7 +143,7 @@ public class PeerSession {
             if ((System.currentTimeMillis() - lastLifeTime) > 60 * 1000) {
                 lastLifeTime = System.currentTimeMillis();
                 write(PeerMessageEncode.createKeepAliveMessage());
-                log.debug("发送 peer:{}心跳", peer.getIp());
+                log.debug("发送 peer:{}:{}心跳", peer.getIp(), peer.getPort());
                 isWrite = true;
             }
             PieceManager pieceManager = peer.getPieceManager();

@@ -13,10 +13,13 @@ import com.torrent4j.model.*;
 import com.torrent4j.netty.handler.UdpTcpGlobalTrafficShapingHandler;
 import com.torrent4j.server.TcpServer;
 import com.torrent4j.server.UdpServer;
+import com.torrent4j.server.message.PeerMessage;
 import com.torrent4j.utils.ByteUtils;
 import com.torrent4j.utils.PeerMessageDecode;
+import com.torrent4j.utils.PeerMessageEncode;
 import io.netty.buffer.ByteBuf;
-import io.netty.channel.*;
+import io.netty.channel.Channel;
+import io.netty.channel.MultiThreadIoEventLoopGroup;
 import io.netty.channel.nio.NioIoHandler;
 import io.netty.channel.socket.SocketChannel;
 import io.netty.handler.traffic.GlobalTrafficShapingHandler;
@@ -112,9 +115,15 @@ public class TaskManager {
         return this.pendingPeers.get(PendingPeer.getMapKey(fileInfoHash, ip, port));
     }
 
-    private void removePendingPeer(PendingPeer pendingPeer) {
+    public void removePendingPeer(PendingPeer pendingPeer) {
         if (pendingPeer != null) {
             this.pendingPeers.remove(PendingPeer.getMapKey(pendingPeer.getInfoHashHex(), pendingPeer.getIp(), pendingPeer.getPort()));
+        }
+    }
+
+    public void addPendingPeer(PendingPeer pendingPeer) {
+        if (pendingPeer != null) {
+            this.pendingPeers.put(PendingPeer.getMapKey(pendingPeer.getInfoHashHex(), pendingPeer.getIp(), pendingPeer.getPort()), pendingPeer);
         }
     }
 
@@ -294,6 +303,17 @@ public class TaskManager {
     }
 
     /**
+     * 发送握手信息
+     * <a href="https://www.bittorrent.org/beps/bep_0003.html">参考资料</a>
+     */
+    public void sendHandshakeMessage(Channel channel, byte[] fileNodeId, byte[] peerId, String ip, int port) {
+        ByteBuf handshake = PeerMessageEncode.createHandshakeMessage(fileNodeId, peerId);
+        channel.writeAndFlush(new PeerMessage(null, handshake, channel));
+        log.info("发送握手消息到: {}:{}", ip, port);
+
+    }
+
+    /**
      * 处理握手消息
      *
      */
@@ -326,7 +346,7 @@ public class TaskManager {
                 peer = Peer.from(infoHashBytes, ip, port);
             }
             task.addPeer(peer);
-            peer.sendHandshakeMessage();
+            this.sendHandshakeMessage(channel, task.getInfoHashBytes(), getDhtManager().getNodeId(), ip, port);
         } else {
 
             //TODO 存在则生成peer并挂载到Task对象中，并且删除待连接对象

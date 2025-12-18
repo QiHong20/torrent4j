@@ -21,10 +21,12 @@ public class PendingPeer {
 
     private final byte[] portBytes;
 
+    public String toString() {
+        return String.format("pendingPeer %s:%s,infoHash:%s", getIp(), getPort(), ByteUtils.bytes2HexString(fileNodeId));
+    }
 
 
-
-    public PendingPeer(byte[] ipBytes, byte[] portBytes, byte[] fileNodeId) {
+    public PendingPeer(byte[] fileNodeId, byte[] ipBytes, byte[] portBytes) {
         this.ipBytes = ipBytes;
         this.portBytes = portBytes;
         this.fileNodeId = fileNodeId;

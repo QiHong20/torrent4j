@@ -1,3 +1,4 @@
+import com.torrent4j.enums.ConnectionMode;
 import com.torrent4j.manager.TaskManager;
 import com.torrent4j.model.TorrentHandle;
 import lombok.extern.slf4j.Slf4j;
@@ -34,10 +35,11 @@ public class TcpPeerConnectionManagerTests {
     public void downloadAllFromOnePeerAndTorrentFile() throws InterruptedException {
         TaskManager taskManager = new TaskManager(port, false);
 //        taskManager.setWriteLimit(1024 * 1024);
-        TorrentHandle torrentHandle = taskManager.download(new File("D://111.torrent"), new File("D://testDownloadSelf"));
+        taskManager.setConnectionMode(ConnectionMode.TCP);
+        TorrentHandle torrentHandle = taskManager.download(new File("D://111.torrent"), new File("D://testDownloadSelf1218"));
 //        torrentHandle.addAndConnectPeer("127.0.0.1", 33333);
-//        torrentHandle.addAndConnectPeer("127.0.0.1", port + 1);
-        torrentHandle.addAndConnectPeer("192.168.2.54", 12560);
+        torrentHandle.addAndConnectPeer("127.0.0.1", port + 1);
+//        torrentHandle.addAndConnectPeer("192.168.2.54", 12560);
 
         Thread.sleep(500000);
     }

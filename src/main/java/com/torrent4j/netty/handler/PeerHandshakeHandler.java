@@ -1,7 +1,5 @@
 package com.torrent4j.netty.handler;
 
-import com.torrent4j.dht.model.Peer;
-import com.torrent4j.dht.model.PeerSessionManager;
 import com.torrent4j.server.TcpServer;
 import com.torrent4j.utils.NetUtils;
 import io.netty.buffer.ByteBuf;
@@ -31,14 +29,6 @@ public class PeerHandshakeHandler extends ChannelInboundHandlerAdapter {
      */
     @Override
     public void channelActive(ChannelHandlerContext ctx) throws Exception {
-
-
-        Peer peer = PeerSessionManager.getPeer(ctx.channel());
-        //如果peer不为空并且peer的fileNodeId不为空
-        if (peer != null && peer.getFileNodeId() != null) {
-            //初始化peer
-            peer.sendHandshakeMessage();
-        }
         super.channelActive(ctx);
     }
 
@@ -46,15 +36,9 @@ public class PeerHandshakeHandler extends ChannelInboundHandlerAdapter {
     public void channelRead(ChannelHandlerContext ctx, Object msg) {
         ByteBuf buf = (ByteBuf) msg;
 
-//        Peer peer = PeerSessionManager.getPeer(ctx.channel());
         if (buf.readableBytes() >= 68) {
-            // 处理握手消息
-//            if (peer != null) {
-//                peer.onHandshakeMessage(buf);
-//            } else {
             //通过任务管理器来接收握手消息并初始化peer对象
             tcpServer.getTaskManager().onHandshakeMessage(ctx.channel(), NetUtils.getIp(ctx), NetUtils.getPort(ctx), buf);
-//            }
             this.toMessageHandler(ctx, buf);
         } else {
             // 数据不完整，等待更多数据
