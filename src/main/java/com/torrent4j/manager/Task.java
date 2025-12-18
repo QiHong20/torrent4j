@@ -27,6 +27,31 @@ import java.util.concurrent.atomic.AtomicBoolean;
 @Slf4j
 public class Task {
 
+    public boolean isPaused() {
+        return state == TaskState.PAUSE || state == TaskState.STOP;
+    }
+
+    enum TaskState {
+        /**
+         * 停止
+         */
+        STOP,
+        /**
+         * 暂停
+         */
+        PAUSE,
+        /**
+         * 运行
+         */
+        RUNNING,
+        /**
+         * 做种
+         */
+        SEED;
+    }
+
+    private TaskState state = TaskState.RUNNING;
+
     @Getter
     private final String infoHash;
     /**
@@ -265,8 +290,29 @@ public class Task {
         pieceManager.piecePriority(pieceIndex, priority);
     }
 
-//
-//    public Task(byte[] torrentFileBytes, File savePath) {
-//
-//    }
+    /**
+     * 停止每个 peer 连接（断开所有连接）
+     */
+    public void stop() {
+        this.state=TaskState.STOP;
+        peersConnectionManager.stop();
+    }
+
+
+    /**
+     * 暂停任务（停止所有网络活动，但保持状态）
+     */
+    public void pause() {
+        this.state=TaskState.PAUSE;
+        peersConnectionManager.pause();
+    }
+
+    /**
+     * 恢复任务（恢复所有网络活动）
+     */
+    public void resume() {
+        this.state=TaskState.RUNNING;
+        peersConnectionManager.resume();
+    }
+
 }

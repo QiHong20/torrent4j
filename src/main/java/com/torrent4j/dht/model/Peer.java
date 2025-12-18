@@ -20,6 +20,7 @@ import lombok.extern.slf4j.Slf4j;
 
 import java.nio.charset.StandardCharsets;
 import java.util.*;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 
 @Slf4j
@@ -98,6 +99,8 @@ public class Peer {
      */
     private List<ByteBuf> cachedRequestDataList = new ArrayList<>();
 
+    private AtomicBoolean isPause = new AtomicBoolean(false);
+
 
     public boolean isMetadataHandShakeDone() {
         return this.session.isMetadataHandShakeSent.get() && this.session.isMetadataHandShakeReceived.get();
@@ -115,6 +118,7 @@ public class Peer {
     public boolean isHandshakeSent() {
         return this.session.isHandShakeSent.get();
     }
+
     public boolean isHandshakeReceived() {
         return this.session.isHandShakeReceived.get();
     }
@@ -134,7 +138,6 @@ public class Peer {
             this.getTask().emitEvent(new PeerHandshakeSuccessEvent(this, getTask()));
         }
     }
-
 
 
     public void metadataHandShakeSent() {
@@ -320,7 +323,7 @@ public class Peer {
             }
             session.isSendFastMessage.set(true);
         }
-        if (!session.isSendBitFieldMessage.get()&&isHandshakeDone()) {
+        if (!session.isSendBitFieldMessage.get() && isHandshakeDone()) {
             ByteBuf bitfieldMessage = PeerMessageEncode.createBitfieldMessage(pieceManager);
             log.info("发送至peer:{},bitfield 消息", getIp());
             write(bitfieldMessage);
@@ -328,7 +331,7 @@ public class Peer {
         }
 
         // 自身有数据则unchoke
-        if (this.session.mySessionInfo.getIsChoked() && pieceManager.getDownloadedPieces().get() > 0) {
+        if (this.session.mySessionInfo.getIsChoked() && pieceManager.getDownloadedPieces().get() > 0 && !isPause.get()) {
             log.info("发送 peer:{} unchoke message", getIp());
             write(PeerMessageEncode.createUnchokeMessage());
             this.session.mySessionInfo.setIsChoked(false);
@@ -494,7 +497,7 @@ public class Peer {
      */
     public boolean requestMorePiece() {
 
-        if (!isConnecting()) {
+        if (!isConnecting() || isPause.get()) {
             return false;
         }
 
@@ -647,9 +650,10 @@ public class Peer {
         }
         if (session.getChannel() instanceof SocketChannel) {
             session.getChannel().close();
-        }else if(session.getChannel() instanceof DatagramChannel){
+        } else if (session.getChannel() instanceof DatagramChannel) {
             //
         }
+        //TODO 发送断开连接标志（utp发送fin
         this.session = null;
     }
 
@@ -694,9 +698,15 @@ public class Peer {
         ByteBuf handshake = PeerMessageEncode.createHandshakeMessage(this);
         this.handShakeSent();
         writeAndFlush(handshake);
-        log.info("发送握手消息到: {}:{}", this.getIp(),this.getPort());
+        log.info("发送握手消息到: {}:{}", this.getIp(), this.getPort());
 
     }
+    private void sendChokeMessage() {
+        ByteBuf chokeMessage = PeerMessageEncode.createChokeMessage();
+        writeAndFlush(chokeMessage);
+        log.info("发送choked消息到: {}:{}", this.getIp(), this.getPort());
+    }
+
 
 
     public void onHandshakeMessage(PeerHandshakeMessageDecode decode) {
@@ -773,7 +783,6 @@ public class Peer {
     }
 
 
-
     /**
      * 收到心跳包
      */
@@ -781,12 +790,17 @@ public class Peer {
         this.lifeTime = System.currentTimeMillis();
     }
 
-//    /**
-//     * 连接该节点
-//     */
-//    public void connect() {
-//        if (getChannel() != null && getChannel().isActive()) {
-//            return;
-//        }
-//    }
+    public void pause() {
+        this.isPause.set(true);
+        //发送choked 消息
+        sendChokeMessage();
+
+    }
+
+
+    public void resume() {
+        this.isPause.set(false);
+        sendInitMessage();
+    }
+
 }

@@ -25,6 +25,7 @@ public class PeersConnectionManager {
     private final TcpServer tcpServer;
 
     private final UdpServer udpServer;
+
     @Getter
     private final Task task;
 
@@ -71,9 +72,6 @@ public class PeersConnectionManager {
 
     }
 
-    public void stop() {
-        peerMap.values().forEach(Peer::closeConnection);
-    }
 
 
     /**
@@ -159,5 +157,18 @@ public class PeersConnectionManager {
 
     protected void addPeer(Peer peer) {
         this.peerMap.put(peer.hashCode(), peer);
+    }
+
+    public void pause() {
+        peerMap.values().forEach(Peer::pause);
+    }
+
+
+    public void stop() {
+        peerMap.values().forEach(Peer::closeConnection);
+    }
+
+    public void resume() {
+        peerMap.values().forEach(Peer::resume);
     }
 }

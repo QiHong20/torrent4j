@@ -9,15 +9,14 @@ import com.torrent4j.manager.taskevent.MetadataReceivedEvent;
 import com.torrent4j.model.MetadataInfo;
 import com.torrent4j.model.PeerHandshakeMessageDecode;
 import com.torrent4j.model.TorrentHandle;
+import com.torrent4j.netty.handler.UdpTcpGlobalTrafficShapingHandler;
 import com.torrent4j.server.TcpServer;
 import com.torrent4j.server.UdpServer;
 import com.torrent4j.utils.ByteUtils;
 import com.torrent4j.utils.PeerMessageDecode;
 import io.netty.buffer.ByteBuf;
-import io.netty.buffer.ByteBufHolder;
 import io.netty.channel.*;
 import io.netty.channel.nio.NioIoHandler;
-import io.netty.channel.socket.DatagramPacket;
 import io.netty.channel.socket.SocketChannel;
 import io.netty.handler.traffic.GlobalTrafficShapingHandler;
 import lombok.Data;
@@ -94,7 +93,7 @@ public class TaskManager {
     public TaskManager(int port, boolean startDhtNetwork) {
         this.port = port;
         this.dhtManager = new DhtManager(this);
-        globalTrafficShapingHandler = new UdpGlobalTrafficShapingHandler(new MultiThreadIoEventLoopGroup(NioIoHandler.newFactory()), 0, 0);
+        globalTrafficShapingHandler = new UdpTcpGlobalTrafficShapingHandler(new MultiThreadIoEventLoopGroup(NioIoHandler.newFactory()), 0, 0);
         globalTrafficShapingHandler.trafficCounter().start();
         this.tcpServer = new TcpServer(dhtManager.getNodeId(), port, this);
         this.udpServer = new UdpServer(dhtManager.getNodeId(), port, this);
@@ -132,42 +131,6 @@ public class TaskManager {
 
     public void removeTask(Task task) {
         tasks.remove(task.getInfoHash());
-    }
-
-
-    public static class UdpGlobalTrafficShapingHandler extends GlobalTrafficShapingHandler {
-
-        public UdpGlobalTrafficShapingHandler(ScheduledExecutorService executor, long writeLimit, long readLimit) {
-            super(executor, writeLimit, readLimit);
-        }
-
-        @Override
-        public void write(ChannelHandlerContext ctx, Object msg, ChannelPromise promise) throws Exception {
-            super.write(ctx, msg, promise);
-        }
-
-        @Override
-        public void channelRead(ChannelHandlerContext ctx, Object msg) throws Exception {
-            super.channelRead(ctx, msg);
-        }
-
-        @Override
-        protected long calculateSize(Object msg) {
-            if (msg instanceof DatagramPacket) {
-                return ((DatagramPacket) msg).content().readableBytes();
-            }
-            if (msg instanceof ByteBuf) {
-                return ((ByteBuf) msg).readableBytes();
-            }
-            if (msg instanceof ByteBufHolder) {
-                return ((ByteBufHolder) msg).content().readableBytes();
-            }
-            if (msg instanceof FileRegion) {
-                return ((FileRegion) msg).count();
-            }
-
-            return -1;
-        }
     }
 
 

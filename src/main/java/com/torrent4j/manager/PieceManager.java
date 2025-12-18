@@ -339,6 +339,9 @@ public class PieceManager {
         if (!this.verified.get()) {
             return null;
         }
+        if (task.isPaused()) {
+            return null;
+        }
         //下载首先是选择正在下载中的并且当前peer存在的
         //没有则获取新的piece下载（通过挑选算法
 

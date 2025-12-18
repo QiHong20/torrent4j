@@ -29,8 +29,8 @@ public class TorrentHandle {
     /**
      * 手动添加一个节点
      *
-     * @param ip
-     * @param port
+     * @param ip   ip
+     * @param port port
      */
     public void addAndConnectPeer(String ip, int port) {
         Peer peer = new Peer(ByteUtils.hex2Bytes(task.getInfoHash()), ip, port);
@@ -43,12 +43,11 @@ public class TorrentHandle {
     }
 
 
-
     /**
      * 停止任务
      */
     public void stop() {
-
+        task.stop();
     }
 
     public void removeTask() {
@@ -67,11 +66,11 @@ public class TorrentHandle {
      * 暂停任务（停止所有网络活动，但保持状态）
      */
     public void pause() {
-        //TODO
+        task.pause();
     }
 
     public void resume() {
-        //TODO
+        task.resume();
     }
 
     public void piecePriority(int pieceIndex, int priority) {
