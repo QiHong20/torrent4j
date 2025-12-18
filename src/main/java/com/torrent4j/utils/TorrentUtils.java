@@ -235,7 +235,7 @@ public class TorrentUtils {
                                     waitVerifyPiece.put(verifyUnit);
                                     break;
                                 }
-                                log.debug("正在校验piece:{}的数据", verifyUnit.getPieceIndex());
+//                                log.debug("正在校验piece:{}的数据", verifyUnit.getPieceIndex());
 
                                 if (Arrays.equals(sha1.digest(verifyUnit.getData()), metadataInfo.getPieceSha1(verifyUnit.getPieceIndex()))) {
                                     haveDataPiece.put(verifyUnit.getPieceIndex());

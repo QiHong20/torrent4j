@@ -9,6 +9,7 @@ import lombok.extern.slf4j.Slf4j;
 import java.io.File;
 import java.io.IOException;
 import java.io.RandomAccessFile;
+import java.util.BitSet;
 import java.util.List;
 
 @Slf4j
@@ -40,10 +41,6 @@ public class TorrentFile {
     @Getter
     private final long endOfTorrent;
     /**
-     * 已写字节
-     */
-    private long writtenBytes = 0;
-    /**
      * 下载优先级
      */
     @Setter
@@ -55,6 +52,8 @@ public class TorrentFile {
     @Setter
     @Getter
     private boolean isCompleted=false;
+
+    private BitSet pieces;
 
     private boolean isSingleFile = false;
 
@@ -96,10 +95,11 @@ public class TorrentFile {
 
     /**
      * 写入piece数据
-     *
-     * @param piece
      */
     public void writePieceData(Piece piece, PieceManager pieceManager) throws IOException {
+        if (!piece.isBelongThisFile(this.getIndex())) {
+            return;
+        }
         if (piece.isWrittenThisFile(this.getIndex())) {
             return;
         }
@@ -107,13 +107,7 @@ public class TorrentFile {
 
         MetadataInfo metadataInfo = pieceManager.getMetadataInfo();
 
-
-        // 计算piece的开始字节和结束字节
-        int index = piece.getIndex();
-
-
         long pieceLength = metadataInfo.getPieceLength();
-        int pieceCount = metadataInfo.getPieceCount();
 
         // piece在整个torrent中的开始字节
         long pieceBeginInTotal = piece.getIndex() * pieceLength;
@@ -124,9 +118,7 @@ public class TorrentFile {
             return;
         }
 
-        if (writtenBytes >= this.length) {
-            log.error("文件已写入完毕,异常");
-        }
+
 
         //判断是否是该文件的piece
 
@@ -156,10 +148,17 @@ public class TorrentFile {
         raf.seek(fileSeek);
         raf.write(piece.getData(), pieceOffset, len);
         piece.writtenThisFile(this.index);
-        this.writtenBytes += len;
-        if (this.writtenBytes >= this.length) {
-            raf.close();
-            raf = null;
+
+    }
+
+    public void completeWrite() {
+        if (raf != null) {
+            try {
+                raf.close();
+                raf = null;
+            } catch (IOException e) {
+                log.error("close file error", e);
+            }
         }
     }
 }

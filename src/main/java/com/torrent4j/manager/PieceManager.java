@@ -174,11 +174,6 @@ public class PieceManager {
                     for (TorrentFile file : metadataInfo.getFiles()) {
                         long beginOfTorrent = file.getBeginOfTorrent();
                         long endOfTorrent = file.getEndOfTorrent();
-                        if (file.getPriority() == FilePriority.IGNORE) {
-
-                            continue;
-                        }
-
                         if (currentStart <= endOfTorrent && currentEnd >= beginOfTorrent) {
                             // 有交集的处理逻辑
                             fileIndexArr.add(file.getIndex());
@@ -314,27 +309,35 @@ public class PieceManager {
             return;
 
         }
-        List<Piece> pieces = new ArrayList<>();
-        completedPieces.drainTo(pieces, 100);
+        List<Piece> _completedPieces = new ArrayList<>();
+        completedPieces.drainTo(_completedPieces, 100);
         //将piece批量写入
 
-        files.stream().filter(v -> v.getPriority() != FilePriority.IGNORE)
-                .forEach(file -> pieces
-                        .forEach(piece -> {
-                            try {
-                                file.writePieceData(piece, this);
-                            } catch (Exception e) {
-                                log.error("写入文件失败!", e);
-                            }
-                            if (piece.writtenDone()) {
-                                piece.setIsStore();
-                            }
-                        }));
+        files.stream()
+                .filter(v -> v.getPriority() != FilePriority.IGNORE)
+                .forEach(file -> {
+                    for (Piece piece : _completedPieces) {
+                        try {
+                            file.writePieceData(piece, this);
+                        } catch (Exception e) {
+                            log.error("写入文件失败!", e);
+                        }
+                        if (piece.writtenDone()) {
+                            piece.setIsStore();
+                        }
+                    }
+
+                    //判断文件是否写入完成，写入完成则关闭文件句柄
+                    if (pieces.values().stream().noneMatch(v -> v.isWaitWriteThisFile(file.getIndex()))) {
+                        file.completeWrite();
+                    }
+                });
+
+
         //释放掉已经写入本地的piece
 
 
     }
-
 
 
     public void onBlockReceived(int pieceIndex, int offset, byte[] data) {
@@ -403,7 +406,6 @@ public class PieceManager {
 
         //需要下载的piece
         list.sort(Comparator.comparingInt(v -> v.getPeersHaveAmount().intValue()));
-
 
 
         int index = 0;

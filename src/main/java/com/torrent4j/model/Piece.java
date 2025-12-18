@@ -112,6 +112,10 @@ public class Piece {
     public synchronized void setIsStore() {
         this.isStore.set(true);
         this.data = null;
+
+        for (Integer fileIndex : belongsFileIndexArr) {
+            this.writtenThisFile(fileIndex);
+        }
     }
 
     /**
@@ -218,5 +222,13 @@ public class Piece {
 
     public boolean writtenDone() {
         return writeenFileIndexSet.size() == belongsFileIndexArr.size();
+    }
+
+    public boolean isBelongThisFile(int index) {
+        return belongsFileIndexArr.contains(index);
+    }
+
+    public boolean isWaitWriteThisFile(int index) {
+        return belongsFileIndexArr.contains(index) && !writeenFileIndexSet.contains(index);
     }
 }
