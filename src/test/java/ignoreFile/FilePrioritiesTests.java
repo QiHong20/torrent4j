@@ -20,14 +20,15 @@ public class FilePrioritiesTests {
      * 从一个peer,通过torrentFile下载全部（metadataInfo 、file piece
      */
     @Test
-    public void downloadAllFromOnePeerAndTorrentFile() throws InterruptedException {
+    public void downloadPriority() throws InterruptedException {
         TaskManager taskManager = new TaskManager(port, false);
 //        taskManager.setWriteLimit(1024 * 1024);
 
         MetadataInfo metadataInfo = taskManager.getMetadataInfo(new File("D://testIgnore.torrent"));
         TaskConfig taskConfig = new TaskConfig();
-        taskConfig.setFilePriority(1, FilePriority.FOUR);
-//        taskConfig.setDefaultFilePriority( FilePriority.IGNORE);
+        taskConfig.setFilePriority(0, FilePriority.FOUR);
+
+        taskConfig.setDefaultFilePriority( FilePriority.IGNORE);
 
         TorrentHandle torrentHandle = taskManager.download(
                 metadataInfo,

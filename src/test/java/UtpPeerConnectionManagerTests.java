@@ -1,3 +1,4 @@
+import com.torrent4j.enums.ConnectionMode;
 import com.torrent4j.manager.TaskManager;
 import com.torrent4j.manager.taskevent.PeerHandshakeSuccessEvent;
 import com.torrent4j.manager.taskevent.TorrentDownloadSpeedEvent;
@@ -35,9 +36,9 @@ public class UtpPeerConnectionManagerTests {
      */
     @Test
     public void downloadAllFromOnePeerAndTorrentFile() throws InterruptedException {
-        TaskManager taskManager = new TaskManager(port-1, false);
+        TaskManager taskManager = new TaskManager(port - 1, false);
 //        taskManager.setReadLimit(100 * 1024);
-        taskManager.setConnectionMode(2);
+        taskManager.setConnectionMode(ConnectionMode.UTP);
         TorrentHandle torrentHandle = taskManager.download(new File("D://111.torrent"), new File("D://testDownloadself121702"));
         torrentHandle.addListener(torrentEventData -> {
             if (torrentEventData instanceof PeerHandshakeSuccessEvent peerHandshakeSuccessEvent) {

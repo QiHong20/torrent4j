@@ -1,3 +1,4 @@
+import com.torrent4j.enums.ConnectionMode;
 import com.torrent4j.manager.TaskManager;
 import com.torrent4j.manager.taskevent.PeerHandshakeSuccessEvent;
 import com.torrent4j.manager.taskevent.TorrentDownloadSpeedEvent;
@@ -17,7 +18,7 @@ public class TaskManagerTests {
         TaskManager taskManager = new TaskManager(33337);
         taskManager.downloadRateLimit(1024 * 1024);
         //设置下载协议
-        taskManager.setConnectionMode(2);
+        taskManager.setConnectionMode(ConnectionMode.UTP);
         TorrentHandle torrentHandle = taskManager.download("magnet:?xt=urn:btih:e2467cbf021192c241367b892230dc1e05c0580e&dn=ubuntu-19.10-desktop-amd64.iso&tr=https%3A%2F%2Ftorrent.ubuntu.com%2Fannounce&tr=https%3A%2F%2Fipv6.torrent.ubuntu.com%2Fannounce", new File("D://torrent4j"));
         torrentHandle.addListener(torrentEventData -> {
             if (torrentEventData instanceof PeerHandshakeSuccessEvent peerConnectedEvent) {
