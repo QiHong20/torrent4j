@@ -6,9 +6,7 @@ import com.torrent4j.dht.model.PeerSessionManager;
 import com.torrent4j.manager.event.EventData;
 import com.torrent4j.manager.event.TaskManagerListener;
 import com.torrent4j.manager.taskevent.MetadataReceivedEvent;
-import com.torrent4j.model.MetadataInfo;
-import com.torrent4j.model.PeerHandshakeMessageDecode;
-import com.torrent4j.model.TorrentHandle;
+import com.torrent4j.model.*;
 import com.torrent4j.netty.handler.UdpTcpGlobalTrafficShapingHandler;
 import com.torrent4j.server.TcpServer;
 import com.torrent4j.server.UdpServer;
@@ -19,7 +17,6 @@ import io.netty.channel.*;
 import io.netty.channel.nio.NioIoHandler;
 import io.netty.channel.socket.SocketChannel;
 import io.netty.handler.traffic.GlobalTrafficShapingHandler;
-import lombok.Data;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
@@ -180,17 +177,20 @@ public class TaskManager {
     }
 
     public TorrentHandle download(MetadataInfo metadataInfo, File savePath) {
+        return this.download(metadataInfo, savePath, new TaskConfig());
+    }
+
+
+    public TorrentHandle download(MetadataInfo metadataInfo, File savePath, TaskConfig taskConfig) {
+
+        metadataInfo.setDefaultFilePriority(taskConfig.getDefaultFilePriority());
+        metadataInfo.setFilePriorities(taskConfig.getFilePriorities());
+
         //获取任务infoHash
         Task task = new Task(this, metadataInfo, savePath);
         this.tasks.put(task.getInfoHash().toUpperCase(), task);
         task.start();
         return new TorrentHandle(task);
-    }
-
-
-
-    public TorrentHandle getTorrentHandle(String infoHashHex) {
-        return new TorrentHandle(this.tasks.get(infoHashHex));
     }
 
 
@@ -207,6 +207,10 @@ public class TaskManager {
         this.tasks.put(task.getInfoHash().toUpperCase(), task);
         task.start();
         return new TorrentHandle(task);
+    }
+
+    public TorrentHandle getTorrentHandle(String infoHashHex) {
+        return new TorrentHandle(this.tasks.get(infoHashHex));
     }
 
     /**
@@ -240,11 +244,10 @@ public class TaskManager {
         return this.tasks.get(infoHash.toUpperCase());
     }
 
-
-    @Data
-    public static class FetchMagnetResult {
-        private MetadataInfo metadataInfo;
+    public MetadataInfo getMetadataInfo(File torrentFile) {
+        return new MetadataInfo(torrentFile);
     }
+
 
     /**
      * 获取磁力链接信息

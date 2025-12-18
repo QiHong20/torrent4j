@@ -5,6 +5,7 @@ import com.google.common.cache.CacheLoader;
 import com.google.common.cache.LoadingCache;
 import com.google.common.cache.Weigher;
 import com.torrent4j.dht.model.Peer;
+import com.torrent4j.enums.PiecePriority;
 import com.torrent4j.manager.taskevent.*;
 import com.torrent4j.model.MetadataInfo;
 import com.torrent4j.model.Piece;
@@ -158,15 +159,46 @@ public class PieceManager {
                 this.downloadedPieces = fileVerifyResult.getDownloadedPieces();
                 this.onlyLog(metadataInfo, fileVerifyResult);
 
+                long currentStart = 0;
                 //初始化所有piece
                 for (int i = 0; i < metadataInfo.getPieceCount(); i++) {
-//                    log.debug("初始化第{}个piece状态", i);
-                    Piece piece = new Piece(i, PeerMessageEncode.calculatePieceActualLength(i, metadataInfo.getPieceLength(), metadataInfo.getTotalLength()));
+                    //实际的piece大小
+                    int pieceActualLength = PeerMessageEncode.calculatePieceActualLength(i, metadataInfo.getPieceLength(), metadataInfo.getTotalLength());
+
+                    long currentEnd = currentStart + pieceActualLength;
+                    List<Integer> fileIndexArr = new ArrayList<>();
+
+
+                    PiecePriority piecePriority = PiecePriority.IGNORE;
+                    for (TorrentFile file : metadataInfo.getFiles()) {
+                        if (currentStart <= file.getEndOfTorrent() && currentEnd >= file.getBeginOfTorrent()) {
+                            // 有交集的处理逻辑
+                            fileIndexArr.add(file.getIndex());
+
+                            if (file.getPriority().value > piecePriority.value) {
+                                piecePriority = file.getPriority().getPiecePriority();
+                            }
+
+                        }
+                    }
+                    //piece优先级
+                    Piece piece = new Piece(i, pieceActualLength, fileIndexArr, piecePriority);
+
+                    //已有的piece 修改状态
                     if (havePieces.get(i)) {
                         piece.setIsStore();
                         this.downloadedLength.addAndGet(piece.getLength());
                     }
+                    //不下载的 piece 则直接设置已存储及已下载
+                    if (piece.getPriority() == PiecePriority.IGNORE) {
+                        piece.setIsStore();
+                        this.downloadedLength.addAndGet(piece.getLength());
+                        havePieces.set(piece.getIndex());
+                    }
+
+
                     pieces.put(i, piece);
+                    currentStart = currentEnd;
                 }
 
                 //校验完成
@@ -285,7 +317,8 @@ public class PieceManager {
                 log.error("写入文件失败!", e);
             }
             //表示已经写入并释放内存
-            piece.setIsStore();
+        //TODO 判断什么时候释放
+             piece.setIsStore();
         }));
 
 
@@ -339,7 +372,7 @@ public class PieceManager {
         if (!this.verified.get()) {
             return null;
         }
-        if (task.isPaused()||task.isStopped()) {
+        if (task.isPaused() || task.isStopped()) {
             return null;
         }
         //下载首先是选择正在下载中的并且当前peer存在的
@@ -350,7 +383,6 @@ public class PieceManager {
         List<Piece> list = new ArrayList<>(pieces.values().stream()
                 .filter(v -> !v.isComplete())
                 .filter(Piece::isDownloading)
-
                 .toList());
 
         list.sort(Comparator.comparingDouble(Piece::getCompletedRate).reversed());
@@ -498,10 +530,10 @@ public class PieceManager {
     /**
      * TODO 优先级完善
      *
-     * @param pieceIndex
-     * @param priority
+     * @param pieceIndex pieceIndex
+     * @param priority   优先级
      */
-    public void piecePriority(int pieceIndex, int priority) {
+    public void piecePriority(int pieceIndex, PiecePriority priority) {
         Piece piece = pieces.get(pieceIndex);
         piece.setPriority(priority);
     }

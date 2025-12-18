@@ -1,6 +1,7 @@
 package com.torrent4j.manager;
 
 import com.torrent4j.dht.model.Peer;
+import com.torrent4j.enums.PiecePriority;
 import com.torrent4j.enums.TaskState;
 import com.torrent4j.manager.taskevent.TorrentDownloadSpeedEvent;
 import com.torrent4j.manager.taskevent.TorrentEventData;
@@ -278,7 +279,7 @@ public class Task {
         return isValid.get();
     }
 
-    public void piecePriority(int pieceIndex, int priority) {
+    public void piecePriority(int pieceIndex, PiecePriority priority) {
         pieceManager.piecePriority(pieceIndex, priority);
     }
 

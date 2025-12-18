@@ -1,11 +1,10 @@
 package com.torrent4j.model;
 
+import com.torrent4j.enums.PiecePriority;
 import lombok.Getter;
 import lombok.Setter;
 
-import java.util.Arrays;
-import java.util.BitSet;
-import java.util.Map;
+import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -27,6 +26,10 @@ public class Piece {
      */
     @Getter
     private byte[] data;
+    /**
+     * 所属的文件index
+     */
+    private final List<Integer> belongsFileIndexArr;
 
     /**
      * 是否已经存储
@@ -35,8 +38,8 @@ public class Piece {
 
     /**
      * 存在于当前peers列表的数量 （所有peer的bitfield 的当前piece的累计
-     *  peer断开连接回调 -1
-     *  peer have 回调 +1
+     * peer断开连接回调 -1
+     * peer have 回调 +1
      */
     @Getter
     private final AtomicInteger peersHaveAmount = new AtomicInteger(0);
@@ -47,7 +50,7 @@ public class Piece {
      */
     @Getter
     @Setter
-    private int priority = 5;
+    private PiecePriority priority = PiecePriority.FIVE;
     /**
      * 当前pieceLength
      */
@@ -78,10 +81,19 @@ public class Piece {
      */
     private final Map<Integer, Integer> blockRequestedMap = new ConcurrentHashMap<>();
 
-    public Piece(int index, int length) {
+    /**
+     * 是否属于该文件
+     */
+    public boolean isThisFile(int fileIndex) {
+        return belongsFileIndexArr.contains(fileIndex);
+    }
+
+    public Piece(int index, int length, List<Integer> belongsFileIndexArr, PiecePriority piecePriority) {
         this.index = index;
         this.data = null;
         this.length = length;
+        this.belongsFileIndexArr = belongsFileIndexArr;
+        this.priority = piecePriority;
         this.receivedBlocks = new BitSet(getBlockAmount(length));
     }
 
@@ -99,6 +111,7 @@ public class Piece {
         this.isStore.set(true);
         this.data = null;
     }
+
     /**
      * 获取一个下载的块索引
      */

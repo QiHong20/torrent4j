@@ -1,5 +1,6 @@
 package com.torrent4j.model;
 
+import com.torrent4j.enums.FilePriority;
 import com.torrent4j.utils.BEncodeParser;
 import com.torrent4j.utils.ByteUtils;
 import com.torrent4j.utils.TorrentUtils;
@@ -13,10 +14,7 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.Collections;
-import java.util.List;
+import java.util.*;
 
 @Slf4j
 public class MetadataInfo {
@@ -106,7 +104,7 @@ public class MetadataInfo {
                 // 单文件模式
                 this.isSingleFile = true;
                 this.totalLength = BEncodeParser.getLong(this.metadata, "length");
-                this.files = Collections.singletonList(new TorrentFile(this.name, this.totalLength, 0));
+                this.files = Collections.singletonList(new TorrentFile(0, this.name, this.totalLength, 0));
             } else {
                 // 多文件模式
                 this.isSingleFile = false;
@@ -146,7 +144,7 @@ public class MetadataInfo {
                     // 单文件模式
                     this.isSingleFile = true;
                     this.totalLength = BEncodeParser.getLong(info, "length");
-                    this.files = Collections.singletonList(new TorrentFile(name, totalLength, 0));
+                    this.files = Collections.singletonList(new TorrentFile(0, name, totalLength, 0));
                 } else {
                     // 多文件模式
                     this.isSingleFile = false;
@@ -183,6 +181,7 @@ public class MetadataInfo {
         List<BEncodeElement> filesData = BEncodeParser.getList(info, "files");
 
         long begin = 0;
+        int index = 0;
         for (BEncodeElement fileData : filesData) {
             if (fileData instanceof DictBEncodeElement fileDataDict) {
                 long length = BEncodeParser.getLong(fileDataDict, "length");
@@ -194,7 +193,7 @@ public class MetadataInfo {
                         throw new RuntimeException("未解析出来");
                     }
                 }).toList();
-                fileList.add(new TorrentFile(path2, length, begin));
+                fileList.add(new TorrentFile(index++, path2, length, begin));
                 begin += length;
             }
 
@@ -238,5 +237,17 @@ public class MetadataInfo {
 
     public String getFilePath(int fileIndex) {
         return this.files.get(fileIndex).getFullPath();
+    }
+
+    public void setFilePriorities(Map<Integer, FilePriority> filePrioritieMap) {
+        for (Integer index : filePrioritieMap.keySet()) {
+            files.get(index).setPriority(filePrioritieMap.get(index));
+        }
+    }
+
+    public void setDefaultFilePriority(FilePriority defaultFilePriority) {
+        for (TorrentFile file : files) {
+            file.setPriority(defaultFilePriority);
+        }
     }
 }

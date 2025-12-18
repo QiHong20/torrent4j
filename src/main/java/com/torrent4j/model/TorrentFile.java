@@ -1,8 +1,10 @@
 package com.torrent4j.model;
 
+import com.torrent4j.enums.FilePriority;
 import com.torrent4j.manager.PieceManager;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
 
 import java.io.File;
@@ -10,47 +12,58 @@ import java.io.IOException;
 import java.io.RandomAccessFile;
 import java.util.List;
 
-@NoArgsConstructor
 @Slf4j
 public class TorrentFile {
+
+    @Getter
+    private final int index;
     /**
      * 文件路径
      */
-    public List<String> path;
+    private List<String> path;
     /**
      * 文件大小
      */
     @Getter
-    public long length;
+    private long length;
     /**
      * 文件名
      */
-    public String name;
+    private String name;
     /**
      * 开始的字节(在整个torrent中的定位
      */
     @Getter
-    private long beginOfTorrent;
+    private final long beginOfTorrent;
     /**
      * 结束的字节(整个torrent中的定位
      */
     @Getter
-    private long endOfTorrent;
-
-    private long writedBytes = 0;
+    private final long endOfTorrent;
+    /**
+     * 已写字节
+     */
+    private long writtenBytes = 0;
+    /**
+     * 下载优先级
+     */
+    @Setter
+    @Getter
+    private FilePriority priority = FilePriority.TWO;
 
     @Getter
     private RandomAccessFile raf;
 
     private boolean isSingleFile = false;
 
-    public TorrentFile(String name, long length, long beginOfTorrent) {
+    public TorrentFile(int index,String name, long length, long beginOfTorrent) {
 
-        this(List.of(name), length, beginOfTorrent);
+        this(index,List.of(name), length, beginOfTorrent);
         this.isSingleFile = true;
     }
 
-    public TorrentFile(List<String> path, long length, long beginOfTorrent) {
+    public TorrentFile(int index,List<String> path, long length, long beginOfTorrent) {
+        this.index = index;
         this.path = path;
         this.length = length;
         this.name = path.isEmpty() ? "" : path.get(path.size() - 1);
@@ -105,7 +118,7 @@ public class TorrentFile {
             return;
         }
 
-        if (writedBytes >= this.length) {
+        if (writtenBytes >= this.length) {
             log.error("文件已写入完毕,异常");
         }
 
@@ -136,8 +149,8 @@ public class TorrentFile {
         int len = (int) (Math.min(this.endOfTorrent, pieceEndInTotal) - Math.max(pieceBeginInTotal, this.beginOfTorrent));
         raf.seek(fileSeek);
         raf.write(piece.getData(), pieceOffset, len);
-        this.writedBytes += len;
-        if (this.writedBytes >= this.length) {
+        this.writtenBytes += len;
+        if (this.writtenBytes >= this.length) {
             raf.close();
             raf = null;
         }

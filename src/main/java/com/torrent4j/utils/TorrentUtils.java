@@ -196,7 +196,7 @@ public class TorrentUtils {
 
 
             int pieceLength = metadataInfo.getPieceLength();
-            int threadSize = 50 / (pieceLength / 1024 / 1024);
+            int threadSize = pieceLength / 1024/20;
 
             long start = System.currentTimeMillis();
             CountDownLatch countDownLatch = new CountDownLatch(threadSize + 1);

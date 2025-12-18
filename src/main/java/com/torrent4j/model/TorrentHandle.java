@@ -1,6 +1,7 @@
 package com.torrent4j.model;
 
 import com.torrent4j.dht.model.Peer;
+import com.torrent4j.enums.PiecePriority;
 import com.torrent4j.manager.Task;
 import com.torrent4j.manager.taskevent.TorrentListener;
 import com.torrent4j.utils.ByteUtils;
@@ -73,7 +74,7 @@ public class TorrentHandle {
         task.resume();
     }
 
-    public void piecePriority(int pieceIndex, int priority) {
+    public void piecePriority(int pieceIndex, PiecePriority priority) {
         task.piecePriority(pieceIndex, priority);
     }
 
