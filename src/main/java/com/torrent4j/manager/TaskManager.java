@@ -137,16 +137,18 @@ public class TaskManager {
     /**
      * 设置上传限速
      *
-     * @param bytes
+     * @param bytes 上传限速单位字节
      */
-    public void downloadRateLimit(long bytes) {
+    public void uploadRateLimit(long bytes) {
         this.globalTrafficShapingHandler.setWriteLimit(bytes);
-//        this.getUdpGlobalTrafficShapingHandler().setWriteLimit(bytes);
     }
 
-    public void uploadRateLimit(long bytes) {
+    /**
+     * 设置下载限速
+     * @param bytes 下载限速单位字节
+     */
+    public void downloadRateLimit(long bytes) {
         this.globalTrafficShapingHandler.setReadLimit(bytes);
-//        this.getUdpGlobalTrafficShapingHandler().setReadLimit(bytes);
     }
 
 
