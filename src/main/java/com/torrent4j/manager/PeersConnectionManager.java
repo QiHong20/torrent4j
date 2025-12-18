@@ -21,11 +21,6 @@ import java.util.function.Predicate;
 @Slf4j
 public class PeersConnectionManager {
 
-
-    private final TcpServer tcpServer;
-
-    private final UdpServer udpServer;
-
     @Getter
     private final Task task;
 
@@ -61,10 +56,8 @@ public class PeersConnectionManager {
     /**
      *
      */
-    protected PeersConnectionManager(Task task, TcpServer tcpServer, UdpServer udpServer) {
+    protected PeersConnectionManager(Task task) {
         this.task = task;
-        this.tcpServer = tcpServer;
-        this.udpServer = udpServer;
 
     }
 
@@ -72,6 +65,14 @@ public class PeersConnectionManager {
 
     }
 
+
+    public TcpServer getTcpServer() {
+        return task.getTaskManager().getTcpServer();
+    }
+
+    public UdpServer getUdpServer() {
+        return task.getTaskManager().getUdpServer();
+    }
 
     /**
      * 连接 peer <br>
@@ -89,8 +90,8 @@ public class PeersConnectionManager {
         Peer finalPeer = peer;
         switch (task.getTaskManager().getConnectionMode()) {
             case TCP -> {
-
-                tcpServer.getConnectBootstrap().connect(peer.getIp(), peer.getPort())
+                this.getTcpServer()
+                        .connect(peer.getIp(), peer.getPort())
                         .addListener((ChannelFuture future) -> {
                             if (future.isSuccess()) {
                                 //初始化会话
@@ -98,7 +99,7 @@ public class PeersConnectionManager {
                                 task.emitEvent(new PeerTcpConnectedEvent(finalPeer, task));
                                 log.info("成功连接到peer: {}", finalPeer);
                             } else {
-                                //TODO1
+                                //TODO
                                 this.peerMap.remove(finalPeer.hashCode());
                                 log.info("连接peer失败: {}, 原因: {},now PeerSize={}", finalPeer, future.cause().getMessage(), peerMap.size());
                             }
@@ -106,7 +107,7 @@ public class PeersConnectionManager {
             }
             case UTP -> {
                 //初始化会话
-                peer.initSession(udpServer.getChannel());
+                peer.initSession(this.getUdpServer().getChannel());
                 peer.sendHandshakeMessage();
             }
 

@@ -1,5 +1,6 @@
 package com.torrent4j.server;
 
+import com.torrent4j.manager.Task;
 import com.torrent4j.manager.TaskManager;
 import com.torrent4j.netty.handler.PeerHandshakeHandler;
 import io.netty.bootstrap.Bootstrap;
@@ -28,9 +29,7 @@ public class TcpServer {
     //当前节点的PeerID（自身
     private final byte[] peerId;
     private final int port;
-    @Getter
     private final Bootstrap connectBootstrap = new Bootstrap();
-
 
     @Getter
     private final TaskManager taskManager;
@@ -120,4 +119,7 @@ public class TcpServer {
     }
 
 
+    public ChannelFuture connect(String ip, Integer port) {
+        return connectBootstrap.connect(ip, port);
+    }
 }

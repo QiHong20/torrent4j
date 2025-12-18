@@ -1,5 +1,6 @@
 package com.torrent4j.dht.model;
 
+import com.torrent4j.enums.ConnectionMode;
 import com.torrent4j.enums.PeerMessageTypeEnum;
 import com.torrent4j.handler.PeerHandler;
 import com.torrent4j.manager.MetadataPieceManager;
@@ -46,6 +47,13 @@ public class Peer {
      */
     @Getter
     private final AtomicLong uploaded = new AtomicLong(0);
+
+    /**
+     * 当前该peer的连接模式
+     */
+    @Getter
+    @Setter
+    private ConnectionMode connectionMode;
 
 
     /**
