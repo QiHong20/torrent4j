@@ -1,6 +1,7 @@
 package com.torrent4j.manager;
 
 import com.torrent4j.dht.model.Peer;
+import com.torrent4j.enums.ConnectionMode;
 import com.torrent4j.enums.PiecePriority;
 import com.torrent4j.enums.TaskState;
 import com.torrent4j.manager.taskevent.TorrentDownloadSpeedEvent;
@@ -61,12 +62,10 @@ public class Task {
 
     /**
      * 连接模式
-     * 1 tcp 2 utp 3 tcp+utp
-     * TODO 连接模式跟着task
      */
     @Setter
     @Getter
-    private int connectionMode = 1;
+    private ConnectionMode connectionMode = ConnectionMode.TCP_UTP;
 
     //TODO 失效情况
     private AtomicBoolean isValid = new AtomicBoolean(true);
@@ -284,7 +283,7 @@ public class Task {
     }
 
     public void start() {
-        state=TaskState.RUNNING;
+        state = TaskState.RUNNING;
         startFindPeer();
     }
 
@@ -292,7 +291,7 @@ public class Task {
      * 停止每个 peer 连接（断开所有连接）
      */
     public void stop() {
-        this.state=TaskState.STOP;
+        this.state = TaskState.STOP;
         peersConnectionManager.stop();
     }
 
@@ -301,7 +300,7 @@ public class Task {
      * 暂停任务（停止所有网络活动，但保持状态）
      */
     public void pause() {
-        this.state=TaskState.PAUSE;
+        this.state = TaskState.PAUSE;
         peersConnectionManager.pause();
     }
 
@@ -309,12 +308,14 @@ public class Task {
      * 恢复任务（恢复所有网络活动）
      */
     public void resume() {
-        this.state=TaskState.RUNNING;
+        this.state = TaskState.RUNNING;
         peersConnectionManager.resume();
     }
+
     public boolean isPaused() {
-        return state == TaskState.PAUSE ;
+        return state == TaskState.PAUSE;
     }
+
     public boolean isStopped() {
         return state == TaskState.STOP;
     }

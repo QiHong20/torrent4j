@@ -73,7 +73,6 @@ public class PeersConnectionManager {
     }
 
 
-
     /**
      * 连接 peer <br>
      * 判断是否要连接
@@ -89,7 +88,7 @@ public class PeersConnectionManager {
         }
         Peer finalPeer = peer;
         switch (task.getTaskManager().getConnectionMode()) {
-            case 1 -> {
+            case TCP -> {
 
                 tcpServer.getConnectBootstrap().connect(peer.getIp(), peer.getPort())
                         .addListener((ChannelFuture future) -> {
@@ -105,26 +104,15 @@ public class PeersConnectionManager {
                             }
                         });
             }
-            case 2 -> {
-
-//                udpServer.getChannel().connect(peer.getIp(), peer.getPort())
-//                        .addListener((ChannelFuture future) -> {
-//                            if (future.isSuccess()) {
-//                                //初始化会话
-//                                PeerSessionManager.initSession(future.channel(), finalPeer);
-//                                task.emitEvent(new PeerTcpConnectedEvent(finalPeer, task));
-//                                log.info("成功连接到peer: {}", finalPeer);
-//                            } else {
-//
-//                            }
-//                        });
+            case UTP -> {
                 //初始化会话
                 peer.initSession(udpServer.getChannel());
                 peer.sendHandshakeMessage();
             }
 
-            case 3 -> {
+            case TCP_UTP -> {
                 //TODO tcp+UDP 混合模式
+                //先尝试utp，然后再尝试tcp
 
             }
 

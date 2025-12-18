@@ -3,6 +3,7 @@ package com.torrent4j.manager;
 import com.torrent4j.dht.DhtManager;
 import com.torrent4j.dht.model.Peer;
 import com.torrent4j.dht.model.PeerSessionManager;
+import com.torrent4j.enums.ConnectionMode;
 import com.torrent4j.manager.event.EventData;
 import com.torrent4j.manager.event.TaskManagerListener;
 import com.torrent4j.manager.taskevent.MetadataReceivedEvent;
@@ -45,11 +46,10 @@ public class TaskManager {
 
     /**
      * 连接模式
-     * 1 tcp 2 utp 3 tcp+utp
      */
     @Setter
     @Getter
-    private int connectionMode = 1;
+    private ConnectionMode connectionMode = ConnectionMode.TCP_UTP;
     /**
      * DHT实例
      */
