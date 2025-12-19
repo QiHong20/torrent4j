@@ -16,6 +16,7 @@ import com.torrent4j.server.UdpServer;
 import com.torrent4j.server.message.PeerHandshakeMessage;
 import com.torrent4j.server.message.PeerMessage;
 import com.torrent4j.utils.ByteUtils;
+import com.torrent4j.utils.NettyUtils;
 import com.torrent4j.utils.PeerMessageDecode;
 import com.torrent4j.utils.PeerMessageEncode;
 import io.netty.buffer.ByteBuf;
@@ -319,7 +320,6 @@ public class TaskManager {
      *
      */
     public Peer onHandshakeMessage(Channel channel, String ip, int port, ByteBuf buf) {
-
         log.info("收到握手消息: {}", ByteUtils.bytes2HexString(ByteUtils.byteBuf2Bytes(buf)));
         PeerHandshakeMessageDecode decode = PeerMessageDecode.decodeHandshakeMessage(buf);
         byte[] infoHashBytes = decode.getInfoHashBytes();

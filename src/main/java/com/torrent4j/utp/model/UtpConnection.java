@@ -1,8 +1,6 @@
 package com.torrent4j.utp.model;
 
-import com.torrent4j.dht.model.Peer;
 import com.torrent4j.manager.TaskManager;
-import com.torrent4j.server.message.PeerMessage;
 import com.torrent4j.server.message.UtpMessage;
 import io.netty.buffer.ByteBuf;
 import io.netty.channel.Channel;
@@ -34,9 +32,6 @@ public class UtpConnection {
 
     private volatile State state = State.CONNECTING;
 
-    private volatile short expectedSeqNr = 0; // 期望接收的下一个序列号
-    private volatile long lastActivityTime = System.currentTimeMillis(); // 最后活动时间
-
 
     /**
      * 下一个序列号
@@ -61,8 +56,6 @@ public class UtpConnection {
      */
     private final Map<Short, UtpPacket> cacheReceivedUtpPacket = new ConcurrentHashMap<>(); // seqNr → 数据
 
-    private long rtt = 100;      // 往返时间（默认 100ms，动态调整）
-    private long rto = 300;      // 重传超时时间（默认 3*RTT）
 
     // 流量控制
     private static final int DEFAULT_WINDOW_SIZE = 1048576; // 默认接收窗口大小（64KB）
@@ -119,11 +112,9 @@ public class UtpConnection {
                         write(synPacket);
                     }
                     else if (state == State.CS_CONNECTED) {
+                        // 重发消息
                         checkSendData();
                     }
-
-
-                    //TODO 重发消息
                 } catch (InterruptedException e) {
 
                 }
@@ -181,9 +172,6 @@ public class UtpConnection {
 
     }
 
-    public static void main(String[] args) {
-        System.out.printf(String.valueOf(0xffff));
-    }
 
     private boolean canSendData(int length) {
         // 当前窗口是否还能发送

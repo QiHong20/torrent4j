@@ -1,5 +1,6 @@
 package com.torrent4j.utp.manager;
 
+import com.torrent4j.enums.ConnectionMode;
 import com.torrent4j.manager.TaskManager;
 import com.torrent4j.utils.NetUtils;
 import com.torrent4j.utp.model.UtpConnection;
@@ -103,9 +104,13 @@ public class UtpConnectionManager {
     /**
      * 一般是发送端调用
      */
-    public UtpConnection getSendUtpConnectionOrGenerate(String ip, int port) {
+    public UtpConnection getClientUtpConnectionOrGenerate(String ip, int port) {
         UtpConnection utpConnection = activeConnections.get(connectId(ip, port));
         if (utpConnection == null) {
+            //判断是否支持utp
+            if (taskManager.getConnectionMode() == ConnectionMode.TCP) {
+                throw new RuntimeException("不支持utp");
+            }
             return getNewUtpConnection(ip, port);
         }
         return utpConnection;
@@ -114,9 +119,14 @@ public class UtpConnectionManager {
     /**
      * 接收端调用
      */
-    public UtpConnection getReceivedUtpConnectionOrGenerate(Short connectionId, String ip, int port) {
+    public UtpConnection getServerUtpConnectionOrGenerate(Short connectionId, String ip, int port) {
         UtpConnection utpConnection = activeConnections.get(connectId(ip, port));
         if (utpConnection == null) {
+            //判断是否支持utp
+            if (taskManager.getConnectionMode() == ConnectionMode.TCP) {
+                throw new RuntimeException("不支持utp");
+            }
+
             return getNewUtpConnection(connectionId, ip, port);
         }
         return utpConnection;

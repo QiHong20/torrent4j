@@ -1,5 +1,6 @@
 package com.torrent4j.netty.handler;
 
+import com.torrent4j.enums.ConnectionMode;
 import com.torrent4j.server.TcpServer;
 import com.torrent4j.utils.NetUtils;
 import io.netty.buffer.ByteBuf;
@@ -34,6 +35,11 @@ public class PeerHandshakeHandler extends ChannelInboundHandlerAdapter {
 
     @Override
     public void channelRead(ChannelHandlerContext ctx, Object msg) {
+        if (tcpServer.getTaskManager().getConnectionMode() == ConnectionMode.UTP) {
+            ctx.close();
+            return;
+        }
+
         ByteBuf buf = (ByteBuf) msg;
 
         if (buf.readableBytes() >= 68) {

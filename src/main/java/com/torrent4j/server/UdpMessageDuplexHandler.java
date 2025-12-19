@@ -78,12 +78,12 @@ public class UdpMessageDuplexHandler extends ChannelDuplexHandler {
             }
             else if (msg instanceof PeerHandshakeMessage peerHandshakeMessage) {
                 UtpConnection utpConnection = taskManager.getUdpServer().getUtpConnectionManager()
-                        .getSendUtpConnectionOrGenerate(peerHandshakeMessage.getIp(), peerHandshakeMessage.getPort());
+                        .getClientUtpConnectionOrGenerate(peerHandshakeMessage.getIp(), peerHandshakeMessage.getPort());
                 utpConnection.write(peerHandshakeMessage.getBuf());
             }
             //PeerMessage peer消息，转换成utp消息发送
             else if (msg instanceof PeerMessage peerMessage) {
-                UtpConnection utpConnection = taskManager.getUdpServer().getUtpConnectionManager().getSendUtpConnectionOrGenerate(peerMessage.getPeer().getIp(), peerMessage.getPeer().getPort());
+                UtpConnection utpConnection = taskManager.getUdpServer().getUtpConnectionManager().getClientUtpConnectionOrGenerate(peerMessage.getPeer().getIp(), peerMessage.getPeer().getPort());
                 utpConnection.write(peerMessage.getBuf());
             } else {
                 log.error("异常的情况");
