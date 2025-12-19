@@ -4,6 +4,7 @@ import com.torrent4j.utils.ByteUtils;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
 import lombok.Data;
+import lombok.extern.slf4j.Slf4j;
 
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -12,6 +13,7 @@ import java.util.concurrent.atomic.AtomicInteger;
  * <a href="https://www.bittorrent.org/beps/bep_0029.html">参考资料</a>
  */
 @Data
+@Slf4j
 public class UtpPacket {
     /**
      * 类型 4bit
@@ -182,14 +184,5 @@ public class UtpPacket {
     }
 
 
-    public static void main(String[] args) {
-        System.out.println("原始微秒时间戳：" + (int) (System.nanoTime() / 1000 & 0x0000ffffffffL));
-        System.out.println("原始微秒时间戳：" + (int) (System.nanoTime() / 1000 & 0x0000ffffffffL));
-        System.out.println("原始微秒时间戳：" + (int) (System.nanoTime() / 1000 & 0x0000ffffffffL));
-        System.out.println("原始微秒时间戳：" + (int) (System.nanoTime() / 1000 & 0x0000ffffffffL));
-        System.out.println("原始微秒时间戳：" + (int) (System.nanoTime() / 1000 & 0x0000ffffffffL));
-        System.out.println("原始微秒时间戳：" + (int) (System.nanoTime() / 1000 & 0x0000ffffffffL));
 
-
-    }
 }

@@ -329,7 +329,7 @@ public class TaskManager {
      *
      */
     public Peer onHandshakeMessage(Channel channel, String ip, int port, ByteBuf buf) {
-        log.info("收到握手消息: {}", ByteUtils.bytes2HexString(ByteUtils.byteBuf2Bytes(buf)));
+        log.info("收到握手消息: {}", ByteUtils.bytes2HexString(ByteUtils.copyByteBuf2Bytes(buf)));
         PeerHandshakeMessageDecode decode = PeerMessageDecode.decodeHandshakeMessage(buf);
         byte[] infoHashBytes = decode.getInfoHashBytes();
         String fileInfoHash = ByteUtils.bytes2HexString(infoHashBytes);

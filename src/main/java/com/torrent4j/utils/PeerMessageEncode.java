@@ -100,7 +100,7 @@ public class PeerMessageEncode {
 
             // 发送请求
             log.info("创建 Metadata 分片{}请求 | utMetadata={} | pieceIndex={} | Bencode={} | hex ={}", pieceIndex, utMetadata, pieceIndex, new String(requestBody),
-                    ByteUtils.bytes2HexString(ByteUtils.byteBuf2Bytes(buf))
+                    ByteUtils.bytes2HexString(ByteUtils.copyByteBuf2Bytes(buf))
 
             );
             return buf;
@@ -480,7 +480,7 @@ public class PeerMessageEncode {
         // Peer ID (20字节) (nodeId
 //        buf.writeBytes(peer.getTask().getTaskManager().getDhtManager().getNodeId());
         buf.writeBytes(peerId);
-        log.info("发送握手消息: {}", ByteUtils.bytes2HexString(ByteUtils.byteBuf2Bytes(buf)));
+        log.info("发送握手消息: {}", ByteUtils.bytes2HexString(ByteUtils.copyByteBuf2Bytes(buf)));
         return buf;
 
     }

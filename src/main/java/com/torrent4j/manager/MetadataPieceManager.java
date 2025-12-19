@@ -164,7 +164,7 @@ public class MetadataPieceManager {
                 ByteBuf buf = Unpooled.buffer(5);
                 values.forEach(v -> buf.writeBytes(v.getPieceData()));
 
-                byte[] bytes = ByteUtils.byteBuf2Bytes(buf);
+                byte[] bytes = ByteUtils.copyByteBuf2Bytes(buf);
 
                 task.setMetadataInfo( MetadataInfo.getMetadataInfo(bytes));
                 peer.getPieceManager().init();

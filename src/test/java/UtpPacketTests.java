@@ -1,7 +1,9 @@
 import com.torrent4j.utils.ByteUtils;
 import com.torrent4j.utp.model.UtpPacket;
+import lombok.extern.slf4j.Slf4j;
 import org.junit.jupiter.api.Test;
 
+@Slf4j
 public class UtpPacketTests {
 
     @Test
@@ -12,7 +14,7 @@ public class UtpPacketTests {
 
         UtpPacket packet = UtpPacket.decode(bytes);
 
-        System.out.println(packet);
+        log.info(packet.toString());
 
     }
 
@@ -24,7 +26,7 @@ public class UtpPacketTests {
 
         UtpPacket packet = UtpPacket.decode(bytes);
 
-        System.out.println(packet);
+        log.info(packet.toString());
 
     }
 
@@ -36,16 +38,11 @@ public class UtpPacketTests {
 
         UtpPacket packet = UtpPacket.decode(bytes);
 
-        System.out.println(packet);
+        log.info(packet.toString());
 
     }
 
-    public static void main(String[] args) throws InterruptedException {
 
-        for (short i = 0; i < 65536; i++) {
-            System.out.println(String.valueOf(i));
-        }
-    }
     @Test
     public void decodeState2() {
         String hex = "210047354732b8bb642c902d0010000005cef827";
@@ -54,7 +51,7 @@ public class UtpPacketTests {
 
         UtpPacket packet = UtpPacket.decode(bytes);
 
-        System.out.println(packet);
+        log.info(packet.toString());
 
     }
 
@@ -66,7 +63,7 @@ public class UtpPacketTests {
 
         UtpPacket packet = UtpPacket.decode(bytes);
 
-        System.out.println(packet);
+        log.info(packet.toString());
 
     }
 

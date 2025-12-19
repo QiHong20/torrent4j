@@ -4,15 +4,17 @@ import com.torrent4j.kad.KBucket;
 import com.torrent4j.kad.KadNode;
 import com.torrent4j.kad.NodeId;
 import com.torrent4j.kad.RoutingTable;
+import lombok.extern.slf4j.Slf4j;
 
 import java.math.BigInteger;
 import java.util.List;
 
+@Slf4j
 public class KademliaAlgorithmTest {
 
 
     public static void testXORDistance() {
-        System.out.println("测试XOR距离计算...");
+        log.info("测试XOR距离计算...");
         NodeId id1 = new NodeId(new byte[]{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0});
         NodeId id2 = new NodeId(new byte[]{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0});
         NodeId id3 = new NodeId(new byte[]{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 1});
@@ -25,14 +27,14 @@ public class KademliaAlgorithmTest {
         BigInteger dist13 = id1.xorDistance(id3);
         assert dist13.equals(BigInteger.valueOf(3)) : "距离计算错误";
 
-        System.out.println("  ✓ XOR距离计算正确");
-        System.out.println("  ✓ 节点" + id1 + "到" + id2 + "的距离: " + dist12);
-        System.out.println("  ✓ 节点" + id1 + "到" + id3 + "的距离: " + dist13);
-        System.out.println("  ✓ " + id3 + "比" + id2 + "更接近" + id1 + "\n");
+        log.info("  ✓ XOR距离计算正确");
+        log.info("  ✓ 节点" + id1 + "到" + id2 + "的距离: " + dist12);
+        log.info("  ✓ 节点" + id1 + "到" + id3 + "的距离: " + dist13);
+        log.info("  ✓ " + id3 + "比" + id2 + "更接近" + id1 + "\n");
     }
 
     public static void testKBucket() {
-        System.out.println("测试K-Bucket算法...");
+        log.info("测试K-Bucket算法...");
 
         KBucket bucket = new KBucket(0, 3); // k=3
 
@@ -54,13 +56,13 @@ public class KademliaAlgorithmTest {
 
         // 添加新节点，由于桶已满，会ping最老的节点
         boolean added = bucket.addNode(new KadNode(id4));
-        System.out.println("  新节点" + (added ? "已添加" : "未添加"));
+        log.info("  新节点" + (added ? "已添加" : "未添加"));
 
-        System.out.println("  ✓ K-Bucket LRU算法正确\n");
+        log.info("  ✓ K-Bucket LRU算法正确\n");
     }
 
     public static void testRoutingTable() {
-        System.out.println("测试路由表算法...");
+        log.info("测试路由表算法...");
 
         NodeId localId = NodeId.random();
         RoutingTable table = new RoutingTable(localId, 5);
@@ -85,18 +87,18 @@ public class KademliaAlgorithmTest {
             }
         }
 
-        System.out.println("  ✓ 路由表节点添加正确");
-        System.out.println("  ✓ 最近节点查找正确");
-        System.out.println("  ✓ 节点排序正确\n");
+        log.info("  ✓ 路由表节点添加正确");
+        log.info("  ✓ 最近节点查找正确");
+        log.info("  ✓ 节点排序正确\n");
     }
 
     public static void main(String[] args) {
-        System.out.println("=== Kademlia算法核心测试 ===\n");
+        log.info("=== Kademlia算法核心测试 ===\n");
 
         testXORDistance();
         testKBucket();
         testRoutingTable();
 
-        System.out.println("所有测试通过！✓");
+        log.info("所有测试通过！✓");
     }
 }
