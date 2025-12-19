@@ -26,8 +26,6 @@ public class UtpPeerConnectionManagerTests {
         TorrentHandle torrentHandle = taskManager.download("magnet:?xt=urn:btih:e2467cbf021192c241367b892230dc1e05c0580e", new File("D://testDownload"));
         torrentHandle.addAndConnectPeer("192.168.3.32", 12560);
         Thread.sleep(500000);
-
-
     }
 
 
@@ -39,7 +37,7 @@ public class UtpPeerConnectionManagerTests {
         TaskManager taskManager = new TaskManager(port - 1, false);
 //        taskManager.setReadLimit(100 * 1024);
         taskManager.setConnectionMode(ConnectionMode.UTP);
-        TorrentHandle torrentHandle = taskManager.download(new File("D://111.torrent"), new File("D://testDownloadself121702"));
+        TorrentHandle torrentHandle = taskManager.download(new File("D://111.torrent"), new File("D://testDownloadself121901"));
         torrentHandle.addListener(torrentEventData -> {
             if (torrentEventData instanceof PeerHandshakeSuccessEvent peerHandshakeSuccessEvent) {
                 log.info("peer:{} connected", peerHandshakeSuccessEvent.getPeer().getIp());
@@ -49,8 +47,8 @@ public class UtpPeerConnectionManagerTests {
                 log.info("当前上传速度：{}KB/s", uploadSpeedEvent.getSpeed() / 1024);
             }
         });
-//        torrentHandle.addAndConnectPeer("127.0.0.1", port + 1);
-        torrentHandle.addAndConnectPeer("192.168.2.62", 12560);
+        torrentHandle.addAndConnectPeer("127.0.0.1", port + 1);
+//        torrentHandle.addAndConnectPeer("192.168.2.62", 12560);
 //        torrentHandle.addAndConnectPeer("36.225.141.217", 21141);
 //        torrentHandle.addAndConnectPeer("2409:8a28:27cb:67b0:9209:d0ff:fe40:562f", 24676);
         Thread.sleep(5000000);
