@@ -34,13 +34,7 @@ public class UtpBtFrameMessageDispatcher {
         this.utpConnection = utpConnection;
     }
 
-    public UtpBtFrameMessageDispatcher(Peer peer, UtpConnection utpConnection) {
-        this.taskManager = peer.getTask().getTaskManager();
-        this.peer = peer;
-        this.ip = peer.getIp();
-        this.port = peer.getPort();
-        this.utpConnection = utpConnection;
-    }
+
 
     /**
      * 接收到数据后处理，内部主要完成了 消息的切分和组合

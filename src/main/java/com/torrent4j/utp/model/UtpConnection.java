@@ -264,8 +264,6 @@ public class UtpConnection {
                     state = State.CS_SYN_RECV;
                     utpBtFrameMessageDispatcher.setPeer(null);
                     sendStateFrame();
-
-
                 }
             }
         } catch (Exception e) {
