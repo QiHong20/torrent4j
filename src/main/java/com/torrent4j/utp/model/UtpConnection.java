@@ -74,7 +74,6 @@ public class UtpConnection {
 
     private final UtpBtFrameMessageDispatcher utpBtFrameMessageDispatcher;
 
-    private Channel channel;
 
     private final TaskManager taskManager;
 
@@ -215,7 +214,6 @@ public class UtpConnection {
         try {
             UtpPacket packet = msg.getPacket();
             this.timestampDifferenceMicroseconds = ((int) (System.nanoTime() / 1000 & 0x0000ffffffffL)) - packet.getTimestampMicroseconds();
-            this.channel = msg.getChannel();
             //初始化
             switch (packet.getType()) {
                 // 终止
@@ -319,10 +317,8 @@ public class UtpConnection {
 
     }
 
-    private void addNextPacket(PeerMessage peerMessage) {
+    private void addNextPacket(ByteBuf buf) {
         //分包逻辑
-        ByteBuf buf = peerMessage.getBuf();
-
         while (true) {
             if (buf.readableBytes() <= 0) {
                 break;
@@ -335,7 +331,7 @@ public class UtpConnection {
             utpPacket.setTimestampDifferenceMicroseconds(this.timestampDifferenceMicroseconds);
             utpPacket.setSeqNr(nextSeqNr++);
             if (receiveAckNr != null) {
-                utpPacket.setAckNr((short) receiveAckNr);
+                utpPacket.setAckNr(receiveAckNr);
             }
             utpPacket.setConnectionId(connectionId);
             cacheSendUtpPacket.put(utpPacket.getSeqNr(), utpPacket);
@@ -348,11 +344,9 @@ public class UtpConnection {
     /**
      * 发送消息 转换成utp packet ,缓存或者发送
      */
-    public void write(PeerMessage peerMessage) {
+    public void write(ByteBuf byteBuf) {
         try {
-            Peer peer = peerMessage.getPeer();
-            this.utpBtFrameMessageDispatcher.setPeer(peer);
-            this.channel = peerMessage.getChannel();
+
 
             //判断当前状态
             switch (state) {
@@ -375,13 +369,16 @@ public class UtpConnection {
                     return;
                 }
             }
-            this.addNextPacket(peerMessage);
+            this.addNextPacket(byteBuf);
             checkSendData();
         } catch (Exception e) {
             log.error("发送数据包异常：", e);
             throw new RuntimeException(e);
         }
 
+    }
+    private Channel getChannel() {
+        return taskManager.getUdpServer().getChannel();
     }
 
 
@@ -390,7 +387,7 @@ public class UtpConnection {
         log.info("发送utp消息{}:{} :{}", ip, port, utpPacket);
 
         DatagramPacket packet = new DatagramPacket(byteBuf, new InetSocketAddress(ip, port));
-        channel.writeAndFlush(packet);
+        getChannel().writeAndFlush(packet);
     }
 
     public boolean isConnected() {

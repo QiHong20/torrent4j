@@ -2,6 +2,7 @@ package com.torrent4j.server;
 
 import com.torrent4j.manager.TaskManager;
 import com.torrent4j.server.message.DhtReceivedMessage;
+import com.torrent4j.server.message.PeerHandshakeMessage;
 import com.torrent4j.server.message.PeerMessage;
 import com.torrent4j.server.message.UtpMessage;
 import com.torrent4j.utils.BEncodeParser;
@@ -55,7 +56,7 @@ public class UdpMessageDuplexHandler extends ChannelDuplexHandler {
 
                     UtpPacket decode = UtpPacket.decode(data);
                     // 接下来是UtpMessageHandler处理
-                    ctx.fireChannelRead(new UtpMessage(decode, ctx.channel(), packet.sender()));
+                    ctx.fireChannelRead(new UtpMessage(decode,  packet.sender()));
                 }
             } catch (Exception e) {
                 System.err.println("处理 DHT 数据包失败：" + e.getMessage());
@@ -75,10 +76,15 @@ public class UdpMessageDuplexHandler extends ChannelDuplexHandler {
             if (msg instanceof DatagramPacket) {
                 ctx.write(msg, promise);
             }
+            else if (msg instanceof PeerHandshakeMessage peerHandshakeMessage) {
+                UtpConnection utpConnection = taskManager.getUdpServer().getUtpConnectionManager()
+                        .getSendUtpConnectionOrGenerate(peerHandshakeMessage.getIp(), peerHandshakeMessage.getPort());
+                utpConnection.write(peerHandshakeMessage.getBuf());
+            }
             //PeerMessage peer消息，转换成utp消息发送
             else if (msg instanceof PeerMessage peerMessage) {
                 UtpConnection utpConnection = taskManager.getUdpServer().getUtpConnectionManager().getSendUtpConnectionOrGenerate(peerMessage.getPeer().getIp(), peerMessage.getPeer().getPort());
-                utpConnection.write(peerMessage);
+                utpConnection.write(peerMessage.getBuf());
             } else {
                 log.error("异常的情况");
                 ctx.write(msg, promise);

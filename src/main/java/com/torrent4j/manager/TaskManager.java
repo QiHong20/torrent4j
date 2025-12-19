@@ -13,6 +13,7 @@ import com.torrent4j.model.*;
 import com.torrent4j.netty.handler.UdpTcpGlobalTrafficShapingHandler;
 import com.torrent4j.server.TcpServer;
 import com.torrent4j.server.UdpServer;
+import com.torrent4j.server.message.PeerHandshakeMessage;
 import com.torrent4j.server.message.PeerMessage;
 import com.torrent4j.utils.ByteUtils;
 import com.torrent4j.utils.PeerMessageDecode;
@@ -308,7 +309,7 @@ public class TaskManager {
      */
     public void sendHandshakeMessage(Channel channel, byte[] fileNodeId, byte[] peerId, String ip, int port) {
         ByteBuf handshake = PeerMessageEncode.createHandshakeMessage(fileNodeId, peerId);
-        channel.writeAndFlush(new PeerMessage(null, handshake, channel));
+        channel.writeAndFlush(new PeerHandshakeMessage( handshake, fileNodeId, peerId, ip, port));
         log.info("发送握手消息到: {}:{}", ip, port);
 
     }

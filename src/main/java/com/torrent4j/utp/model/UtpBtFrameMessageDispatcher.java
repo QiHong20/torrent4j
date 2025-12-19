@@ -49,7 +49,6 @@ public class UtpBtFrameMessageDispatcher {
     public synchronized void dispatcherData(byte[] data) {
         cache.writeBytes(data);
 //        log.info("转发给peer处理的真实数据,{}", ByteUtils.bytes2HexString(data));
-
         this._dispatcherData();
 
 
@@ -80,26 +79,7 @@ public class UtpBtFrameMessageDispatcher {
                 cache.readBytes(data);
                 this.peer = taskManager.onHandshakeMessage(taskManager.getUdpServer().getChannel(), ip, port, Unpooled.wrappedBuffer(data));
             }
-           /* //两种情况，bt握手和bt消息，
-            else if (!peer.isHandshakeReceived()) {
-
-                if (cache.readableBytes() < 68) {
-                    return;
-                }
-                byte b = cache.readByte();
-                if (b != 0x13) {
-                    peer.closeConnection();
-                    log.error("收到非法数据，关闭连接");
-                    return;
-                }
-                cache.resetReaderIndex();
-                if (cache.readableBytes() < 68) {
-                    return;
-                }
-                byte[] data = new byte[68];
-                cache.readBytes(data);
-                peer.onHandshakeDone(Unpooled.wrappedBuffer(data));
-            }*/ else {
+           else {
                 int length = cache.readInt();
                 if (cache.readableBytes() < length) {
                     cache.resetReaderIndex();

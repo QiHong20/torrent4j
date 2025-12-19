@@ -114,7 +114,7 @@ public class UtpConnectionManager {
     /**
      * 接收端调用
      */
-    public UtpConnection getReceUtpConnectionOrGenerate(Short connectionId, String ip, int port) {
+    public UtpConnection getReceivedUtpConnectionOrGenerate(Short connectionId, String ip, int port) {
         UtpConnection utpConnection = activeConnections.get(connectId(ip, port));
         if (utpConnection == null) {
             return getNewUtpConnection(connectionId, ip, port);

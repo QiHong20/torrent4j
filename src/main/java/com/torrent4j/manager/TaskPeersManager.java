@@ -5,6 +5,7 @@ import com.torrent4j.dht.model.PendingPeer;
 import com.torrent4j.server.TcpServer;
 import com.torrent4j.server.UdpServer;
 import io.netty.buffer.ByteBuf;
+import io.netty.channel.Channel;
 import io.netty.channel.ChannelFuture;
 import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
@@ -92,8 +93,11 @@ public class TaskPeersManager {
             }
             case UTP -> {
                 //初始化会话
-//TODO               pendingPeer.initSession(this.getUdpServer().getChannel());
-//TODO               pendingPeer.sendHandshakeMessage();
+                TaskManager taskManager = task.getTaskManager();
+                Channel channel = taskManager.getUdpServer().getChannel();
+
+                task.getTaskManager().sendHandshakeMessage(channel, pendingPeer.getFileNodeId(), task.getTaskManager().getDhtManager().getNodeId(), pendingPeer.getIp(), pendingPeer.getPort());
+
             }
 
             case TCP_UTP -> {

@@ -1,5 +1,6 @@
 package com.torrent4j.server;
 
+import com.torrent4j.server.message.PeerHandshakeMessage;
 import com.torrent4j.server.message.PeerMessage;
 import io.netty.channel.ChannelDuplexHandler;
 import io.netty.channel.ChannelHandlerContext;
@@ -18,6 +19,8 @@ public class TcpMessageHandler extends ChannelDuplexHandler {
 
         if (msg instanceof PeerMessage peerMessage) {
             super.write(ctx, peerMessage.getBuf(), promise);
+        } else if (msg instanceof PeerHandshakeMessage peerHandshakeMessage) {
+            super.write(ctx, peerHandshakeMessage.getBuf(), promise);
         } else {
             super.write(ctx, msg, promise);
         }

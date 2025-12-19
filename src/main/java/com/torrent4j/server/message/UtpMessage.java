@@ -13,12 +13,10 @@ public class UtpMessage {
     @Getter
     private final InetSocketAddress sender;
 
-    @Getter
-    private final Channel channel;
 
-    public UtpMessage(UtpPacket packet, Channel channel, InetSocketAddress sender) {
+
+    public UtpMessage(UtpPacket packet, InetSocketAddress sender) {
         this.packet = packet;
-        this.channel = channel;
         this.sender = sender;
     }
 }

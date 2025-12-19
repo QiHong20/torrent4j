@@ -28,7 +28,7 @@ public class UtpMessageHandler extends SimpleChannelInboundHandler<UtpMessage> {
         log.info("收到utp消息 {}:{} ：{}", hostAddress, port, packet);
 
 
-        UtpConnection utpConnection = taskManager.getUdpServer().getUtpConnectionManager().getReceUtpConnectionOrGenerate(packet.getConnectionId(), hostAddress, port);
+        UtpConnection utpConnection = taskManager.getUdpServer().getUtpConnectionManager().getReceivedUtpConnectionOrGenerate(packet.getConnectionId(), hostAddress, port);
         utpConnection.onMessage(msg);
     }
 }
