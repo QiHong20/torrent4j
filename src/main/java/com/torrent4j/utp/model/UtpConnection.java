@@ -1,11 +1,13 @@
 package com.torrent4j.utp.model;
 
+import com.torrent4j.dht.model.PendingPeer;
 import com.torrent4j.manager.TaskManager;
 import com.torrent4j.server.message.UtpMessage;
 import io.netty.buffer.ByteBuf;
 import io.netty.channel.Channel;
 import io.netty.channel.socket.DatagramPacket;
 import lombok.Getter;
+import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
 
 import java.net.InetSocketAddress;
@@ -27,7 +29,13 @@ public class UtpConnection {
     @Getter
     private short connectionId;
 
+    /**
+     * ip
+     */
     private final String ip;
+    /**
+     * 端口
+     */
     private final int port;
 
     private volatile State state = State.CONNECTING;
@@ -74,10 +82,13 @@ public class UtpConnection {
     private final ExecutorService messageCheck = Executors.newSingleThreadExecutor();
 
 
+    @Setter
+    @Getter
+    private PendingPeer pendingPeer;
     @Getter
     private boolean isFinished = false;
 
-    private long sentTime = 0;
+    private long sentStSynTime = 0;
 
     private UtpPacket synPacket;
 
@@ -95,23 +106,22 @@ public class UtpConnection {
                     return;
                 }
                 if (state == State.CS_SYN_SENT) {
-                    //
-                    if (java.lang.System.currentTimeMillis() - sentTime > 20 * 1000) {
+                    // 连接超时
+                    if (java.lang.System.currentTimeMillis() - sentStSynTime > 10 * 1000) {
                         isFinished = true;
+                        taskManager.reConnectPeer(this.getPendingPeer());
                     }
                 }
                 //一分钟未响应也断开连接
                 if (System.currentTimeMillis() - lastResponseTime > 60 * 1000) {
                     isFinished = true;
                 }
-
                 try {
-                    Thread.sleep(10000);
-
+                    Thread.sleep(1000);
                     if (state == State.CS_SYN_SENT) {
+                        //发送syn数据包
                         write(synPacket);
-                    }
-                    else if (state == State.CS_CONNECTED) {
+                    } else if (state == State.CS_CONNECTED) {
                         // 重发消息
                         checkSendData();
                     }
@@ -141,7 +151,7 @@ public class UtpConnection {
             //按照窗口大小发送
             UtpPacket utpPacket = cacheSendUtpPacket.get(seqNr);
             //已经发送过的重发的.或者没发过的需要计算剩余窗口
-            if (utpPacket.getLastSendTime()>0L||canSendData(utpPacket.getData().length)) {
+            if (utpPacket.getLastSendTime() > 0L || canSendData(utpPacket.getData().length)) {
                 //初始化ack值
                 if (utpPacket.getAckNr() == null) {
                     if (receiveAckNr == null) {
@@ -338,14 +348,14 @@ public class UtpConnection {
             switch (state) {
                 case CONNECTING -> {
                     state = State.CS_SYN_SENT;
-                    sentTime = System.currentTimeMillis();
+                    sentStSynTime = System.currentTimeMillis();
                     UtpPacket utpPacket = new UtpPacket();
                     utpPacket.setType(UtpPacket.PacketType.ST_SYN);
                     utpPacket.setSeqNr(nextSeqNr++);
                     utpPacket.setConnectionId((this.connectionId));
                     utpPacket.setAckNr((short) 0);
                     utpPacket.setWndSize(0);
-                    this.synPacket=utpPacket;
+                    this.synPacket = utpPacket;
                     this.write(utpPacket);
                     this.connectionId++;
 
@@ -363,6 +373,7 @@ public class UtpConnection {
         }
 
     }
+
     private Channel getChannel() {
         return taskManager.getUdpServer().getChannel();
     }

@@ -2,8 +2,8 @@ package com.torrent4j.server;
 
 import com.torrent4j.manager.TaskManager;
 import com.torrent4j.server.message.DhtReceivedMessage;
-import com.torrent4j.server.message.PeerHandshakeMessage;
 import com.torrent4j.server.message.PeerMessage;
+import com.torrent4j.server.message.PeerOutGoingHandshakeMessage;
 import com.torrent4j.server.message.UtpMessage;
 import com.torrent4j.utils.BEncodeParser;
 import com.torrent4j.utp.model.UtpConnection;
@@ -56,7 +56,7 @@ public class UdpMessageDuplexHandler extends ChannelDuplexHandler {
 
                     UtpPacket decode = UtpPacket.decode(data);
                     // 接下来是UtpMessageHandler处理
-                    ctx.fireChannelRead(new UtpMessage(decode,  packet.sender()));
+                    ctx.fireChannelRead(new UtpMessage(decode, packet.sender()));
                 }
             } catch (Exception e) {
                 System.err.println("处理 DHT 数据包失败：" + e.getMessage());
@@ -75,15 +75,19 @@ public class UdpMessageDuplexHandler extends ChannelDuplexHandler {
             //如果是DatagramPacket 则直接发送,DHT消息(Bencode
             if (msg instanceof DatagramPacket) {
                 ctx.write(msg, promise);
-            }
-            else if (msg instanceof PeerHandshakeMessage peerHandshakeMessage) {
-                UtpConnection utpConnection = taskManager.getUdpServer().getUtpConnectionManager()
-                        .getClientUtpConnectionOrGenerate(peerHandshakeMessage.getIp(), peerHandshakeMessage.getPort());
-                utpConnection.write(peerHandshakeMessage.getBuf());
+            } else if (msg instanceof PeerOutGoingHandshakeMessage peerOutGoingHandshakeMessage) {
+                UtpConnection utpConnection = taskManager
+                        .getUdpServer()
+                        .getUtpConnectionManager()
+                        .getClientUtpConnectionOrGenerate(peerOutGoingHandshakeMessage.getIp(), peerOutGoingHandshakeMessage.getPort(), peerOutGoingHandshakeMessage.getPendingPeer());
+                utpConnection.write(peerOutGoingHandshakeMessage.getBuf());
             }
             //PeerMessage peer消息，转换成utp消息发送
             else if (msg instanceof PeerMessage peerMessage) {
-                UtpConnection utpConnection = taskManager.getUdpServer().getUtpConnectionManager().getClientUtpConnectionOrGenerate(peerMessage.getPeer().getIp(), peerMessage.getPeer().getPort());
+                UtpConnection utpConnection = taskManager
+                        .getUdpServer()
+                        .getUtpConnectionManager()
+                        .getClientUtpConnectionOrGenerate(peerMessage.getPeer().getIp(), peerMessage.getPeer().getPort(), null);
                 utpConnection.write(peerMessage.getBuf());
             } else {
                 log.error("异常的情况");

@@ -1,5 +1,6 @@
 package com.torrent4j.dht.model;
 
+import com.torrent4j.enums.ConnectionMode;
 import com.torrent4j.utils.ByteUtils;
 import com.torrent4j.utils.NetUtils;
 import lombok.Getter;
@@ -21,6 +22,15 @@ public class PendingPeer {
 
     private final byte[] portBytes;
 
+    /**
+     * 连接的模式<br>
+     * 混合模式时 UTP=>UTP&TCP=>终止
+     * 单一模式时 set后=>终止
+     */
+    @Getter
+    @Setter
+    private ConnectionMode connectionMode;
+
     public String toString() {
         return String.format("pendingPeer %s:%s,infoHash:%s", getIp(), getPort(), ByteUtils.bytes2HexString(fileNodeId));
     }
@@ -31,15 +41,16 @@ public class PendingPeer {
         this.portBytes = portBytes;
         this.fileNodeId = fileNodeId;
     }
+
     public PendingPeer(byte[] fileNodeId, String ip, int port) {
         this(fileNodeId, NetUtils.parseIpToBytes(ip), NetUtils.parsePortToBytes(port));
     }
 
 
-
     public String getInfoHashHex() {
         return ByteUtils.bytes2HexString(fileNodeId);
     }
+
     public static String getMapKey(String fileInfoHash, String ip, int port) {
         return fileInfoHash + ":" + ip + ":" + port;
     }

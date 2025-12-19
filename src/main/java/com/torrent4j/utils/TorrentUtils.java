@@ -5,10 +5,7 @@ import com.torrent4j.model.TorrentFile;
 import lombok.Data;
 import lombok.extern.slf4j.Slf4j;
 
-import java.io.ByteArrayOutputStream;
-import java.io.File;
-import java.io.FileInputStream;
-import java.io.RandomAccessFile;
+import java.io.*;
 import java.nio.ByteBuffer;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -198,11 +195,11 @@ public class TorrentUtils {
     public static FileVerifyResult verifyFile(File savePath, MetadataInfo metadataInfo) {
         try {
             int pieceLength = metadataInfo.getPieceLength();
-            int threadSize = pieceLength / 1024/20;
+            int threadSize = pieceLength / 1024 / 20;
 //            int threadSize = 1;
 
             long start = System.currentTimeMillis();
-            CountDownLatch countDownLatch = new CountDownLatch(threadSize );
+            CountDownLatch countDownLatch = new CountDownLatch(threadSize);
 
             LinkedBlockingQueue<VerifyUnit> waitVerifyPiece = new LinkedBlockingQueue<>(threadSize * 2);
 
@@ -222,31 +219,7 @@ public class TorrentUtils {
                 } else {
                     //多消费者
                     executorService.submit(() -> {
-
-                        try {
-
-                            while (true) {
-                                MessageDigest sha1 = MessageDigest.getInstance("SHA-1");
-                                VerifyUnit verifyUnit = waitVerifyPiece.take();
-                                //终止
-                                if (verifyUnit.getPieceIndex() == -1) {
-                                    countDownLatch.countDown();
-                                    //放回去，其他的也终止
-                                    waitVerifyPiece.put(verifyUnit);
-                                    break;
-                                }
-//                                log.debug("正在校验piece:{}的数据", verifyUnit.getPieceIndex());
-
-                                if (Arrays.equals(sha1.digest(verifyUnit.getData()), metadataInfo.getPieceSha1(verifyUnit.getPieceIndex()))) {
-                                    haveDataPiece.put(verifyUnit.getPieceIndex());
-                                }else{
-                                    log.error("piece:{}校验失败", verifyUnit.getPieceIndex());
-                                }
-
-                            }
-                        } catch (Exception e) {
-                            log.error("eeror is ", e);
-                        }
+                        verifyUnit(metadataInfo, waitVerifyPiece, countDownLatch, haveDataPiece);
                     });
 
                 }
@@ -278,12 +251,41 @@ public class TorrentUtils {
 
     }
 
+    private static void verifyUnit(MetadataInfo metadataInfo, LinkedBlockingQueue<VerifyUnit> waitVerifyPiece, CountDownLatch countDownLatch, LinkedBlockingQueue<Integer> haveDataPiece) {
+        try {
+
+            while (true) {
+                MessageDigest sha1 = MessageDigest.getInstance("SHA-1");
+                VerifyUnit verifyUnit = waitVerifyPiece.take();
+                //终止
+                if (verifyUnit.getPieceIndex() == -1) {
+                    countDownLatch.countDown();
+                    //放回去，其他的也终止
+                    waitVerifyPiece.put(verifyUnit);
+                    break;
+                }
+//                                log.debug("正在校验piece:{}的数据", verifyUnit.getPieceIndex());
+
+                if (Arrays.equals(sha1.digest(verifyUnit.getData()), metadataInfo.getPieceSha1(verifyUnit.getPieceIndex()))) {
+                    haveDataPiece.put(verifyUnit.getPieceIndex());
+                } else {
+//                    log.warn("piece:{}校验失败", verifyUnit.getPieceIndex());
+                }
+
+            }
+        } catch (Exception e) {
+            log.error("eeror is ", e);
+        }
+    }
+
     /**
      * 生产piece数据，没有则产生pieceIndex=-1的终止数据
      */
     private static void produceVerUnit(File savePath, MetadataInfo metadataInfo, int pieceLength, LinkedBlockingQueue<VerifyUnit> waitVerifyPiece, CountDownLatch countDownLatch) {
+        Map<Integer, RandomAccessFile> fileMap = new HashMap<>();
         try {
             Set<Integer> notExistFile = new HashSet<>();
+
 
             for (int pieceIndex = 0; pieceIndex < metadataInfo.getPieceCount(); pieceIndex++) {
                 long pieceStartOfTorrent = (long) pieceIndex * (long) pieceLength;
@@ -295,27 +297,33 @@ public class TorrentUtils {
                     return pieceStartOfTorrent <= fileEndOfTorrent && pieceEndOfTorrent >= fileBeginOfTorrent;
                 }).toList();
                 ByteArrayOutputStream bos = new ByteArrayOutputStream();
-                boolean isFail=false;
+                boolean isFail = false;
                 for (TorrentFile torrentFile : list) {
                     if (notExistFile.contains(torrentFile.getIndex())) {
-                        isFail=true;
+                        isFail = true;
                         break;
                     }
                     File fullPath = torrentFile.getFullPath(savePath, metadataInfo.getName());
                     if (!fullPath.exists()) {
                         notExistFile.add(torrentFile.getIndex());
-                        isFail=true;
+                        isFail = true;
                         break;
                     }
-                    try (RandomAccessFile randomAccessFile = new RandomAccessFile(fullPath,"r")) {
-                        long fileBeginOfTorrent = torrentFile.getBeginOfTorrent();
-                        long fileEndOfTorrent = torrentFile.getEndOfTorrent();
-                        long seek = Math.max(pieceStartOfTorrent - fileBeginOfTorrent, 0);
-                        randomAccessFile.seek(seek);
-                        byte[] data = new byte[pieceLength-bos.size()];
-                        int read = randomAccessFile.read(data);
-                        bos.write(data,0,read);
-                    }
+                    RandomAccessFile randomAccessFile = fileMap.computeIfAbsent(torrentFile.getIndex(), k -> {
+                        try {
+                            return new RandomAccessFile(fullPath, "r");
+                        } catch (FileNotFoundException e) {
+                            log.error("error is ", e);
+                            throw new RuntimeException(e);
+                        }
+                    });
+                    long fileBeginOfTorrent = torrentFile.getBeginOfTorrent();
+                    long fileEndOfTorrent = torrentFile.getEndOfTorrent();
+                    long seek = Math.max(pieceStartOfTorrent - fileBeginOfTorrent, 0);
+                    randomAccessFile.seek(seek);
+                    byte[] data = new byte[pieceLength - bos.size()];
+                    int read = randomAccessFile.read(data);
+                    bos.write(data, 0, read);
                 }
                 if (!isFail) {
                     waitVerifyPiece.put(new VerifyUnit(bos.toByteArray(), pieceIndex));
@@ -323,6 +331,8 @@ public class TorrentUtils {
 
 
             }
+
+
             VerifyUnit verifyUnit = new VerifyUnit();
             verifyUnit.setPieceIndex(-1);
             waitVerifyPiece.put(verifyUnit);
@@ -330,6 +340,17 @@ public class TorrentUtils {
         } catch (Exception e) {
             log.error("error is ", e);
             throw new RuntimeException(e);
+        } finally {
+            fileMap.values().forEach(v -> {
+
+                try {
+                    v.close();
+                } catch (IOException e) {
+                    log.error("error is ", e);
+                    throw new RuntimeException(e);
+                }
+
+            });
         }
     }
 

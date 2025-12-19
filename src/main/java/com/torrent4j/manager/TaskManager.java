@@ -13,10 +13,9 @@ import com.torrent4j.model.*;
 import com.torrent4j.netty.handler.UdpTcpGlobalTrafficShapingHandler;
 import com.torrent4j.server.TcpServer;
 import com.torrent4j.server.UdpServer;
-import com.torrent4j.server.message.PeerHandshakeMessage;
 import com.torrent4j.server.message.PeerMessage;
+import com.torrent4j.server.message.PeerOutGoingHandshakeMessage;
 import com.torrent4j.utils.ByteUtils;
-import com.torrent4j.utils.NettyUtils;
 import com.torrent4j.utils.PeerMessageDecode;
 import com.torrent4j.utils.PeerMessageEncode;
 import io.netty.buffer.ByteBuf;
@@ -58,7 +57,7 @@ public class TaskManager {
      */
     @Setter
     @Getter
-    private ConnectionMode connectionMode = ConnectionMode.TCP_UTP;
+    private ConnectionMode connectionMode = ConnectionMode.UTP_TCP;
     /**
      * DHT实例
      */
@@ -305,15 +304,25 @@ public class TaskManager {
     }
 
     /**
-     * 发送握手信息
+     * 主动发送握手信息
      * <a href="https://www.bittorrent.org/beps/bep_0003.html">参考资料</a>
      */
-    public void sendHandshakeMessage(Channel channel, byte[] fileNodeId, byte[] peerId, String ip, int port) {
-        ByteBuf handshake = PeerMessageEncode.createHandshakeMessage(fileNodeId, peerId);
-        channel.writeAndFlush(new PeerHandshakeMessage( handshake, fileNodeId, peerId, ip, port));
-        log.info("发送握手消息到: {}:{}", ip, port);
-
+    public void sendHandshakeMessage(Channel channel, PendingPeer pendingPeer, byte[] peerId) {
+        ByteBuf handshake = PeerMessageEncode.createHandshakeMessage(pendingPeer.getFileNodeId(), peerId);
+        channel.writeAndFlush(new PeerOutGoingHandshakeMessage(handshake, peerId, pendingPeer));
+        log.info("发送握手消息到: {}:{}", pendingPeer.getIp(), pendingPeer);
     }
+
+    /**
+     * 发挥握手信息
+     * <a href="https://www.bittorrent.org/beps/bep_0003.html">参考资料</a>
+     */
+    private void returnHandshakeMessage(Channel channel, Peer peer, byte[] nodeId) {
+        ByteBuf handshake = PeerMessageEncode.createHandshakeMessage(peer.getFileNodeId(), nodeId);
+        channel.writeAndFlush(new PeerMessage(peer, handshake, channel));
+        log.info("发送握手消息到: {}:{}", peer.getIp(), peer.getPort());
+    }
+
 
     /**
      * 处理握手消息
@@ -347,7 +356,7 @@ public class TaskManager {
                 peer = Peer.from(infoHashBytes, ip, port);
             }
             task.addPeer(peer);
-            this.sendHandshakeMessage(channel, task.getInfoHashBytes(), getDhtManager().getNodeId(), ip, port);
+            this.returnHandshakeMessage(channel, peer, getDhtManager().getNodeId());
         } else {
 
             //TODO 存在则生成peer并挂载到Task对象中，并且删除待连接对象
@@ -370,6 +379,21 @@ public class TaskManager {
 
 
     }
+
+    public void reConnectPeer(PendingPeer pendingPeer) {
+        if (connectionMode != ConnectionMode.UTP_TCP) {
+            removePendingPeer(pendingPeer);
+            return;
+        }
+
+        Task task = getTask(pendingPeer.getInfoHashHex());
+        if (task == null) {
+            return;
+        }
+        //TODO 判断task当前状态
+        task.connectToPeer(pendingPeer);
+    }
+
 
 //    public void removeTorrent(TorrentHandle handle);
 //    public void pause(TorrentHandle handle);

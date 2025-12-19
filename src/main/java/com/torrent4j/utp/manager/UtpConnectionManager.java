@@ -1,5 +1,6 @@
 package com.torrent4j.utp.manager;
 
+import com.torrent4j.dht.model.PendingPeer;
 import com.torrent4j.enums.ConnectionMode;
 import com.torrent4j.manager.TaskManager;
 import com.torrent4j.utils.NetUtils;
@@ -45,7 +46,13 @@ public class UtpConnectionManager {
         });
     }
 
-
+    /**
+     * 生成connectionId
+     *
+     * @param ip
+     * @param port
+     * @return
+     */
     private UtpConnection getNewUtpConnection(String ip, Integer port) {
         Short connectionId = getFixConnectionId(ip, port);
         UtpConnection utpConnection = new UtpConnection(connectionId, ip, port, taskManager);
@@ -53,6 +60,9 @@ public class UtpConnectionManager {
         return utpConnection;
     }
 
+    /**
+     * 通过外部传入connectionId
+     */
     private UtpConnection getNewUtpConnection(Short connectionId, String ip, Integer port) {
         UtpConnection utpConnection = new UtpConnection(connectionId, ip, port, taskManager);
         activeConnections.put(connectId(ip, port), utpConnection);
@@ -104,15 +114,16 @@ public class UtpConnectionManager {
     /**
      * 一般是发送端调用
      */
-    public UtpConnection getClientUtpConnectionOrGenerate(String ip, int port) {
+    public UtpConnection getClientUtpConnectionOrGenerate(String ip, int port, PendingPeer pendingPeer) {
         UtpConnection utpConnection = activeConnections.get(connectId(ip, port));
         if (utpConnection == null) {
             //判断是否支持utp
             if (taskManager.getConnectionMode() == ConnectionMode.TCP) {
                 throw new RuntimeException("不支持utp");
             }
-            return getNewUtpConnection(ip, port);
+            utpConnection = getNewUtpConnection(ip, port);
         }
+        utpConnection.setPendingPeer(pendingPeer);
         return utpConnection;
     }
 

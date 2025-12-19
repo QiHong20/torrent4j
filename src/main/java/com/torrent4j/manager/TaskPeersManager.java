@@ -2,6 +2,7 @@ package com.torrent4j.manager;
 
 import com.torrent4j.dht.model.Peer;
 import com.torrent4j.dht.model.PendingPeer;
+import com.torrent4j.enums.ConnectionMode;
 import com.torrent4j.server.TcpServer;
 import com.torrent4j.server.UdpServer;
 import io.netty.buffer.ByteBuf;
@@ -59,55 +60,93 @@ public class TaskPeersManager {
                 .forEach(consumer);
     }
 
+    private TaskManager getTaskManager() {
+        return task.getTaskManager();
+    }
 
     /**
      * 主动 连接 一个节点 <br>
      */
     public void connectToPeer(PendingPeer pendingPeer) {
         Peer peer = peerMap.get(peerMapKey(pendingPeer.getIp(), pendingPeer.getPort()));
+        //已连接或者TODO 黑名单
         if (peer != null) {
             if (!this.canConnectThisPeer(peer)) {
                 return;
             }
         }
-//        task.addPeer(finalPeer);
-
-        task.getTaskManager().addPendingPeer(pendingPeer);
-        switch (task.getTaskManager().getConnectionMode()) {
+        //添加至pendingPeer
+        getTaskManager().addPendingPeer(pendingPeer);
+        switch (getTaskManager().getConnectionMode()) {
             case TCP -> {
-                //发起tcp连接
-                this.getTcpServer()
-                        .connect(pendingPeer.getIp(), pendingPeer.getPort())
-                        .addListener((ChannelFuture future) -> {
-                            if (future.isSuccess()) {
-                                //初始化会话
-                                log.info("成功连接到peer: {}", pendingPeer);
-                                //发送握手
-                                task.getTaskManager().sendHandshakeMessage(future.channel(), pendingPeer.getFileNodeId(), task.getTaskManager().getDhtManager().getNodeId(), pendingPeer.getIp(), pendingPeer.getPort());
+                if (pendingPeer.getConnectionMode() != null) {
+                    getTaskManager().removePendingPeer(pendingPeer);
+                    return;
+                }
 
-                            } else {
-                                task.getTaskManager().removePendingPeer(pendingPeer);
-                                log.info("连接peer失败: {}, 原因: {},now PeerSize={}", pendingPeer, future.cause().getMessage(), peerMap.size());
-                            }
-                        });
+                pendingPeer.setConnectionMode(ConnectionMode.TCP);
+
+                //发起tcp连接
+                this.tcpConnect(pendingPeer);
             }
             case UTP -> {
-                //初始化会话
-                TaskManager taskManager = task.getTaskManager();
-                Channel channel = taskManager.getUdpServer().getChannel();
+                if (pendingPeer.getConnectionMode() != null) {
+                    getTaskManager().removePendingPeer(pendingPeer);
+                    return;
+                }
+                pendingPeer.setConnectionMode(ConnectionMode.UTP);
 
-                task.getTaskManager().sendHandshakeMessage(channel, pendingPeer.getFileNodeId(), task.getTaskManager().getDhtManager().getNodeId(), pendingPeer.getIp(), pendingPeer.getPort());
+                //发起utp连接
+                this.utpConnect(pendingPeer);
 
             }
 
-            case TCP_UTP -> {
-                //TODO tcp+UDP 混合模式
+            case UTP_TCP -> {
+                // tcp+UDP 混合模式
                 //先尝试utp，然后再尝试tcp
-
+                //已经是tcp_utp 则终止尝试
+                if (pendingPeer.getConnectionMode() == ConnectionMode.UTP_TCP) {
+                    getTaskManager().removePendingPeer(pendingPeer);
+                    return;
+                }
+                //已经是utp 则尝试tcp
+                else if (pendingPeer.getConnectionMode() == ConnectionMode.UTP) {
+                    pendingPeer.setConnectionMode(ConnectionMode.UTP_TCP);
+                    //发起tcp连接
+                    this.tcpConnect(pendingPeer);
+                }
+                //初始化状态尝试utp
+                else {
+                    pendingPeer.setConnectionMode(ConnectionMode.UTP);
+                    //发起utp连接
+                    this.utpConnect(pendingPeer);
+                }
             }
         }
 
 
+    }
+
+    private void utpConnect(PendingPeer pendingPeer) {
+        Channel channel = getTaskManager().getUdpServer().getChannel();
+        getTaskManager().sendHandshakeMessage(channel, pendingPeer, task.getTaskManager().getDhtManager().getNodeId());
+    }
+
+    private void tcpConnect(PendingPeer pendingPeer) {
+        this.getTcpServer()
+                .connect(pendingPeer.getIp(), pendingPeer.getPort())
+                .addListener((ChannelFuture future) -> {
+                    if (future.isSuccess()) {
+                        //初始化会话
+                        log.info("成功连接到peer: {}", pendingPeer);
+                        //发送握手
+                        task.getTaskManager().sendHandshakeMessage(future.channel(), pendingPeer, task.getTaskManager().getDhtManager().getNodeId());
+
+                    } else {
+                        task.getTaskManager().removePendingPeer(pendingPeer);
+                        log.info("连接peer失败: {}, 原因: {},now PeerSize={}", pendingPeer, future.cause().getMessage(), peerMap.size());
+                    }
+                });
     }
 
 

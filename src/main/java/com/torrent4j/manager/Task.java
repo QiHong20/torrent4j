@@ -66,7 +66,7 @@ public class Task {
      */
     @Setter
     @Getter
-    private ConnectionMode connectionMode = ConnectionMode.TCP_UTP;
+    private ConnectionMode connectionMode = ConnectionMode.UTP_TCP;
 
     //TODO 失效情况
     private AtomicBoolean isValid = new AtomicBoolean(true);
