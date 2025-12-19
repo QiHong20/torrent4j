@@ -35,8 +35,7 @@ public class UtpConnectionManager {
         cleanTask.submit(() -> {
             while (true) {
                 activeConnections.entrySet().removeIf(entry -> entry.getValue().isFinished());
-                log.info("当前utp连接：{}", activeConnections.values().stream().filter(v -> v.isConnected()).count());
-
+                log.debug("当前utp连接：{}", activeConnections.values().stream().filter(UtpConnection::isConnected).count());
                 try {
                     Thread.sleep(10000);
                 } catch (InterruptedException e) {

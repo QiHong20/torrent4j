@@ -25,7 +25,8 @@ public class FilePrioritiesTests {
         TaskManager taskManager = new TaskManager(port, false);
 //        taskManager.setWriteLimit(1024 * 1024);
 //        taskManager.setConnectionMode(ConnectionMode.UTP);
-        taskManager.setConnectionMode(ConnectionMode.TCP);
+//        taskManager.setConnectionMode(ConnectionMode.TCP);
+        taskManager.setConnectionMode(ConnectionMode.UTP_TCP);
         MetadataInfo metadataInfo = taskManager.getMetadataInfo(new File("D://testIgnore.torrent"));
         TaskConfig taskConfig = new TaskConfig();
         taskConfig.setFilePriority(1, FilePriority.FOUR);
