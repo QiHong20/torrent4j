@@ -19,7 +19,7 @@ public class TcpPeerConnectionManagerTests {
     @Test
     public void downloadAllFromOnePeerAndMagnetLink() throws InterruptedException {
         TaskManager taskManager = new TaskManager(port, false);
-        taskManager.downloadRateLimit(1024 * 1024);
+        taskManager.uploadRateLimit(1024 * 1024);
         TorrentHandle torrentHandle = taskManager.download("magnet:?xt=urn:btih:e2467cbf021192c241367b892230dc1e05c0580e", new File("D://testDownload"));
         torrentHandle.addAndConnectPeer("192.168.2.54", 12560);
         Thread.sleep(500000);
@@ -51,7 +51,7 @@ public class TcpPeerConnectionManagerTests {
     @Test
     public void seed() throws InterruptedException {
         TaskManager taskManager = new TaskManager(port + 1, false);
-        taskManager.downloadRateLimit(1024 * 1024);
+        taskManager.uploadRateLimit(1024 * 1024);
         TorrentHandle torrentHandle = taskManager.download(new File("D://111.torrent"), new File("D://testDownload"));
 
         Thread.sleep(500000);

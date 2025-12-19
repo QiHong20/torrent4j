@@ -34,7 +34,7 @@ public class UtpTests {
     @Test
     public void startWithTorrent() throws InterruptedException {
         TaskManager taskManager = new TaskManager(33333, false);
-        taskManager.downloadRateLimit(1024 * 1024);
+        taskManager.uploadRateLimit(1024 * 1024);
         TorrentHandle torrentHandle = taskManager.download(new File("D://111.torrent"), new File("D://torrent4j"));
         torrentHandle.addListener(torrentEventData -> {
             if (torrentEventData instanceof PeerHandshakeSuccessEvent peerHandshakeSuccessEvent) {
