@@ -22,6 +22,7 @@ public class PendingPeer {
 
     private final byte[] portBytes;
 
+
     /**
      * 连接的模式<br>
      * 混合模式时 UTP=>UTP&TCP=>终止

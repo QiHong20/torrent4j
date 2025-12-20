@@ -1,5 +1,7 @@
 package com.torrent4j.encryption;
 
+import com.torrent4j.utils.BigIntegers;
+import com.torrent4j.utils.ByteUtils;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
 import org.apache.commons.codec.digest.DigestUtils;
@@ -52,7 +54,10 @@ public class MsePeConstants {
         for (byte[] input : inputs) {
             buf.writeBytes(input);
         }
-        byte[] result = DigestUtils.sha1(buf.array());
+//        byte[] result = DigestUtils.sha1(buf.array());
+
+
+        byte[] result = DigestUtils.sha1(ByteUtils.byteBuf2Bytes(buf));
         buf.release();
         return result;
     }
@@ -70,15 +75,16 @@ public class MsePeConstants {
     public static byte[] generatePublicKey(BigInteger privateKey) {
         BigInteger publicKey = G.modPow(privateKey, P);
         // 公钥转 96 字节大端字节串（不足补 0）
-        return toFixedLengthBytes(publicKey, 96);
+//        return toFixedLengthBytes(publicKey, 96);
+        return BigIntegers.encodeUnsigned(publicKey, 96);
     }
 
     /**
      * 计算 Diffie-Hellman 共享密钥 S（S = Yb^Xa mod P）
      */
-    public static BigInteger calculateSharedSecret(BigInteger privateKey, byte[] publicKeyBytes) {
-        BigInteger publicKey = new BigInteger(1, publicKeyBytes);
-        return publicKey.modPow(privateKey, P);
+    public static BigInteger calculateSharedSecret(BigInteger Xa, byte[] publicKeyBytes) {
+        BigInteger Yb = new BigInteger(1, publicKeyBytes);
+        return Yb.modPow(Xa, P);
     }
 
     /**
@@ -95,29 +101,29 @@ public class MsePeConstants {
     public static byte[] generatePadData() {
         int length = SECURE_RANDOM.nextInt(MAX_PAD_LENGTH + 1); // 0~512
         byte[] pad = new byte[length];
-        // 填充 0（协议推荐）
+        SECURE_RANDOM.nextBytes(pad);
         return pad;
     }
-
-    /**
-     * 将 BigInteger 转为固定长度的大端字节串（不足补前导 0）
-     */
-    public static byte[] toFixedLengthBytes(BigInteger value, int length) {
-        byte[] bytes = value.toByteArray();
-        if (bytes.length == length) {
-            return bytes;
-        }
-        // 不足长度补前导 0
-        ByteBuf buf = Unpooled.buffer(length);
-        if (bytes.length < length) {
-            buf.writeZero(length - bytes.length);
-            buf.writeBytes(bytes);
-        } else {
-            // 超过长度截取后 length 字节（理论上不会发生，因 P 是 768 位）
-            buf.writeBytes(bytes, bytes.length - length, length);
-        }
-        byte[] result = buf.array();
-        buf.release();
-        return result;
-    }
+//
+//    /**
+//     * 将 BigInteger 转为固定长度的大端字节串（不足补前导 0）
+//     */
+//    public static byte[] toFixedLengthBytes(BigInteger value, int length) {
+//        byte[] bytes = value.toByteArray();
+//        if (bytes.length == length) {
+//            return bytes;
+//        }
+//        // 不足长度补前导 0
+//        ByteBuf buf = Unpooled.buffer(length);
+//        if (bytes.length < length) {
+//            buf.writeZero(length - bytes.length);
+//            buf.writeBytes(bytes);
+//        } else {
+//            // 超过长度截取后 length 字节（理论上不会发生，因 P 是 768 位）
+//            buf.writeBytes(bytes, bytes.length - length, length);
+//        }
+//        byte[] result = buf.array();
+//        buf.release();
+//        return result;
+//    }
 }

@@ -9,7 +9,7 @@ import java.io.File;
 @Slf4j
 public class TcpPeerConnectionManagerTests {
 
-    private int port = 5001;
+    private int port = 5002;
 
 
     /**
@@ -20,8 +20,10 @@ public class TcpPeerConnectionManagerTests {
     public void downloadAllFromOnePeerAndMagnetLink() throws InterruptedException {
         TaskManager taskManager = new TaskManager(port, false);
         taskManager.uploadRateLimit(1024 * 1024);
+        taskManager.setConnectionMode(ConnectionMode.TCP);
         TorrentHandle torrentHandle = taskManager.download("magnet:?xt=urn:btih:e2467cbf021192c241367b892230dc1e05c0580e", new File("D://testDownload"));
-        torrentHandle.addAndConnectPeer("192.168.2.54", 12560);
+//        torrentHandle.addAndConnectPeer("192.168.2.54", 12560);
+        torrentHandle.addAndConnectPeer("192.168.3.32", 12560);
         Thread.sleep(500000);
 
 
@@ -36,10 +38,10 @@ public class TcpPeerConnectionManagerTests {
         TaskManager taskManager = new TaskManager(port, false);
 //        taskManager.setWriteLimit(1024 * 1024);
         taskManager.setConnectionMode(ConnectionMode.TCP);
-        TorrentHandle torrentHandle = taskManager.download(new File("D://111.torrent"), new File("D://testDownloadSelf1218"));
+        TorrentHandle torrentHandle = taskManager.download(new File("D://111.torrent"), new File("D://testDownloadSelf1219"));
 //        torrentHandle.addAndConnectPeer("127.0.0.1", 33333);
-        torrentHandle.addAndConnectPeer("127.0.0.1", port + 1);
-//        torrentHandle.addAndConnectPeer("192.168.2.54", 12560);
+//        torrentHandle.addAndConnectPeer("127.0.0.1", port + 1);
+        torrentHandle.addAndConnectPeer("192.168.3.32", 12560);
 
         Thread.sleep(500000);
     }

@@ -8,7 +8,6 @@ import com.torrent4j.dht.model.PendingPeer;
 import com.torrent4j.dht.utils.DhtMessageEncoder;
 import com.torrent4j.kad.NodeId;
 import com.torrent4j.kad.RoutingTable;
-import com.torrent4j.manager.Task;
 import com.torrent4j.manager.TaskManager;
 import com.torrent4j.utils.BEncodeParser;
 import com.torrent4j.utils.ByteUtils;
@@ -70,6 +69,7 @@ public class DhtManager {
     private final Map<String, LinkedBlockingQueue<PendingPeer>> searchedPeers = new ConcurrentHashMap<>();
 
     public DhtManager(TaskManager taskManager) {
+//        this(NodeId.random().id, taskManager);
         this(NodeId.random().id, taskManager);
     }
 

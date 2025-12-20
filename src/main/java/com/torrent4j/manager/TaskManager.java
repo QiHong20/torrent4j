@@ -5,6 +5,7 @@ import com.torrent4j.dht.model.Peer;
 import com.torrent4j.dht.model.PeerSessionManager;
 import com.torrent4j.dht.model.PendingPeer;
 import com.torrent4j.enums.ConnectionMode;
+import com.torrent4j.enums.EncryptionMode;
 import com.torrent4j.manager.event.EventData;
 import com.torrent4j.manager.event.TaskManagerListener;
 import com.torrent4j.manager.taskevent.MetadataReceivedEvent;
@@ -25,7 +26,6 @@ import io.netty.channel.nio.NioIoHandler;
 import io.netty.channel.socket.SocketChannel;
 import io.netty.handler.traffic.GlobalTrafficShapingHandler;
 import lombok.Getter;
-import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
 
 import java.io.File;
@@ -53,9 +53,14 @@ public class TaskManager {
     private final int port;
 
     /**
+     * 加密模式
+     */
+    @Getter
+    private EncryptionMode encryptionMode = EncryptionMode.PLAINTEXT_ENCRYPTION;
+
+    /**
      * 连接模式
      */
-    @Setter
     @Getter
     private ConnectionMode connectionMode = ConnectionMode.UTP_TCP;
     /**
@@ -155,6 +160,15 @@ public class TaskManager {
         tasks.remove(task.getInfoHash());
     }
 
+    public void setConnectionMode(ConnectionMode connectionMode) {
+        this.connectionMode = connectionMode;
+        //TODO 对于已连接的连接，需要重新设置连接模式
+    }
+
+    public void setEncryptionMode(EncryptionMode encryptionMode) {
+        this.encryptionMode = encryptionMode;
+        //TODo 对于已连接的连接，需要重新设置加密模式
+    }
 
     /**
      * 设置上传限速
@@ -173,7 +187,6 @@ public class TaskManager {
     public void downloadRateLimit(long bytes) {
         this.globalTrafficShapingHandler.setReadLimit(bytes);
     }
-
 
     /**
      * 启动dht网络

@@ -23,6 +23,8 @@ public class UtpPeerConnectionManagerTests {
     public void downloadAllFromOnePeerAndMagnetLink() throws InterruptedException {
         TaskManager taskManager = new TaskManager(port, false);
         taskManager.uploadRateLimit(1024 * 1024);
+        taskManager.setConnectionMode(ConnectionMode.UTP);
+
         TorrentHandle torrentHandle = taskManager.download("magnet:?xt=urn:btih:e2467cbf021192c241367b892230dc1e05c0580e", new File("D://testDownload"));
         torrentHandle.addAndConnectPeer("192.168.3.32", 12560);
         Thread.sleep(500000);

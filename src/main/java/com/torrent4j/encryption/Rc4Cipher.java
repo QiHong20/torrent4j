@@ -2,6 +2,9 @@ package com.torrent4j.encryption;
 
 import com.torrent4j.utils.ByteUtils;
 
+import javax.crypto.Cipher;
+import javax.crypto.spec.SecretKeySpec;
+
 /**
  * RC4 流加密（适配 MSE/PE 协议，初始化后丢弃前 1024 字节）
  */
@@ -40,21 +43,20 @@ public class Rc4Cipher {
         byte[] encrypt = rc4Cipher.encrypt(bytes);
         System.out.println(ByteUtils.bytes2HexString(encrypt));
 
-//
-//
-//        // 1. 构建 RC4 密钥（原生 RC4 支持任意长度密钥，适配 MSE/PE 的 20 字节密钥）
-//        SecretKeySpec secretKey = new SecretKeySpec(key, "RC4");
-//
-//        // 2. 初始化 RC4 加密器（禁用填充，因为 RC4 是流加密，无需填充）
-//        Cipher  rc4Cipher = Cipher.getInstance("RC4"); // 等价于 "RC4/ECB/NoPadding"（ECB 模式对 RC4 无影响）
-//        rc4Cipher.init( Cipher.ENCRYPT_MODE , secretKey);
-//
-////        // 3. 跳过前 1024 字节：加密 1024 个空字节，丢弃结果（仅推进密钥流）
-////        byte[] dummyData = new byte[MsePeConstants.RC4_DROP_BYTES]; // 1024 字节
-////        rc4Cipher.update(dummyData); // 消耗前 1024 字节密钥流，结果不使用
-//
-//        byte[] bytes1 = rc4Cipher.doFinal(bytes);
-//        System.out.println(ByteUtils.bytes2HexString(bytes1));
+
+        // 1. 构建 RC4 密钥（原生 RC4 支持任意长度密钥，适配 MSE/PE 的 20 字节密钥）
+        SecretKeySpec secretKey = new SecretKeySpec(key, "RC4");
+
+        // 2. 初始化 RC4 加密器（禁用填充，因为 RC4 是流加密，无需填充）
+        Cipher rc4Cipher2 = Cipher.getInstance("RC4"); // 等价于 "RC4/ECB/NoPadding"（ECB 模式对 RC4 无影响）
+        rc4Cipher2.init(Cipher.ENCRYPT_MODE, secretKey);
+
+//        // 3. 跳过前 1024 字节：加密 1024 个空字节，丢弃结果（仅推进密钥流）
+        byte[] dummyData = new byte[MsePeConstants.RC4_DROP_BYTES]; // 1024 字节
+        rc4Cipher2.update(dummyData); // 消耗前 1024 字节密钥流，结果不使用
+
+        byte[] bytes1 = rc4Cipher2.doFinal(bytes);
+        System.out.println(ByteUtils.bytes2HexString(bytes1));
     }
 
 

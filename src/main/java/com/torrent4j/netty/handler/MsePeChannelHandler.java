@@ -135,7 +135,8 @@ public class MsePeChannelHandler extends ChannelInboundHandlerAdapter {
 
     @Override
     public void exceptionCaught(ChannelHandlerContext ctx, Throwable cause) throws Exception {
-        System.err.println("MSE/PE channel exception: " + cause.getMessage());
+        log.error("MSE/PE channel exception: ", cause);
+//        log.error("MSE/PE channel exception: " + cause.getMessage());
         ctx.close();
     }
 }

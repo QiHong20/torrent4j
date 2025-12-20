@@ -14,7 +14,8 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 public class MsePeClientExample {
     // 目标 Peer 地址和端口
-    private static final String PEER_HOST = "192.168.2.62";
+//    private static final String PEER_HOST = "192.168.2.62";
+    private static final String PEER_HOST = "192.168.3.32";
     //    private static final String PEER_HOST = "127.0.0.1";
     private static final int PEER_PORT = 12560;
     //    private static final int PEER_PORT = 51413;

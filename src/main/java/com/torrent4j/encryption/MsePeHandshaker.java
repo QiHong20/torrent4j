@@ -1,6 +1,7 @@
 package com.torrent4j.encryption;
 
 import com.torrent4j.kad.NodeId;
+import com.torrent4j.utils.BigIntegers;
 import com.torrent4j.utils.ByteUtils;
 import com.torrent4j.utils.PeerMessageEncode;
 import io.netty.buffer.ByteBuf;
@@ -26,14 +27,22 @@ public class MsePeHandshaker {
     private final ChannelHandlerContext ctx; // Netty 通道上下文
     private final MsePeHandshakeCallback callback; // 握手结果回调
 
-    // 密钥相关变量
-    private BigInteger privateKey;
-    private byte[] publicKey;
-    private BigInteger sharedSecret;
+    /**
+     * 私钥
+     */
+    private BigInteger Xa;
+    /**
+     * 公钥
+     */
+    private byte[] Ya;
     /**
      * 共享密钥
      */
-    private byte[] sharedSecretBytes;
+    private BigInteger S;
+    /**
+     * 共享密钥 字节数组
+     */
+    private byte[] SBytes;
     /**
      * 出站加密器
      */
@@ -90,15 +99,16 @@ public class MsePeHandshaker {
             throw new IllegalStateException("Only CLIENT can start handshake actively");
         }
         //The client generates a random integer Xa to use as its private key for this connection only. Xa must be at least 128 bits long; using more than 180 bits is not believed to add further security. 160 bits is recommended.
-        //=============================== 1. 生成私钥和公钥
-        this.privateKey = MsePeConstants.generatePrivateKey();
+        //=============================== 1. 生成私钥 (随机160位私钥)
+        this.Xa = MsePeConstants.generatePrivateKey();
         //The client calculates its public key: Ya = pow(G, Xa) mod P.
-        //计算公钥
-        this.publicKey = MsePeConstants.generatePublicKey(privateKey);
+        //===================================计算公钥(Ya = pow(G, Xa) mod P
+        this.Ya = MsePeConstants.generatePublicKey(Xa);
         //The client sends packet 1: Ya encoded as a 96-byte (768-bit) big-endian integer, followed by a string of random bytes with a randomly-chosen length from 0 to 512.
         //=========================== 2. 发送 Packet 1（公钥 + 随机填充）
         byte[] pad = MsePeConstants.generatePadData();
-        ByteBuf packet1 = buildPublicKeyPacket(publicKey, pad);
+        ByteBuf packet1 = this.buildPublicKeyPacket(Ya, pad);
+        log.info("发送cilent packet1 消息}");
         ctx.writeAndFlush(packet1);
         // 3. 更新状态
         state = HandshakeState.PUBLIC_KEY_EXCHANGED;
@@ -126,12 +136,12 @@ public class MsePeHandshaker {
                         // Client 状态：需区分接收的是 Packet 2（公钥）还是 Packet 4（响应）
                         if (inboundCipher == null) {
                             // 未初始化加密器 → 收到的是 Packet 2（Server 公钥）
-                            log.debug("Client received Packet 2 (state=PUBLIC_KEY_EXCHANGED, cipher not initialized), start handling");
-                            handleClientReceivePublicKey(data);
+                            log.debug("接收到packet2 消息：数据长度:{}", data.readableBytes());
+                            this.handleClientReceivePublicKey(data);
                         } else {
                             // 已初始化加密器 → 收到的是 Packet 4（Server 响应）
                             log.debug("Client received Packet 4 (state=PUBLIC_KEY_EXCHANGED, cipher initialized), start handling");
-                            handleClientReceivePacket4(data);
+                            this.handleClientReceivePacket4(data);
                         }
                     } else {
                         handleServerReceivePacket3(data);
@@ -160,14 +170,15 @@ public class MsePeHandshaker {
         byte[] clientPublicKey = new byte[96];
         data.readBytes(clientPublicKey);
         // 3. 生成 Server 私钥和公钥
-        this.privateKey = MsePeConstants.generatePrivateKey();
-        this.publicKey = MsePeConstants.generatePublicKey(privateKey);
+        this.Xa = MsePeConstants.generatePrivateKey();
+        this.Ya = MsePeConstants.generatePublicKey(Xa);
         // 4. 计算共享密钥 S
-        this.sharedSecret = MsePeConstants.calculateSharedSecret(privateKey, clientPublicKey);
-        this.sharedSecretBytes = MsePeConstants.toFixedLengthBytes(sharedSecret, 96);
+        this.S = MsePeConstants.calculateSharedSecret(Xa, clientPublicKey);
+//        this.sharedSecretBytes = MsePeConstants.toFixedLengthBytes(S, 96);
+        this.SBytes = BigIntegers.encodeUnsigned(S, 96);
         // 5. 发送 Packet 2（Server 公钥 + 随机填充）
         byte[] pad = MsePeConstants.generatePadData();
-        ByteBuf packet2 = buildPublicKeyPacket(publicKey, pad);
+        ByteBuf packet2 = buildPublicKeyPacket(Ya, pad);
         ctx.writeAndFlush(packet2);
         // 6. 更新状态
         state = HandshakeState.PUBLIC_KEY_EXCHANGED;
@@ -188,14 +199,14 @@ public class MsePeHandshaker {
         data.readBytes(req2XorReq3);
 
         // 2. 验证 req1 哈希（HASH("req1" + S)）
-        byte[] expectedReq1Hash = MsePeConstants.sha1(MsePeConstants.REQ1, sharedSecretBytes);
+        byte[] expectedReq1Hash = MsePeConstants.sha1(MsePeConstants.REQ1, SBytes);
         if (!java.util.Arrays.equals(req1Hash, expectedReq1Hash)) {
             fail("req1 hash verify failed");
             return;
         }
 
         // 3. 验证 SKEY（infoHash 一致性）
-        byte[] req3Hash = MsePeConstants.sha1(MsePeConstants.REQ3, sharedSecretBytes);
+        byte[] req3Hash = MsePeConstants.sha1(MsePeConstants.REQ3, SBytes);
         byte[] expectedReq2Hash = xor(req2XorReq3, req3Hash);
         byte[] actualReq2Hash = MsePeConstants.sha1(MsePeConstants.REQ2, skey);
         if (!java.util.Arrays.equals(expectedReq2Hash, actualReq2Hash)) {
@@ -204,8 +215,8 @@ public class MsePeHandshaker {
         }
 
         // 4. 初始化 RC4 加密器（Server 与 Client 反向）
-        byte[] inboundKey = MsePeConstants.deriveRc4Key(true, sharedSecretBytes, skey); // 接收 Client 数据的密钥
-        byte[] outboundKey = MsePeConstants.deriveRc4Key(false, sharedSecretBytes, skey); // 发送给 Client 数据的密钥
+        byte[] inboundKey = MsePeConstants.deriveRc4Key(true, SBytes, skey); // 接收 Client 数据的密钥
+        byte[] outboundKey = MsePeConstants.deriveRc4Key(false, SBytes, skey); // 发送给 Client 数据的密钥
         this.inboundCipher = new Rc4Cipher(inboundKey);
         this.outboundCipher = new Rc4Cipher(outboundKey);
 
@@ -271,7 +282,7 @@ public class MsePeHandshaker {
         }
 
         int dataLen = data.readableBytes();
-        log.debug("Client handling Packet 2 (received length: {})", dataLen);
+        log.debug("Client 处理 Packet 2 ( length: {})", dataLen);
 
         // 2. 校验 Packet 2 长度（协议要求：96 字节公钥 + 0~512 字节填充 → 总长度 96~608）
         if (dataLen < 96 || dataLen > 96 + MsePeConstants.MAX_PAD_LENGTH) {
@@ -284,37 +295,39 @@ public class MsePeHandshaker {
             // 3. 提取 Server 公钥 Yb（前 96 字节）→ 协议步骤：extracts Yb from the first 96 bytes of packet 2
             byte[] serverPublicKey = new byte[96];
             data.readBytes(serverPublicKey);
-            log.debug("Extracted Server public key Yb (length: 96)");
 
             // 4. 校验私钥是否存在（理论上 Client 发送 Packet 1 时已生成，双重防护）
-            if (this.privateKey == null) {
+            if (this.Xa == null) {
                 log.error("Client private key Xa is null when handling Packet 2");
                 fail("Private key not initialized");
                 return;
             }
-
+            log.info("计算共享密钥");
             // 5. 计算 Diffie-Hellman 共享密钥 S → 协议步骤：computes S = pow(Yb, Xa) mod P
-            this.sharedSecret = MsePeConstants.calculateSharedSecret(privateKey, serverPublicKey);
+            this.S = MsePeConstants.calculateSharedSecret(Xa, serverPublicKey);
             log.debug("Computed Diffie-Hellman shared secret S");
 
             // 6. 安全丢弃私钥 Xa → 协议步骤：Xa is then securely discarded（置为 null 让 GC 回收，避免内存残留）
-            this.privateKey = null;
+            this.Xa = null;
             log.debug("Client private key Xa discarded securely");
 
             // 7. S 编码为 96 字节大端整数 → 协议步骤：S is encoded as a 96-byte big-endian integer
             //客户端从数据包2的前96个字节中提取Yb，并计算迪菲-赫尔曼共享密钥：S = pow(Yb, Xa) mod P。然后，Xa被安全丢弃。
-            this.sharedSecretBytes = MsePeConstants.toFixedLengthBytes(sharedSecret, 96);
+//            this.sharedSecretBytes = MsePeConstants.toFixedLengthBytes(S, 96);
+            this.SBytes = BigIntegers.encodeUnsigned(S, 96);
             log.debug("Shared secret S encoded to 96-byte big-endian bytes");
 
             // 8. 读取并丢弃 Packet 2 中的填充数据（仅同步通道，无实际意义）
             int padLength = dataLen - 96;
             if (padLength > 0) {
+//                String s = ByteUtils.bytes2HexString(ByteUtils.byteBuf2Bytes(data));
+//                log.debug("Packet 2 pad data: {}", s);
                 data.skipBytes(padLength);
                 log.debug("Discarded Packet 2 pad data (length: {})", padLength);
             }
 
             // 9. 发送 Packet 3（触发加密器初始化 + 加密协商）
-            sendClientPacket3();
+            this.sendClientPacket3();
             log.debug("Client sent Packet 3 (encryption negotiation) after handling Packet 2");
 
         } catch (Exception e) {
@@ -332,7 +345,7 @@ public class MsePeHandshaker {
      */
     private void sendClientPacket3() {
         // 前置校验：确保共享密钥已初始化（双重防护）
-        if (this.sharedSecretBytes == null || this.sharedSecretBytes.length != 96) {
+        if (this.SBytes == null || this.SBytes.length != 96) {
             log.error("Shared secret S is not initialized or invalid (must be 96 bytes)");
             fail("Invalid shared secret S");
             return;
@@ -348,14 +361,19 @@ public class MsePeHandshaker {
             log.debug("Building Packet 3 verify segment (40 bytes plaintext)");
 
             // 1.1 前 20 字节：HASH("req1" + S) → 用于 Server 验证共享密钥 S 一致性
-            byte[] req1Hash = MsePeConstants.sha1(MsePeConstants.REQ1, this.sharedSecretBytes);
-            log.debug("Generated req1Hash (HASH(\"req1\" + S)): {}", Hex.encodeHexString(req1Hash));
+            log.info("执行 HASH(\"req1\" + S)");
+            byte[] req1Hash = MsePeConstants.sha1(MsePeConstants.REQ1, this.SBytes);
+            log.debug("生成 req1Hash (HASH(\"req1\" + S)): {}", Hex.encodeHexString(req1Hash));
 
             // 1.2 后 20 字节：HASH("req2" + SKEY) XOR HASH("req3" + S) → 用于 Server 验证 SKEY（infoHash）
+            log.info("执行(HASH(\"req2\" + SKEY)");
             byte[] req2Hash = MsePeConstants.sha1(MsePeConstants.REQ2, this.skey); // SKEY = infoHash（20 字节）
-            byte[] req3Hash = MsePeConstants.sha1(MsePeConstants.REQ3, this.sharedSecretBytes);
+            log.debug("生成 req2Hash  {}", Hex.encodeHexString(req2Hash));
+            log.info("执行HASH(\"req3\" + S))");
+            byte[] req3Hash = MsePeConstants.sha1(MsePeConstants.REQ3, this.SBytes);
+            log.debug("生成 req3Hash  {}", Hex.encodeHexString(req3Hash));
             byte[] req2XorReq3 = xor(req2Hash, req3Hash); // 异或运算
-            log.debug("Generated req2Hash XOR req3Hash: {}", Hex.encodeHexString(req2XorReq3));
+            log.debug("生成 req2Hash XOR req3Hash: {}", Hex.encodeHexString(req2XorReq3));
 
             // 验证段组装（40 字节 = req1Hash + req2XorReq3）
             ByteBuf verifySegment = Unpooled.buffer(40);
@@ -363,26 +381,25 @@ public class MsePeHandshaker {
             verifySegment.writeBytes(req2XorReq3);
 
             // ==================== 2. 构建加密段明文（未加密前的原始内容）====================
-            log.debug("Building Packet 3 encrypted segment (plaintext)");
+            log.debug("构建加密段明文（未加密前的原始内容");
 
             ByteBuf encryptPlainSegment = Unpooled.buffer();
             // 2.1 VC：8 字节全 0 → 用于 Server 验证 RC4 密钥流一致性
             encryptPlainSegment.writeBytes(MsePeConstants.VC);
-            log.debug("Added VC (8 bytes 0x00) to encrypted segment");
+//            log.debug("Added VC (8 bytes 0x00) to encrypted segment");
+            log.debug("添加 VC (8 bytes 0x00) to encrypted segment");
 
             // 2.2 crypto_provide：4 字节大端整数 → 告知 Server Client 支持的加密模式
             // 这里同时支持 RC4（0x02）和明文（0x01），按协议用 bit 标识
-//            int cryptoProvide = MsePeConstants.CRYPTO_RC4 | MsePeConstants.CRYPTO_PLAINTEXT;
-            int cryptoProvide = MsePeConstants.CRYPTO_PLAINTEXT;
-//            int cryptoProvide = MsePeConstants.CRYPTO_RC4 ;
+            int cryptoProvide = MsePeConstants.CRYPTO_RC4 | MsePeConstants.CRYPTO_PLAINTEXT;
             encryptPlainSegment.writeInt(cryptoProvide);
-            log.debug("Added crypto_provide (support RC4 + Plaintext): 0x{}", Integer.toHexString(cryptoProvide));
+            log.debug("添加 crypto_provide (support RC4 + Plaintext): 0x{}", Integer.toHexString(cryptoProvide));
 
             // 2.3 len(PadC)：2 字节大端整数 + PadC：0~512 字节填充（协议推荐全 0，用于扩展）
             byte[] padC = MsePeConstants.generatePadData(); // 生成随机长度填充（0~512 字节）
             encryptPlainSegment.writeShort(padC.length);
             encryptPlainSegment.writeBytes(padC);
-            log.debug("Added PadC (length: {}, all 0x00): {}", padC.length, Hex.encodeHexString(padC));
+            log.debug("添加 PadC (length: {}, all 0x00): {}", padC.length, Hex.encodeHexString(padC));
 
             // 2.4 len(IA)：2 字节大端整数 + IA：初始数据（可内嵌 BT 标准握手消息，减少交互）
             //TODO : 实际开发中替换为 BT 标准握手消息（68 字节：19:BitTorrent protocol + 8 保留字节 + 20 infoHash + 20 PeerID）
@@ -399,13 +416,13 @@ public class MsePeHandshaker {
             log.debug("Encrypting Packet 3 encrypted segment with RC4");
 
             // 3.1 派生 RC4 密钥（协议要求：outboundKey = HASH("keyA" + S + SKEY)）
-            byte[] outboundKey = MsePeConstants.deriveRc4Key(true, this.sharedSecretBytes, this.skey);
+            byte[] outboundKey = MsePeConstants.deriveRc4Key(true, this.SBytes, this.skey);
             log.debug("Derived RC4 outbound key (HASH(\"keyA\" + S + SKEY)): {}", Hex.encodeHexString(outboundKey));
 
             // 3.2 初始化 RC4 加密器（自动丢弃前 1024 字节，符合协议安全要求）
             this.outboundCipher = new Rc4Cipher(outboundKey);
             // 3.3 初始化入站 RC4 加密器（用于解密 Server 回复的 Packet 4）
-            byte[] inboundKey = MsePeConstants.deriveRc4Key(false, this.sharedSecretBytes, this.skey);
+            byte[] inboundKey = MsePeConstants.deriveRc4Key(false, this.SBytes, this.skey);
             log.debug("Derived RC4 inbound key (HASH(\"keyB\" + S + SKEY)): {}", Hex.encodeHexString(inboundKey));
             this.inboundCipher = new Rc4Cipher(inboundKey);
 
@@ -418,11 +435,13 @@ public class MsePeHandshaker {
 
             // ==================== 4. 组装 Packet 3 并发送（验证段 + 加密段）====================
             ByteBuf packet3 = Unpooled.buffer();
-            packet3.writeBytes(verifySegment.array()); // 验证段（40 字节明文）
+            packet3.writeBytes(ByteUtils.byteBuf2Bytes(verifySegment)); // 验证段（40 字节明文）
             packet3.writeBytes(encryptedData); // 加密段（RC4 加密后）
             log.debug("Packet 3 assembled (total length: {} = 40 (verify) + {} (encrypted))",
                     packet3.readableBytes(), encryptedData.length);
 
+            log.debug("Packet 3 length: {}", packet3.readableBytes());
+            log.debug("Packet 3: {}", Hex.encodeHexString(ByteUtils.copyByteBuf2Bytes(packet3)));
             // 发送 Packet 3
             ctx.writeAndFlush(packet3);
             log.info("Client sent MSE/PE Packet 3 (encryption negotiation)");
@@ -446,7 +465,7 @@ public class MsePeHandshaker {
         data.readBytes(encryptedData);
 
         byte[] decryptedData = inboundCipher.encrypt(encryptedData);
-        ByteBuf decryptedBuf = io.netty.buffer.Unpooled.wrappedBuffer(decryptedData);
+        ByteBuf decryptedBuf = Unpooled.wrappedBuffer(decryptedData);
 
         // 2. 验证 VC（8 字节全 0）
         byte[] vc = new byte[8];
