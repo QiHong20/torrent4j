@@ -5,12 +5,14 @@ import com.torrent4j.utils.ByteUtils;
 import com.torrent4j.utils.NetUtils;
 import lombok.Getter;
 import lombok.Setter;
+import lombok.extern.slf4j.Slf4j;
 
 import java.util.Arrays;
 
 /**
  * 待连接待确认的peer（peer的初始状态
  */
+@Slf4j
 public class PendingPeer {
 
 
@@ -32,6 +34,18 @@ public class PendingPeer {
     @Setter
     private ConnectionMode connectionMode;
 
+
+    @Getter
+    private PeerMessageEncryption peerMessageEncryption;
+
+
+    /**
+     * 初始化加密处理器
+     */
+    public void initEncryption() {
+        this.peerMessageEncryption = PeerMessageEncryption.initClient(this.fileNodeId);
+    }
+
     public String toString() {
         return String.format("pendingPeer %s:%s,infoHash:%s", getIp(), getPort(), ByteUtils.bytes2HexString(fileNodeId));
     }
@@ -52,8 +66,8 @@ public class PendingPeer {
         return ByteUtils.bytes2HexString(fileNodeId);
     }
 
-    public static String getMapKey(String fileInfoHash, String ip, int port) {
-        return fileInfoHash + ":" + ip + ":" + port;
+    public static String getMapKey(String ip, int port) {
+        return ip + ":" + port;
     }
 
     public String getIp() {

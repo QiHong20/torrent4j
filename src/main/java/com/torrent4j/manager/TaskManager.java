@@ -2,6 +2,7 @@ package com.torrent4j.manager;
 
 import com.torrent4j.dht.DhtManager;
 import com.torrent4j.dht.model.Peer;
+import com.torrent4j.dht.model.PeerMessageEncryption;
 import com.torrent4j.dht.model.PeerSessionManager;
 import com.torrent4j.dht.model.PendingPeer;
 import com.torrent4j.enums.ConnectionMode;
@@ -117,19 +118,19 @@ public class TaskManager {
     }
 
 
-    private PendingPeer getPendingPeer(String fileInfoHash, String ip, int port) {
-        return this.pendingPeers.get(PendingPeer.getMapKey(fileInfoHash, ip, port));
+    private PendingPeer getPendingPeer(String ip, int port) {
+        return this.pendingPeers.get(PendingPeer.getMapKey(ip, port));
     }
 
     public void removePendingPeer(PendingPeer pendingPeer) {
         if (pendingPeer != null) {
-            this.pendingPeers.remove(PendingPeer.getMapKey(pendingPeer.getInfoHashHex(), pendingPeer.getIp(), pendingPeer.getPort()));
+            this.pendingPeers.remove(PendingPeer.getMapKey(pendingPeer.getIp(), pendingPeer.getPort()));
         }
     }
 
     public void addPendingPeer(PendingPeer pendingPeer) {
         if (pendingPeer != null) {
-            this.pendingPeers.put(PendingPeer.getMapKey(pendingPeer.getInfoHashHex(), pendingPeer.getIp(), pendingPeer.getPort()), pendingPeer);
+            this.pendingPeers.put(PendingPeer.getMapKey(pendingPeer.getIp(), pendingPeer.getPort()), pendingPeer);
         }
     }
 
@@ -316,15 +317,6 @@ public class TaskManager {
 
     }
 
-    /**
-     * 主动发送握手信息
-     * <a href="https://www.bittorrent.org/beps/bep_0003.html">参考资料</a>
-     */
-    public void sendHandshakeMessage(Channel channel, PendingPeer pendingPeer, byte[] peerId) {
-        ByteBuf handshake = PeerMessageEncode.createHandshakeMessage(pendingPeer.getFileNodeId(), peerId);
-        channel.writeAndFlush(new PeerOutGoingHandshakeMessage(handshake, peerId, pendingPeer));
-        log.info("发送握手消息到: {}:{}", pendingPeer.getIp(), pendingPeer);
-    }
 
     /**
      * 发挥握手信息
@@ -334,6 +326,59 @@ public class TaskManager {
         ByteBuf handshake = PeerMessageEncode.createHandshakeMessage(peer.getFileNodeId(), nodeId);
         channel.writeAndFlush(new PeerMessage(peer, handshake, channel));
         log.info("发送握手消息到: {}:{}", peer.getIp(), peer.getPort());
+    }
+
+    /**
+     * 主动发送握手信息
+     * <a href="https://www.bittorrent.org/beps/bep_0003.html">参考资料</a>
+     */
+    public void sendHandshakeMessage(Channel channel, PendingPeer pendingPeer, byte[] peerId) {
+        PeerMessageEncryption peerMessageEncryption = pendingPeer.getPeerMessageEncryption();
+        if (peerMessageEncryption == null) {
+            ByteBuf handshake = PeerMessageEncode.createHandshakeMessage(pendingPeer.getFileNodeId(), peerId);
+            channel.writeAndFlush(new PeerOutGoingHandshakeMessage(handshake, peerId, pendingPeer));
+            log.info("发送握手消息到: {}:{}", pendingPeer.getIp(), pendingPeer);
+        } else {
+            switch (peerMessageEncryption.getState()) {
+                //如果是初始状态，则发送MSE握手信息
+                case INIT -> peerMessageEncryption.sendPacket1(channel);
+                case PUBLIC_KEY_EXCHANGED -> {
+// TODO                   ByteBuf handshake = PeerMessageEncode.createHandshakeMessage(pendingPeer.getFileNodeId(), peerId)
+//                    peerMessageEncryption.sendPacket2(channel, handshake);
+                }
+            }
+        }
+    }
+
+    public Peer onMessage(Channel channel, String ip, int port, ByteBuf buf) {
+        PendingPeer pendingPeer = getPendingPeer(ip, port);
+        if (pendingPeer != null) {
+
+            //检测该pendingPeer是否加密发送的握手
+            if (pendingPeer.getPeerMessageEncryption() != null) {
+                switch (pendingPeer.getPeerMessageEncryption().getState()) {
+                    case WAITING_FOR_PUBLIC_KEY -> {
+                        //收到公钥,然后发送握手消息
+                        pendingPeer.getPeerMessageEncryption().onPacket2(channel, buf, getDhtManager().getNodeId());
+                        return null;
+                    }
+                    case PUBLIC_KEY_EXCHANGED -> {
+                        // 收到对方握手消息，握手结束
+                        ByteBuf byteBuf = pendingPeer.getPeerMessageEncryption().onPacket4(buf);
+                        return onHandshakeMessage(channel, ip, port, byteBuf);
+                    }
+                    default -> throw new RuntimeException("未知的情况");
+                }
+
+            } else {
+                return onHandshakeMessage(channel, ip, port, buf);
+            }
+        } else {
+            //TODO
+            throw new RuntimeException("暂未实现");
+        }
+
+
     }
 
 
@@ -351,7 +396,7 @@ public class TaskManager {
         log.info("对方地址: {}:{}", ip, port);
         //查找task
         Task task = getRunningTask(ByteUtils.bytes2HexString(decode.getInfoHashBytes()));
-        PendingPeer pendingPeer = getPendingPeer(fileInfoHash, ip, port);
+        PendingPeer pendingPeer = getPendingPeer(ip, port);
         if (task == null) {
             this.removePendingPeer(pendingPeer);
             log.error("未找到任务");
@@ -360,26 +405,27 @@ public class TaskManager {
             }
             throw new RuntimeException("未找到任务");
         }
+
         Peer peer = null;
 
         if (pendingPeer == null) {
+            //TODO encryption相关逻辑,如果是加密握手，则先生成pendingPeer，并且返回握手消息
+
             peer = task.getPeer(ip, port);
-            //TODO 没有则直接生成peer并挂载到Task对象中,并且发送握手消息
+            // 没有则直接生成peer并挂载到Task对象中,并且发送握手消息
             if (peer == null) {
                 peer = Peer.from(infoHashBytes, ip, port);
             }
             task.addPeer(peer);
             this.returnHandshakeMessage(channel, peer, getDhtManager().getNodeId());
         } else {
-
-            //TODO 存在则生成peer并挂载到Task对象中，并且删除待连接对象
+            // 存在则生成peer并挂载到Task对象中，并且删除待连接对象
             peer = task.getPeer(ip, port);
             if (peer == null) {
                 peer = Peer.from(pendingPeer);
             }
             task.addPeer(peer);
             this.removePendingPeer(pendingPeer);
-
         }
         task.emitEvent(new PeerHandshakeSuccessEvent(peer, task));
 

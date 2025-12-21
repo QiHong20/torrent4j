@@ -1,8 +1,7 @@
 package com.torrent4j.server;
 
-import com.torrent4j.manager.Task;
 import com.torrent4j.manager.TaskManager;
-import com.torrent4j.netty.handler.PeerHandshakeHandler;
+import com.torrent4j.netty.handler.TcpPeerHandshakeHandler;
 import io.netty.bootstrap.Bootstrap;
 import io.netty.bootstrap.ServerBootstrap;
 import io.netty.channel.*;
@@ -81,7 +80,7 @@ public class TcpServer {
 
                                 .addLast(new TcpMessageHandler())
                                 //握手处理
-                                .addLast(new PeerHandshakeHandler(TcpServer.this));
+                                .addLast(new TcpPeerHandshakeHandler(TcpServer.this));
 
                     }
                 })
@@ -109,7 +108,7 @@ public class TcpServer {
 
                                 .addLast(new TcpMessageHandler())
                                 //握手处理
-                                .addLast(new PeerHandshakeHandler(TcpServer.this));
+                                .addLast(new TcpPeerHandshakeHandler(TcpServer.this));
                     }
                 })
                 .option(ChannelOption.CONNECT_TIMEOUT_MILLIS, 5000)

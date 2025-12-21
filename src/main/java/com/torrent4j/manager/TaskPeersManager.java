@@ -3,6 +3,7 @@ package com.torrent4j.manager;
 import com.torrent4j.dht.model.Peer;
 import com.torrent4j.dht.model.PendingPeer;
 import com.torrent4j.enums.ConnectionMode;
+import com.torrent4j.enums.EncryptionMode;
 import com.torrent4j.server.TcpServer;
 import com.torrent4j.server.UdpServer;
 import io.netty.buffer.ByteBuf;
@@ -75,18 +76,20 @@ public class TaskPeersManager {
                 return;
             }
         }
-        //添加至pendingPeer
+        //添加至 pendingPeer
         getTaskManager().addPendingPeer(pendingPeer);
+        if (getTaskManager().getEncryptionMode() == EncryptionMode.ENCRYPTION_ONLY || getTaskManager().getEncryptionMode() == EncryptionMode.PLAINTEXT_ENCRYPTION) {
+            pendingPeer.initEncryption();
+        }
+
         switch (getTaskManager().getConnectionMode()) {
             case TCP -> {
                 if (pendingPeer.getConnectionMode() != null) {
                     getTaskManager().removePendingPeer(pendingPeer);
                     return;
                 }
-
                 pendingPeer.setConnectionMode(ConnectionMode.TCP);
-
-                //发起tcp连接
+                //发起 tcp 连接
                 this.tcpConnect(pendingPeer);
             }
             case UTP -> {
@@ -96,7 +99,7 @@ public class TaskPeersManager {
                 }
                 pendingPeer.setConnectionMode(ConnectionMode.UTP);
 
-                //发起utp连接
+                //发起 utp 连接
                 this.utpConnect(pendingPeer);
 
             }
@@ -138,9 +141,9 @@ public class TaskPeersManager {
                 .addListener((ChannelFuture future) -> {
                     if (future.isSuccess()) {
                         //初始化会话
-                        log.info("成功连接到peer: {}", pendingPeer);
+                        log.info("成功连接到peer: {},准备握手", pendingPeer);
                         //发送握手
-                        task.getTaskManager().sendHandshakeMessage(future.channel(), pendingPeer, task.getTaskManager().getDhtManager().getNodeId());
+                        getTaskManager().sendHandshakeMessage(future.channel(), pendingPeer, task.getTaskManager().getDhtManager().getNodeId());
 
                     } else {
                         task.getTaskManager().removePendingPeer(pendingPeer);

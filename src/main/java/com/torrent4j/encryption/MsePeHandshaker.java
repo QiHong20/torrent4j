@@ -1,5 +1,6 @@
 package com.torrent4j.encryption;
 
+import com.torrent4j.enums.MseHandshakeState;
 import com.torrent4j.kad.NodeId;
 import com.torrent4j.utils.BigIntegers;
 import com.torrent4j.utils.ByteUtils;
@@ -53,16 +54,8 @@ public class MsePeHandshaker {
     private Rc4Cipher inboundCipher;
 
     // 握手状态
-    private volatile HandshakeState state = HandshakeState.INIT;
+    private volatile MseHandshakeState state = MseHandshakeState.INIT;
     private int selectedCryptoMode; // 协商后的加密模式
-
-    // 握手状态枚举
-    private enum HandshakeState {
-        INIT, // 初始化
-        PUBLIC_KEY_EXCHANGED, // 公钥交换完成
-        HANDSHAKE_COMPLETED, // 握手成功
-        HANDSHAKE_FAILED // 握手失败
-    }
 
     /**
      * 构造函数
@@ -85,7 +78,7 @@ public class MsePeHandshaker {
 
         // 启动握手超时定时器（30 秒）
         ctx.channel().eventLoop().schedule(() -> {
-            if (state != HandshakeState.HANDSHAKE_COMPLETED) {
+            if (state != MseHandshakeState.HANDSHAKE_COMPLETED) {
                 fail("Handshake timeout");
             }
         }, MsePeConstants.HANDSHAKE_TIMEOUT_MS, TimeUnit.MILLISECONDS);
@@ -111,14 +104,14 @@ public class MsePeHandshaker {
         log.info("发送cilent packet1 消息}");
         ctx.writeAndFlush(packet1);
         // 3. 更新状态
-        state = HandshakeState.PUBLIC_KEY_EXCHANGED;
+        state = MseHandshakeState.PUBLIC_KEY_EXCHANGED;
     }
 
     /**
      * 处理接收到的握手数据（Netty 通道读取数据时调用）
      */
     public void handleReceivedData(ByteBuf data) {
-        if (state == HandshakeState.HANDSHAKE_COMPLETED || state == HandshakeState.HANDSHAKE_FAILED) {
+        if (state == MseHandshakeState.HANDSHAKE_COMPLETED || state == MseHandshakeState.HANDSHAKE_FAILED) {
             return;
         }
 
@@ -181,7 +174,7 @@ public class MsePeHandshaker {
         ByteBuf packet2 = buildPublicKeyPacket(Ya, pad);
         ctx.writeAndFlush(packet2);
         // 6. 更新状态
-        state = HandshakeState.PUBLIC_KEY_EXCHANGED;
+        state = MseHandshakeState.PUBLIC_KEY_EXCHANGED;
     }
 
     /**
@@ -207,7 +200,7 @@ public class MsePeHandshaker {
 
         // 3. 验证 SKEY（infoHash 一致性）
         byte[] req3Hash = MsePeConstants.sha1(MsePeConstants.REQ3, SBytes);
-        byte[] expectedReq2Hash = xor(req2XorReq3, req3Hash);
+        byte[] expectedReq2Hash = ByteUtils.xor(req2XorReq3, req3Hash);
         byte[] actualReq2Hash = MsePeConstants.sha1(MsePeConstants.REQ2, skey);
         if (!java.util.Arrays.equals(expectedReq2Hash, actualReq2Hash)) {
             fail("SKEY (infoHash) verify failed");
@@ -260,7 +253,7 @@ public class MsePeHandshaker {
         sendServerPacket4();
 
         // 11. 握手完成，回调结果
-        state = HandshakeState.HANDSHAKE_COMPLETED;
+        state = MseHandshakeState.HANDSHAKE_COMPLETED;
         callback.onSuccess(selectedCryptoMode, outboundCipher, inboundCipher, ia);
     }
 
@@ -372,7 +365,7 @@ public class MsePeHandshaker {
             log.info("执行HASH(\"req3\" + S))");
             byte[] req3Hash = MsePeConstants.sha1(MsePeConstants.REQ3, this.SBytes);
             log.debug("生成 req3Hash  {}", Hex.encodeHexString(req3Hash));
-            byte[] req2XorReq3 = xor(req2Hash, req3Hash); // 异或运算
+            byte[] req2XorReq3 = ByteUtils.xor(req2Hash, req3Hash); // 异或运算
             log.debug("生成 req2Hash XOR req3Hash: {}", Hex.encodeHexString(req2XorReq3));
 
             // 验证段组装（40 字节 = req1Hash + req2XorReq3）
@@ -489,7 +482,7 @@ public class MsePeHandshaker {
         }
 
         // 5. 握手完成，回调结果
-        state = HandshakeState.HANDSHAKE_COMPLETED;
+        state = MseHandshakeState.HANDSHAKE_COMPLETED;
         callback.onSuccess(selectedCryptoMode, outboundCipher, inboundCipher, new byte[0]);
     }
 
@@ -524,25 +517,13 @@ public class MsePeHandshaker {
         return buf;
     }
 
-    /**
-     * 字节数组异或运算
-     */
-    private byte[] xor(byte[] a, byte[] b) {
-        if (a.length != b.length) {
-            throw new IllegalArgumentException("XOR operands must have the same length");
-        }
-        byte[] result = new byte[a.length];
-        for (int i = 0; i < a.length; i++) {
-            result[i] = (byte) (a[i] ^ b[i]);
-        }
-        return result;
-    }
+
 
     /**
      * 握手失败
      */
     private void fail(String reason) {
-        state = HandshakeState.HANDSHAKE_FAILED;
+        state = MseHandshakeState.HANDSHAKE_FAILED;
         callback.onFailure(new Exception("MSE/PE handshake failed: " + reason));
         // 关闭通道
         ctx.close();

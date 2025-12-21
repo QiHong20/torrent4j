@@ -111,25 +111,29 @@ public class Peer {
 
     private final AtomicBoolean isPause = new AtomicBoolean(false);
 
+    @Getter
+    private final PeerMessageEncryption peerMessageEncryption;
 
-    private Peer(byte[] fileNodeId, byte[] ipBytes, byte[] portBytes) {
+
+    private Peer(byte[] fileNodeId, byte[] ipBytes, byte[] portBytes, PeerMessageEncryption peerMessageEncryption) {
         this.fileNodeId = fileNodeId;
         this.ipBytes = ipBytes;
         this.portBytes = portBytes;
         this.peerHandler = new PeerHandler(this);
+        this.peerMessageEncryption = peerMessageEncryption;
     }
 
-    private Peer(byte[] fileNodeId, String ip, int port) {
-        this(fileNodeId, NetUtils.parseIpToBytes(ip), NetUtils.parsePortToBytes(port));
+    private Peer(byte[] fileNodeId, String ip, int port, PeerMessageEncryption peerMessageEncryption) {
+        this(fileNodeId, NetUtils.parseIpToBytes(ip), NetUtils.parsePortToBytes(port), peerMessageEncryption);
     }
 
     public static Peer from(PendingPeer pendingPeer) {
-        return new Peer(pendingPeer.getFileNodeId(), pendingPeer.getIp(), pendingPeer.getPort());
+        return new Peer(pendingPeer.getFileNodeId(), pendingPeer.getIp(), pendingPeer.getPort(), pendingPeer.getPeerMessageEncryption());
 
     }
 
     public static Peer from(byte[] infoHashBytes, String ip, int port) {
-        return new Peer(infoHashBytes, ip, port);
+        return new Peer(infoHashBytes, ip, port, null);
     }
 
 
@@ -164,13 +168,12 @@ public class Peer {
 
 
 //    public void handShakeSent() {
-////        this.session.isHandShakeSent.set(true);
+
+    /// /        this.session.isHandShakeSent.set(true);
 //        if (isHandshakeDone()) {
 //            this.getTask().emitEvent(new PeerHandshakeSuccessEvent(this, getTask()));
 //        }
 //    }
-
-
     public void metadataHandShakeSent() {
         this.session.isMetadataHandShakeSent.set(true);
         if (isMetadataHandShakeDone()) {
@@ -691,7 +694,6 @@ public class Peer {
     }
 
 
-
     private void sendChokeMessage() {
         ByteBuf chokeMessage = PeerMessageEncode.createChokeMessage();
         writeAndFlush(chokeMessage);
@@ -750,12 +752,9 @@ public class Peer {
 //        if (isHandshakeDone()) {
 //            this.getTask().emitEvent(new PeerHandshakeSuccessEvent(this, getTask()));
 
-            this.sendInitMessage();
+        this.sendInitMessage();
 //        }
     }
-
-
-
 
 
     /**

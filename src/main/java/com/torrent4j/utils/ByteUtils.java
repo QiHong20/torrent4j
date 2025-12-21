@@ -63,14 +63,7 @@ public class ByteUtils {
         return hexFormat.parseHex(infoHashHex);
     }
 
-    public static byte[] xor(byte[] a, byte[] b) {
 
-        byte[] result = new byte[a.length];
-        for (int i = 0; i < a.length; i++) {
-            result[i] = (byte) (a[i] ^ b[i]);
-        }
-        return result;
-    }
 
 
     public static byte[] copyByteBuf2Bytes(ByteBuf buf) {
@@ -83,6 +76,20 @@ public class ByteUtils {
         byte[] bytes = new byte[buf.readableBytes()];
         buf.readBytes(bytes);
         return bytes;
+    }
+
+    /**
+     * 字节数组异或运算
+     */
+    public static byte[] xor(byte[] a, byte[] b) {
+        if (a.length != b.length) {
+            throw new IllegalArgumentException("XOR operands must have the same length");
+        }
+        byte[] result = new byte[a.length];
+        for (int i = 0; i < a.length; i++) {
+            result[i] = (byte) (a[i] ^ b[i]);
+        }
+        return result;
     }
 
 }
