@@ -354,5 +354,27 @@ public class TorrentUtils {
         }
     }
 
+    /**
+     * 计算单个 Piece 的实际长度（处理最后一个 Piece 小于定义长度的情况）
+     */
+    public static int calculatePieceActualLength(int pieceIndex, int pieceLength, long totalLength) {
+        long totalPieces = (totalLength + pieceLength - 1) / pieceLength;
+        // 最后一个 Piece：总长度 - 前面所有 Piece 的总长度
+        if (pieceIndex == totalPieces - 1) {
+            return Math.toIntExact(totalLength - (long) pieceIndex * pieceLength);
+        }
+        // 非最后一个 Piece：使用定义的 Piece 长度
+        return pieceLength;
+    }
+
+    /**
+     * 计算单个 Block 的长度（最后一个 Block 可能小于 16KB）
+     */
+    public static int calculateBlockLength(int blockBeginOffset, int defaultBlockSize, long pieceActualLength) {
+        // 剩余未请求的字节数
+        long remainingBytes = pieceActualLength - blockBeginOffset;
+        // 剩余字节 < 默认 Block 大小 → 取剩余字节数，否则取默认大小
+        return remainingBytes < defaultBlockSize ? (int) remainingBytes : defaultBlockSize;
+    }
 
 }

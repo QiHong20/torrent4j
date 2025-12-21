@@ -10,6 +10,7 @@ import com.torrent4j.manager.event.TaskManagerListener;
 import com.torrent4j.manager.taskevent.MetadataReceivedEvent;
 import com.torrent4j.manager.taskevent.PeerHandshakeSuccessEvent;
 import com.torrent4j.model.*;
+import com.torrent4j.model.message.TorrentHandshakeMessage;
 import com.torrent4j.netty.handler.UdpTcpGlobalTrafficShapingHandler;
 import com.torrent4j.server.TcpServer;
 import com.torrent4j.server.UdpServer;
@@ -318,8 +319,8 @@ public class TaskManager {
      * <a href="https://www.bittorrent.org/beps/bep_0003.html">参考资料</a>
      */
     private void returnHandshakeMessage(Channel channel, Peer peer, byte[] nodeId) {
-        ByteBuf handshake = PeerMessageEncode.createHandshakeMessage(peer.getFileNodeId(), nodeId);
-        channel.writeAndFlush(new PeerMessage(peer, handshake, channel));
+//        ByteBuf handshake = PeerMessageEncode.createHandshakeMessage(peer.getFileNodeId(), nodeId);
+        channel.writeAndFlush(new PeerMessage(peer, new TorrentHandshakeMessage(peer, nodeId), channel));
         log.info("发送握手消息到: {}:{}", peer.getIp(), peer.getPort());
     }
 

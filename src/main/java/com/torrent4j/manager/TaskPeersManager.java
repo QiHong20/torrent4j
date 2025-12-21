@@ -5,7 +5,6 @@ import com.torrent4j.dht.model.PendingPeer;
 import com.torrent4j.enums.ConnectionMode;
 import com.torrent4j.server.TcpServer;
 import com.torrent4j.server.UdpServer;
-import io.netty.buffer.ByteBuf;
 import io.netty.channel.Channel;
 import io.netty.channel.ChannelFuture;
 import lombok.Getter;
@@ -14,7 +13,6 @@ import lombok.extern.slf4j.Slf4j;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
-import java.util.function.Predicate;
 
 /**
  * 任务的节点连接管理器
@@ -35,19 +33,19 @@ public class TaskPeersManager {
     }
 
 
-    /**
-     * 广播消息
-     *
-     * @param message   消息
-     * @param predicate 筛选条件
-     */
-    public void broadcastMessage(ByteBuf message, Predicate<Peer> predicate) {
-        peerMap.values().stream()
-                .filter(predicate)
-                .filter(Peer::isConnecting)
-                .forEach(v -> v.writeAndFlush(message.copy()));
-        message.release();
-    }
+//    /**
+//     * 广播消息
+//     *
+//     * @param message   消息
+//     * @param predicate 筛选条件
+//     */
+//    public void broadcastMessage(ByteBuf message, Predicate<Peer> predicate) {
+//        peerMap.values().stream()
+//                .filter(predicate)
+//                .filter(Peer::isConnecting)
+//                .forEach(v -> v.writeAndFlush(message.copy()));
+//        message.release();
+//    }
 
     /**
      * 批量操作

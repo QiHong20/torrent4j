@@ -11,10 +11,10 @@ import com.torrent4j.manager.taskevent.*;
 import com.torrent4j.model.MetadataInfo;
 import com.torrent4j.model.Piece;
 import com.torrent4j.model.TorrentFile;
+import com.torrent4j.model.message.TorrentPieceMessage;
+import com.torrent4j.model.message.TorrentRequestPieceMessage;
 import com.torrent4j.utils.ByteUtils;
-import com.torrent4j.utils.PeerMessageEncode;
 import com.torrent4j.utils.TorrentUtils;
-import io.netty.buffer.ByteBuf;
 import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
 
@@ -164,7 +164,7 @@ public class PieceManager {
                 //初始化所有piece
                 for (int i = 0; i < metadataInfo.getPieceCount(); i++) {
                     //实际的piece大小
-                    int pieceActualLength = PeerMessageEncode.calculatePieceActualLength(i, metadataInfo.getPieceLength(), metadataInfo.getTotalLength());
+                    int pieceActualLength = TorrentUtils.calculatePieceActualLength(i, metadataInfo.getPieceLength(), metadataInfo.getTotalLength());
 
                     long currentEnd = currentStart + pieceActualLength;
                     List<Integer> fileIndexArr = new ArrayList<>();
@@ -375,8 +375,8 @@ public class PieceManager {
      *
      * @param peer 当前需要获取的peer
      */
-    public List<ByteBuf> getRequestPieceMessages(Peer peer) {
-        List<ByteBuf> bufList = new ArrayList<>();
+    public List<TorrentRequestPieceMessage> getRequestPieceMessages(Peer peer) {
+        List<TorrentRequestPieceMessage> bufList = new ArrayList<>();
 
         // 判断是否被阻塞
         if (peer.getPeerSessionInfo().getIsChoked()) {
@@ -444,7 +444,8 @@ public class PieceManager {
                     piece.setBlockRequesting(nextDownloadBlockIndex);
                     peer.onRequestPieceBlock(piece.getIndex(), nextDownloadBlockIndex);
                     log.debug("请求peer:{}分片块: pieceIndex: {}, blockIndex: {}", peer.getIp(), piece.getIndex(), nextDownloadBlockIndex);
-                    bufList.add(PeerMessageEncode.createRequestPieceMessage(piece.getIndex(), nextDownloadBlockIndex, peer.getMetadataInfo().getTotalLength(), peer.getMetadataInfo().getPieceLength()));
+//                    bufList.add(PeerMessageEncode.createRequestPieceMessage(piece.getIndex(), nextDownloadBlockIndex, peer.getMetadataInfo().getTotalLength(), peer.getMetadataInfo().getPieceLength()));
+                    bufList.add(new TorrentRequestPieceMessage(peer, piece.getIndex(), nextDownloadBlockIndex, peer.getMetadataInfo().getTotalLength(), peer.getMetadataInfo().getPieceLength()));
                 }
             }
 
@@ -530,7 +531,8 @@ public class PieceManager {
 
                 log.debug("发送分片块至peer:{}: pieceIndex: {}, blockIndex: {}, blockLength: {}", peer.getIp(), pieceIndex, blockOffset, blockLength);
                 //TODO 统一发送
-                peer.writeAndFlush(PeerMessageEncode.createPieceMessage(pieceIndex, blockOffset, blockData));
+//                peer.writeAndFlush(PeerMessageEncode.createPieceMessage(pieceIndex, blockOffset, blockData));
+                peer.writeAndFlush(new TorrentPieceMessage(peer, pieceIndex, blockOffset, blockData));
                 peer.getDownloaded().addAndGet(blockData.length);
                 getTask().emitUploadData(blockLength);
 
