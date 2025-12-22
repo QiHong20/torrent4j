@@ -429,7 +429,7 @@ public class Peer {
         log.info("peer:{}断开连接", getIp());
         if (this.getMetadataInfo() != null) {
             for (int i = 0; i < this.pieceManager.getMetadataInfo().getPieceCount(); i++) {
-                if (this.havePiece(i) || this.session.fastExtendedInfo.getHaveAll()) {
+                if (this.havePiece(i) || (this.session != null && this.session.fastExtendedInfo.getHaveAll())) {
                     this.pieceManager.onPieceNotExist(i);
                 }
             }

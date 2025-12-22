@@ -314,12 +314,17 @@ public class PeerMessageEncryption {
 
         int dataLen = data.readableBytes();
         log.debug("Client 处理 Packet 2 ( length: {})", dataLen);
-
+        if (dataLen > 96 + MsePeConstants.MAX_PAD_LENGTH) {
+            log.error("错误的packet2 长度，超过了最大值{}", 96 + MsePeConstants.MAX_PAD_LENGTH);
+            //消耗所有的data防止死循环
+            data.readBytes(new byte[data.readableBytes()]);
+        }
         // 2. 校验 Packet 2 长度（协议要求：96 字节公钥 + 0~512 字节填充 → 总长度 96~608）
-        if (dataLen < 96 || dataLen > 96 + MsePeConstants.MAX_PAD_LENGTH) {
+        if (dataLen < 96) {
             log.error("Invalid Packet 2 length: {} (must be 96~608)", dataLen);
             return;
         }
+
 
         try {
             // 3. 提取 Server 公钥 Yb（前 96 字节）→ 协议步骤：extracts Yb from the first 96 bytes of packet 2

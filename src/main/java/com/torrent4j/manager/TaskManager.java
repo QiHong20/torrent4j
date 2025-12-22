@@ -320,11 +320,11 @@ public class TaskManager {
             CountDownLatch countDownLatch = new CountDownLatch(1);
             torrentHandle.addListener(torrentEventData -> {
                 if (torrentEventData instanceof MetadataReceivedEvent) {
-                    torrentHandle.stop();
                     fetchMagnetResult.setMetadataInfo(torrentHandle.getMetadataInfo());
 
                     torrentHandle.removeTask();
                     countDownLatch.countDown();
+                    torrentHandle.stop();
                 }
             });
             countDownLatch.await(timeout, TimeUnit.SECONDS);

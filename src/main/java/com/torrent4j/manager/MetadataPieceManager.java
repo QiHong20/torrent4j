@@ -148,19 +148,19 @@ public class MetadataPieceManager {
         MetadataPieceInfo metadataPieceInfo = pieceIndex2Info.get(pieceIndex);
         metadataPieceInfo.setPieceData(pieceData);
         metadataPieceInfo.setComplete(true);
-        Collection<MetadataPieceInfo> values = pieceIndex2Info.values();
+        Collection<MetadataPieceInfo> metadataPieceInfos = pieceIndex2Info.values();
 
         //判断是否已经获取完毕
-        if (values.stream().allMatch(MetadataPieceInfo::isComplete)) {
+        if (metadataPieceInfos.stream().allMatch(MetadataPieceInfo::isComplete)) {
 
             //拼接数据，并且校验数据是否正确。不正确则丢弃重新获取
 
-            if (TorrentUtils.verify(values.stream().map(MetadataPieceInfo::getPieceData).toList(), this.getInfoHash())) {
+            if (TorrentUtils.verify(metadataPieceInfos.stream().map(MetadataPieceInfo::getPieceData).toList(), this.getInfoHash())) {
                 //保存数据
                 this.haveMetadata.set(true);
 
                 ByteBuf buf = Unpooled.buffer(5);
-                values.forEach(v -> buf.writeBytes(v.getPieceData()));
+                metadataPieceInfos.forEach(v -> buf.writeBytes(v.getPieceData()));
 
                 byte[] bytes = ByteUtils.copyByteBuf2Bytes(buf);
 

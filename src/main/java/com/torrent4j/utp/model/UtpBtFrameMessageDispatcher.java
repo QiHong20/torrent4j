@@ -63,13 +63,10 @@ public class UtpBtFrameMessageDispatcher {
                 if (cache.readableBytes() < 68) {
                     return;
                 }
-//                byte b = cache.readByte();
-//                if (b != 0x13) {
-//                    peer.closeConnection();
-//                    log.error("收到非法数据，关闭连接");
-//                    return;
-//                }
                 this.peer = taskManager.onMessage(taskManager.getUdpServer().getChannel(), ip, port, cache);
+                if (peer == null) {
+                    return;
+                }
             }
            else {
 
