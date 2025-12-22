@@ -6,7 +6,6 @@ import com.torrent4j.utils.NetUtils;
 import io.netty.buffer.ByteBuf;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.ChannelInboundHandlerAdapter;
-import io.netty.handler.codec.LengthFieldBasedFrameDecoder;
 import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
 
@@ -56,8 +55,8 @@ public class PeerHandshakeHandler extends ChannelInboundHandlerAdapter {
     private void toMessageHandler(ChannelHandlerContext ctx, ByteBuf buf) {
 
         ctx.pipeline().addLast(
-                new LengthFieldBasedFrameDecoder(Integer.MAX_VALUE, 0, 4, 0, 0, true),
-                new PeerMessageHandler()
+//                new LengthFieldBasedFrameDecoder(Integer.MAX_VALUE, 0, 4, 0, 0, true),
+                new PeerMessageFrontHandler()
         );
         ctx.fireChannelRead(buf);
         // 握手完成后，移除自己从pipeline
