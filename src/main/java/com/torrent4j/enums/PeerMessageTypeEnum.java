@@ -121,7 +121,10 @@ public enum PeerMessageTypeEnum {
      */
     METADATA_EXTENSION((byte) 20, "元数据扩展消息", "metadata extension"),
 
-//    KEEP_ALIVE((byte) 98, "心跳", "heartBeat"),
+    HandShake((byte) 97, "握手", "handShake"),
+
+    KEEP_ALIVE((byte) 98, "心跳", "heartBeat"),
+
     /**
      *
      * 暂不支持该消息类型，用于扩展协议消息的兼容性

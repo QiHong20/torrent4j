@@ -1,6 +1,7 @@
 package com.torrent4j.model.message.send;
 
 import com.torrent4j.dht.model.Peer;
+import com.torrent4j.enums.PeerMessageTypeEnum;
 import com.torrent4j.utils.ByteUtils;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
@@ -15,7 +16,7 @@ public class TorrentHandshakeMessage extends TorrentMessage {
 
 
     public TorrentHandshakeMessage(Peer peer, byte[] peerId) {
-        super(peer, null);
+        super(peer, PeerMessageTypeEnum.HandShake);
         this.peerId = peerId;
     }
 

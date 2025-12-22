@@ -42,7 +42,7 @@ public class TcpPeerConnectionManagerTests {
 //        taskManager.uploadRateLimit(1024 * 1024);
         taskManager.setConnectionMode(ConnectionMode.TCP);
         taskManager.setEncryptionMode(EncryptionMode.PLAINTEXT_ENCRYPTION);
-        TorrentHandle torrentHandle = taskManager.download(new File("D://111.torrent"), new File("D://testDownloadSelf1222"));
+        TorrentHandle torrentHandle = taskManager.download(new File("D://111.torrent"), new File("D://testDownloadSelf122201"));
 //        torrentHandle.addAndConnectPeer("127.0.0.1", 33333);
         torrentHandle.addAndConnectPeer("127.0.0.1", port + 1);
 //        torrentHandle.addAndConnectPeer("192.168.3.32", 12560);

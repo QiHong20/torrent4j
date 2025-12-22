@@ -361,10 +361,7 @@ public class TaskManager {
             switch (peerMessageEncryption.getState()) {
                 //如果是初始状态，则发送MSE握手信息
                 case INIT -> peerMessageEncryption.sendPacket1(channel, pendingPeer, peerId);
-                case PUBLIC_KEY_EXCHANGED -> {
-// TODO                   ByteBuf handshake = PeerMessageEncode.createHandshakeMessage(pendingPeer.getFileNodeId(), peerId)
-//                    peerMessageEncryption.sendPacket2(channel, handshake);
-                }
+                default -> throw new RuntimeException("state error");
             }
         }
     }

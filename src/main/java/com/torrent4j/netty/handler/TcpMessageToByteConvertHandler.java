@@ -20,19 +20,24 @@ public class TcpMessageToByteConvertHandler extends ChannelDuplexHandler {
     @Override
     public void write(ChannelHandlerContext ctx, Object msg, ChannelPromise promise) throws Exception {
 
-        if (msg instanceof PeerMessage peerMessage) {
+
+        try {
+            if (msg instanceof PeerMessage peerMessage) {
 //            super.write(ctx, peerMessage.getBuf(), promise);
-            ByteBuf message = peerMessage.getTorrentMessage().toMessage();
-            log.debug("发送{}消息:{}", peerMessage.getTorrentMessage().getType().getChineseDesc(), ByteUtils.bytes2HexString(ByteUtils.copyByteBuf2Bytes(message)));
-            super.write(ctx, message, promise);
-        } else if (msg instanceof PeerOutGoingHandshakeMessage peerOutGoingHandshakeMessage) {
-            log.debug("发送握手消息:{}", ByteUtils.bytes2HexString(ByteUtils.copyByteBuf2Bytes(peerOutGoingHandshakeMessage.getBuf())));
-            super.write(ctx, peerOutGoingHandshakeMessage.getBuf(), promise);
-        } else if (msg instanceof MseHandshakeMessage mseHandshakeMessage) {
-            log.debug("发送mse握手消息:{}", ByteUtils.bytes2HexString(ByteUtils.copyByteBuf2Bytes(mseHandshakeMessage.getBuf())));
-            super.write(ctx, mseHandshakeMessage.getBuf(), promise);
-        } else {
-            super.write(ctx, msg, promise);
+                ByteBuf message = peerMessage.getTorrentMessage().toMessage();
+                log.debug("发送{}消息:{}", peerMessage.getTorrentMessage().getType().getChineseDesc(), ByteUtils.bytes2HexString(ByteUtils.copyByteBuf2Bytes(message)));
+                super.write(ctx, message, promise);
+            } else if (msg instanceof PeerOutGoingHandshakeMessage peerOutGoingHandshakeMessage) {
+                log.debug("发送握手消息:{}", ByteUtils.bytes2HexString(ByteUtils.copyByteBuf2Bytes(peerOutGoingHandshakeMessage.getBuf())));
+                super.write(ctx, peerOutGoingHandshakeMessage.getBuf(), promise);
+            } else if (msg instanceof MseHandshakeMessage mseHandshakeMessage) {
+                log.debug("发送mse握手消息:{}", ByteUtils.bytes2HexString(ByteUtils.copyByteBuf2Bytes(mseHandshakeMessage.getBuf())));
+                super.write(ctx, mseHandshakeMessage.getBuf(), promise);
+            } else {
+                super.write(ctx, msg, promise);
+            }
+        } catch (Exception e) {
+            log.error("error is ", e);
         }
 
     }
