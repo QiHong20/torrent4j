@@ -2,15 +2,19 @@ package com.torrent4j.enums;
 
 public enum EncryptionMode {
     /**
-     * 明文或加密
+     * 头加密或RC4
      */
     PLAINTEXT_ENCRYPTION,
     /**
-     * 明文
+     * 仅头加密
      */
     PLAINTEXT,
     /**
-     * 只能加密
+     * RC4
      */
-    ENCRYPTION_ONLY;
+    ENCRYPTION_ONLY,
+    /**
+     * 完全不加密
+     */
+    NOT_ENCRYPTION;
 }

@@ -4,7 +4,7 @@ import com.torrent4j.dht.model.MetadataPieceInfo;
 import com.torrent4j.dht.model.Peer;
 import com.torrent4j.manager.taskevent.MetadataReceivedEvent;
 import com.torrent4j.model.MetadataInfo;
-import com.torrent4j.model.message.TorrentMetadataRequestPieceMessage;
+import com.torrent4j.model.message.send.TorrentMetadataRequestPieceMessage;
 import com.torrent4j.utils.ByteUtils;
 import com.torrent4j.utils.TorrentUtils;
 import io.netty.buffer.ByteBuf;

@@ -2,7 +2,8 @@ package com.torrent4j.netty.handler;
 
 import com.torrent4j.dht.model.Peer;
 import com.torrent4j.dht.model.PeerSessionManager;
-import com.torrent4j.model.message.TorrentKeepAliveMessage;
+import com.torrent4j.model.message.receive.TorrentReceiveMessage;
+import com.torrent4j.model.message.send.TorrentKeepAliveMessage;
 import com.torrent4j.utils.ByteUtils;
 import io.netty.buffer.ByteBuf;
 import io.netty.channel.ChannelHandlerContext;
@@ -50,24 +51,26 @@ public class PeerMessageFrontHandler extends ByteToMessageDecoder {
                 break;
             }
 
-            // 读取消息类型
-            byte messageType = in.readByte();
-            byte[] payload = null;
+            byte[] payload = new byte[length];
+            in.readBytes(payload);
 
-            if (length > 1) {
-                payload = new byte[length - 1];
-                in.readBytes(payload);
-            }
+            TorrentReceiveMessage receiveMessage = TorrentReceiveMessage.decodeMessage(peer, payload);
+            peer.onMessage(receiveMessage);
 
-            log.debug("收到peer:{} {}消息", PeerSessionManager.getPeer(ctx.channel()).getIp(), messageType);
-            //处理RC4解密
-
-            peer.onMessage(messageType, payload);
-//            PeerMessageTypeEnum messageTypeEnum = PeerMessageTypeEnum.getByType(messageType);
-//            switch (messageTypeEnum) {
-//                case CHOKE-> out.add(new TorrentChokeMessage(peer));
+//            // 读取消息类型
+//            byte messageType = in.readByte();
+//            byte[] payload = null;
 //
+//            if (length > 1) {
+//                payload = new byte[length - 1];
+//                in.readBytes(payload);
 //            }
+//
+//            log.debug("收到peer:{} {}消息", PeerSessionManager.getPeer(ctx.channel()).getIp(), messageType);
+//            //处理RC4解密
+//
+//            peer.onMessage(messageType, payload);
+
 
             length = null;
         }

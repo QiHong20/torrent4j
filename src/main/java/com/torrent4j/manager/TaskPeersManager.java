@@ -76,7 +76,7 @@ public class TaskPeersManager {
         }
         //添加至 pendingPeer
         getTaskManager().addPendingPeer(pendingPeer);
-        if (getTaskManager().getEncryptionMode() == EncryptionMode.ENCRYPTION_ONLY || getTaskManager().getEncryptionMode() == EncryptionMode.PLAINTEXT_ENCRYPTION) {
+        if (getTaskManager().getEncryptionMode() != EncryptionMode.NOT_ENCRYPTION) {
             pendingPeer.initEncryption();
         }
 

@@ -5,10 +5,10 @@ import com.torrent4j.model.FastExtendedInfo;
 import com.torrent4j.model.MetadataExtendInfo;
 import com.torrent4j.model.PeerExtendedSupportInfo;
 import com.torrent4j.model.PeerSessionInfo;
-import com.torrent4j.model.message.TorrentHaveMessage;
-import com.torrent4j.model.message.TorrentKeepAliveMessage;
-import com.torrent4j.model.message.TorrentMessage;
-import com.torrent4j.model.message.TorrentRequestPieceMessage;
+import com.torrent4j.model.message.send.TorrentHaveMessage;
+import com.torrent4j.model.message.send.TorrentKeepAliveMessage;
+import com.torrent4j.model.message.send.TorrentMessage;
+import com.torrent4j.model.message.send.TorrentRequestMessage;
 import com.torrent4j.server.message.PeerMessage;
 import io.netty.channel.Channel;
 import io.netty.util.concurrent.ScheduledFuture;
@@ -162,7 +162,7 @@ public class PeerSession {
             //检测是否需要获取。
 
             peer.checkPieceBlockRequestTimeout();
-            List<TorrentRequestPieceMessage> requestPieceMessages = peer.getPieceManager().getRequestPieceMessages(peer);
+            List<TorrentRequestMessage> requestPieceMessages = peer.getPieceManager().getRequestPieceMessages(peer);
             peer.addRequestData(requestPieceMessages);
             boolean pushed = peer.requestMorePiece();
 

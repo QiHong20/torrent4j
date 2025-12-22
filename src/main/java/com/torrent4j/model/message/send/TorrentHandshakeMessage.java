@@ -1,4 +1,4 @@
-package com.torrent4j.model.message;
+package com.torrent4j.model.message.send;
 
 import com.torrent4j.dht.model.Peer;
 import com.torrent4j.utils.ByteUtils;

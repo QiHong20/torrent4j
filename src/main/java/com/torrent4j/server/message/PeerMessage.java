@@ -1,7 +1,7 @@
 package com.torrent4j.server.message;
 
 import com.torrent4j.dht.model.Peer;
-import com.torrent4j.model.message.TorrentMessage;
+import com.torrent4j.model.message.send.TorrentMessage;
 import io.netty.channel.Channel;
 import lombok.Data;
 import lombok.Getter;

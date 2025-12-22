@@ -1,4 +1,4 @@
-package com.torrent4j.model.message;
+package com.torrent4j.model.message.send;
 
 import com.torrent4j.dht.model.Peer;
 import com.torrent4j.enums.PeerMessageTypeEnum;
@@ -17,6 +17,7 @@ public abstract class TorrentMessage {
     protected final PeerMessageTypeEnum type;
     @Getter
     protected final Peer peer;
+
 
     protected byte[] encrypt(byte[] data) {
         if (peer.getPeerMessageEncryption() == null) {

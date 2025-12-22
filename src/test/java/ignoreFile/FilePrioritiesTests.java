@@ -27,12 +27,12 @@ public class FilePrioritiesTests {
 //        taskManager.setConnectionMode(ConnectionMode.UTP);
 //        taskManager.setConnectionMode(ConnectionMode.TCP);
         taskManager.setConnectionMode(ConnectionMode.TCP);
-//        taskManager.setEncryptionMode(com.torrent4j.enums.EncryptionMode.PLAINTEXT_ENCRYPTION);
+        taskManager.setEncryptionMode(com.torrent4j.enums.EncryptionMode.PLAINTEXT);
         MetadataInfo metadataInfo = taskManager.getMetadataInfo(new File("D://testIgnore.torrent"));
         TaskConfig taskConfig = new TaskConfig();
         taskConfig.setFilePriority(1, FilePriority.FOUR);
-        taskConfig.setFilePriority(2, FilePriority.FOUR);
-        taskConfig.setFilePriority(3, FilePriority.FOUR);
+//        taskConfig.setFilePriority(2, FilePriority.FOUR);
+//        taskConfig.setFilePriority(3, FilePriority.FOUR);
 
         taskConfig.setDefaultFilePriority( FilePriority.IGNORE);
 

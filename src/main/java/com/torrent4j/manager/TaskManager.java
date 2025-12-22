@@ -12,7 +12,7 @@ import com.torrent4j.manager.event.TaskManagerListener;
 import com.torrent4j.manager.taskevent.MetadataReceivedEvent;
 import com.torrent4j.manager.taskevent.PeerHandshakeSuccessEvent;
 import com.torrent4j.model.*;
-import com.torrent4j.model.message.TorrentHandshakeMessage;
+import com.torrent4j.model.message.send.TorrentHandshakeMessage;
 import com.torrent4j.netty.handler.UdpTcpGlobalTrafficShapingHandler;
 import com.torrent4j.server.TcpServer;
 import com.torrent4j.server.UdpServer;

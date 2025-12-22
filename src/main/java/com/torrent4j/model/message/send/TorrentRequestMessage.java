@@ -1,4 +1,4 @@
-package com.torrent4j.model.message;
+package com.torrent4j.model.message.send;
 
 import com.torrent4j.dht.model.Peer;
 import com.torrent4j.enums.PeerMessageTypeEnum;
@@ -6,7 +6,7 @@ import com.torrent4j.utils.TorrentUtils;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
 
-public class TorrentRequestPieceMessage extends TorrentMessage {
+public class TorrentRequestMessage extends TorrentMessage {
 
     private final int pieceIndex;
     private final int blockIndex;
@@ -24,7 +24,7 @@ public class TorrentRequestPieceMessage extends TorrentMessage {
      * @return 符合 BT 协议的 Request 消息 ByteBuf（大端序，池化缓冲区）
      * @throws IllegalArgumentException 非法参数时抛出
      */
-    public TorrentRequestPieceMessage(Peer peer, int pieceIndex, int blockIndex, long totalLength, int pieceLength) {
+    public TorrentRequestMessage(Peer peer, int pieceIndex, int blockIndex, long totalLength, int pieceLength) {
         super(peer, PeerMessageTypeEnum.REQUEST);
         this.pieceIndex = pieceIndex;
         this.blockIndex = blockIndex;

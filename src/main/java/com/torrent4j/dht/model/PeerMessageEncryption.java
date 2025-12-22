@@ -172,6 +172,7 @@ public class PeerMessageEncryption {
             // 2.2 crypto_provide：4 字节大端整数 → 告知 Server Client 支持的加密模式
             // 这里同时支持 RC4（0x02）和明文（0x01），按协议用 bit 标识
             int cryptoProvide = MsePeConstants.CRYPTO_RC4 | MsePeConstants.CRYPTO_PLAINTEXT;
+//            int cryptoProvide = MsePeConstants.CRYPTO_PLAINTEXT;
 //            int cryptoProvide = MsePeConstants.CRYPTO_RC4 ;
             encryptPlainSegment.writeInt(cryptoProvide);
             log.debug("添加 crypto_provide (support RC4 + Plaintext): 0x{}", Integer.toHexString(cryptoProvide));

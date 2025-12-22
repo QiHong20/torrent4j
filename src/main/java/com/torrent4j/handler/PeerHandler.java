@@ -3,11 +3,14 @@ package com.torrent4j.handler;
 import com.torrent4j.contants.MetadataExtendContants;
 import com.torrent4j.dht.DhtManager;
 import com.torrent4j.dht.model.Peer;
+import com.torrent4j.dht.model.PendingPeer;
 import com.torrent4j.manager.TaskManager;
 import com.torrent4j.manager.taskevent.BlockRequestedByPeerEvent;
-import com.torrent4j.model.message.*;
+import com.torrent4j.model.PexMessageItem;
+import com.torrent4j.model.message.send.*;
 import com.torrent4j.utils.BEncodeParser;
 import com.torrent4j.utils.ByteUtils;
+import com.torrent4j.utils.PeerMessageDecode;
 import com.torrent4j.utils.bencode.BEncodeElement;
 import com.torrent4j.utils.bencode.DictBEncodeElement;
 import io.netty.buffer.ByteBuf;
@@ -41,8 +44,6 @@ public class PeerHandler {
         if (!peer.isConnecting()) {
             return;
         }
-
-
         int subType = payload[0];
         byte[] data = new byte[payload.length - 1];
         System.arraycopy(payload, 1, data, 0, data.length);
@@ -52,7 +53,7 @@ public class PeerHandler {
                 // 保存metadata握手信息
                 this.handleMetadataHandShakeMessage(data);
 
-                this.checkAndSetStatus();
+                this.checkMetadataInfoAndSetStatus();
                 break;
 
             default:
@@ -64,7 +65,7 @@ public class PeerHandler {
                 } else if (Objects.equals(subType, MetadataExtendContants.utPex)) {
                     log.debug("收到utPex消息，{}：{}", peer.getIp(), peer.getPort());
                     // 处理utPex
-                    peer.onPexMessage(data);
+                    this.onMetadataUtPexMessage(data);
                 } else {
                     log.debug("未知metadata消息类型: {}", subType);
                 }
@@ -118,7 +119,7 @@ public class PeerHandler {
         peer.getMetadataPieceManager().onMetadataPieceData(pieceIndex, pieceBytes, peer);
         if (peer.getMetadataInfo() != null) {
             //发送请求piece消息
-            List<TorrentRequestPieceMessage> requestPieceMessages = peer.getPieceManager().getRequestPieceMessages(peer);
+            List<TorrentRequestMessage> requestPieceMessages = peer.getPieceManager().getRequestPieceMessages(peer);
             requestPieceMessages.forEach(this::writeAndFlush);
             flush();
 
@@ -154,7 +155,7 @@ public class PeerHandler {
      *
      * @param data subType后面的具体数据块
      */
-    private void handleMetadataHandShakeMessage(byte[] data) {
+    public void handleMetadataHandShakeMessage(byte[] data) {
         BEncodeElement decode = BEncodeParser.decode(data);
         log.info("收到Metadata扩展握手消息: {}", decode);
 
@@ -194,11 +195,32 @@ public class PeerHandler {
         }
     }
 
+    public void onMetadataUtPexMessage(byte[] utPexData) {
+        List<PexMessageItem> pexMessageItemList = PeerMessageDecode.decodePexMessage(utPexData);
+//        for (PexMessageItem pexMessageItem : pexMessageItemList) {
+//            if (pexMessageItem.isDropped()) {
+//                log.info("dropped peer:ip:{},port:{} ", pexMessageItem.getIp(), pexMessageItem.getPort());
+//            }
+//            else{
+//                log.info("new peer:ip:{},port:{} ", pexMessageItem.getIp(), pexMessageItem.getPort());
+//            }
+//        }
+        TaskManager taskManager = peer.getTask().getTaskManager();
+
+        if (taskManager != null) {
+            pexMessageItemList.stream()
+                    .filter(v -> !v.isDropped())
+                    //TODO 判断当前是否加密（优先选择当前配置的加密模式的peer
+                    .forEach(v -> taskManager.getDhtManager()
+                            .addPendingPeer(new PendingPeer(peer.getFileNodeId(), v.getIpBytes(), v.getPortBytes())));
+        }
+
+    }
 
     /**
      * 检测是否需要修改非阻塞和感兴趣
      */
-    private void checkAndSetStatus() {
+    public void checkMetadataInfoAndSetStatus() {
         if (!peer.isMetadataHandShakeDone()) {
             return;
         }
@@ -265,15 +287,22 @@ public class PeerHandler {
 
     public void onHaveMessage(byte[] payload) {
         int pieceIndex = ByteBuffer.wrap(payload).getInt();
+        this.onHave(pieceIndex);
+    }
+
+    public void onHave(int pieceIndex) {
         log.debug("收到peer:{} Have 消息: {}", peer.getIp(), pieceIndex);
         peer.markPieceAvailable(pieceIndex);
         peer.sendInitMessage();
     }
 
     public void onBitfieldMessage(byte[] payload) {
-        log.debug("收到peer:{} Bitfield消息", peer.getIp());
+        this.onBitfield(payload);
+    }
 
-        peer.setBitfield(payload);
+    public void onBitfield(byte[] bitfieldData) {
+        log.debug("收到peer:{} Bitfield消息", peer.getIp());
+        peer.setBitfield(bitfieldData);
         peer.initHavePieces();
         peer.sendInitMessage();
     }
@@ -289,6 +318,11 @@ public class PeerHandler {
         int blockOffset = buf.readInt();
         int blockLength = buf.readInt();
 
+        this.onRequest(pieceIndex, blockOffset, blockLength);
+
+    }
+
+    public void onRequest(int pieceIndex, int blockOffset, int blockLength) {
         log.debug("peer:{},请求分片:{},分片块索引:{},分片块长度:{}", peer.getIp(), pieceIndex, blockOffset, blockLength);
         this.peer.getTask().emitEvent(new BlockRequestedByPeerEvent(peer, pieceIndex, blockOffset, blockLength));
         peer.getPieceManager().uploadPieceBlockData(peer, pieceIndex, blockOffset, blockLength);
@@ -313,7 +347,21 @@ public class PeerHandler {
         int offset = buffer.getInt();
         byte[] blockData = new byte[payload.length - 8];
         buffer.get(blockData);
-        peer.onReceivedPieceBlock(pieceIndex, offset / (16 * 1024), payload.length - 8);
+
+        this.onPiece(pieceIndex, offset, blockData);
+    }
+
+    /**
+     * 处理piece消息
+     */
+    public void onPiece(int pieceIndex, int offset, byte[] blockData) {
+        if (!peer.getPieceManager().isVerified()) {
+            log.error("还未检测完文件数据");
+            return;
+        }
+        log.debug("收到peer:{} piece数据消息", peer.getIp());
+
+        peer.onReceivedPieceBlock(pieceIndex, offset / (16 * 1024), blockData.length);
         peer.getPieceManager().onBlockReceived(pieceIndex, offset, blockData);
         this.peer.getUploaded().addAndGet(blockData.length);
         peer.requestMorePiece();
@@ -321,6 +369,15 @@ public class PeerHandler {
 
 
     public void onCancelMessage(byte[] payload) {
+        log.debug("收到peer:{} cancel消息", peer.getIp());
+        ByteBuffer buffer = ByteBuffer.wrap(payload)
+                .order(ByteOrder.BIG_ENDIAN);
+        int pieceIndex = buffer.getInt();  // 读取 4 字节 → pieceIndex
+
+        this.onCancel(pieceIndex);
+    }
+
+    public void onCancel(int pieceIndex) {
         log.debug("收到peer:{} cancel消息", peer.getIp());
         //TODO 取消上传队列中的piece
     }
@@ -330,6 +387,11 @@ public class PeerHandler {
      */
     public void onDhtPortMessage(byte[] payload) {
         int port = ByteUtils.bytes2Int(payload) & 0xffff;
+        this.onDhtPort(port);
+
+    }
+
+    public void onDhtPort(int port) {
         log.debug("收到peer:{} DhtPort  message:{}", peer.getIp(), port);
         TaskManager taskManager = peer.getTask().getTaskManager();
         if (taskManager != null) {
@@ -345,6 +407,12 @@ public class PeerHandler {
         ByteBuffer buffer = ByteBuffer.wrap(payload)
                 .order(ByteOrder.BIG_ENDIAN);
         int pieceIndex = buffer.getInt();  // 读取 4 字节 → pieceIndex
+
+        this.onSuggest(pieceIndex);
+    }
+
+
+    public void onSuggest(int pieceIndex) {
         log.debug("收到peer:{} suggest消息，推荐的pieceIndex:{}", peer.getIp(), pieceIndex);
         //TODO
     }
@@ -368,14 +436,24 @@ public class PeerHandler {
         int blockOffset = buffer.getInt();  // 读取 4 字节 → blockIndex（偏移量）
         int length = buffer.getInt();      // 读取 4 字节 → 块长度
 
+        this.onReject(pieceIndex, blockOffset, length);
+
+    }
+
+    public void onReject(int pieceIndex, int blockOffset, int length) {
         log.debug("收到peer:{} 拒绝请求 | pieceIndex={}, blockIndex={}, length={}", peer.getIp(), pieceIndex, blockOffset / length, length);
 
         //TODO
     }
 
+
     public void onAllowFastMessage(byte[] payload) {
         log.debug("收到peer:{} 允许快速消息", peer.getIp());
+        //TODO
+    }
 
+    public void onAllowFast(int pieceIndex) {
+        log.debug("收到peer:{} 允许快速消息", peer.getIp());
         //TODO
     }
 }
