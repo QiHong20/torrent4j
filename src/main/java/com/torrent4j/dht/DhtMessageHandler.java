@@ -281,7 +281,6 @@ public class DhtMessageHandler extends SimpleChannelInboundHandler<DhtReceivedMe
     }
 
     private Map<String, Object> onAnnouncePeerRequest(DictBEncodeElement message, InetSocketAddress sender) {
-        //TODO
         // TODO 校验token
         //TODO 将该node添加至peer表
         return null;

@@ -51,7 +51,7 @@ public class Peer {
     private final AtomicLong uploaded = new AtomicLong(0);
 
     /**
-     * 当前该peer的连接模式
+     * 当前该 peer 的连接模式
      */
     @Getter
     @Setter
@@ -114,7 +114,7 @@ public class Peer {
     private final AtomicBoolean isPause = new AtomicBoolean(false);
 
     @Getter
-    private final PeerMessageEncryption peerMessageEncryption;
+    private PeerMessageEncryption peerMessageEncryption;
 
 
     private Peer(byte[] fileNodeId, byte[] ipBytes, byte[] portBytes, PeerMessageEncryption peerMessageEncryption) {
@@ -260,10 +260,6 @@ public class Peer {
         }
         return null;
     }
-
-    //TODO 尝试次数
-    //TODO 是否已连接
-
 
     public boolean isIpv4() {
         return ipBytes.length == 4;
@@ -412,9 +408,7 @@ public class Peer {
 
     /**
      * 标记该节点那个个piece已经完成（可以下载）
-     * TODO  待确认
      * haveAll 和bitField 应该只累计一次
-     *
      * @param pieceIndex pieceIndex
      */
     public void markPieceAvailable(int pieceIndex) {
@@ -428,10 +422,10 @@ public class Peer {
 
 
     /**
-     * 当peer断开连接时
-     * TODO 待确认
+     * 当 peer 断开连接时
      */
     public void onDisconnect() {
+        this.peerMessageEncryption = null;
         log.info("peer:{}断开连接", getIp());
         if (this.getMetadataInfo() != null) {
             for (int i = 0; i < this.pieceManager.getMetadataInfo().getPieceCount(); i++) {
@@ -644,6 +638,7 @@ public class Peer {
         }
         //TODO 发送断开连接标志（utp发送fin
         this.session = null;
+        this.onDisconnect();
     }
 
 

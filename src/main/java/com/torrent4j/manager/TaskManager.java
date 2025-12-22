@@ -356,7 +356,6 @@ public class TaskManager {
         if (peerMessageEncryption == null) {
             ByteBuf handshake = PeerMessageEncode.createHandshakeMessage(pendingPeer.getFileNodeId(), peerId);
             channel.writeAndFlush(new PeerOutGoingHandshakeMessage(handshake, peerId, pendingPeer));
-            log.info("发送握手消息到: {}:{}", pendingPeer.getIp(), pendingPeer);
         } else {
             switch (peerMessageEncryption.getState()) {
                 //如果是初始状态，则发送MSE握手信息

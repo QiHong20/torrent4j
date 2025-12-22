@@ -102,7 +102,6 @@ public class MsePeChannelHandler extends ChannelInboundHandlerAdapter {
 
         // 后续处理解密后的 BT 协议消息（如交给 BT 协议处理器）
         log.info("Received encrypted data (decrypted length: " + decryptedData.length + ")");
-        // TODO: 转发给 BT 协议处理器（如握手、Piece 请求等）
     }
 
     /**
@@ -110,7 +109,6 @@ public class MsePeChannelHandler extends ChannelInboundHandlerAdapter {
      */
     private void handleInitialData(byte[] initialData) {
         log.info("Received initial data (length: " + initialData.length + ")");
-        // TODO: 处理 BT 标准握手消息（如验证 infoHash、Peer ID 等）
     }
 
     /**

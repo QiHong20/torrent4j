@@ -150,8 +150,9 @@ public class PeerSession {
                 isWrite = true;
             }
             PieceManager pieceManager = peer.getPieceManager();
+            //TODO 发送utPex消息
 
-            //随机发送一个have
+            // 随机发送一个 have 消息
             Integer pieceIndex = pieceManager.getOneNotHavePieceIndex(peer);
             if (pieceIndex != null) {
                 log.debug("发送peer :{},have: {}", peer.getIp(), pieceIndex);

@@ -167,7 +167,6 @@ public class PeerHandler {
         if (taskManager != null) {
             pexMessageItemList.stream()
                     .filter(v -> !v.isDropped())
-                    //TODO 判断当前是否加密（优先选择当前配置的加密模式的peer
                     .forEach(v -> taskManager.getDhtManager()
                             .addPendingPeer(new PendingPeer(PendingPeer.Role.CLIENT, peer.getFileNodeId(), v.getIpBytes(), v.getPortBytes())));
         }
@@ -360,7 +359,6 @@ public class PeerHandler {
     public void onSuggest(int pieceIndex) {
         //TODO 提高优先级
         log.debug("收到peer:{} suggest消息，推荐的pieceIndex:{}", peer.getIp(), pieceIndex);
-        //TODO
     }
 
     public void onHaveAllMessage() {

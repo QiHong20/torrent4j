@@ -38,14 +38,8 @@ public class DhtManager {
     private final RoutingTable<DhtNode> routingTable;
 
 
-    // bootstrap dht node
-
-
     private volatile boolean running = true;
-    /**
-     * 接受数据线程池
-     */
-    private final ExecutorService receiveThreadPool;
+
     /**
      * 发送线程池
      */
@@ -75,7 +69,6 @@ public class DhtManager {
 
     public DhtManager(byte[] nodeId, TaskManager taskManager) {
         this.taskManager = taskManager;
-        this.receiveThreadPool = Executors.newFixedThreadPool(4);
         this.sendThreadPool = Executors.newFixedThreadPool(4);
         this.localId = new NodeId(nodeId);
         this.routingTable = new RoutingTable<>(localId, 20);
@@ -155,7 +148,7 @@ public class DhtManager {
             DatagramPacket packet = new DatagramPacket(byteBuf, target);
             taskManager.getUdpServer().getChannel().writeAndFlush(packet);
         } catch (Exception e) {
-            log.error("发送响应失败: " + e.getMessage());
+            log.error("发送响应失败: {}", e.getMessage());
         }
     }
 
@@ -165,6 +158,7 @@ public class DhtManager {
 
     public void stop() {
         //TODO 停止DHT
+        running = false;
     }
 
     public byte[] getNodeId() {

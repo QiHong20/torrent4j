@@ -43,8 +43,6 @@ public class UdpServer {
         // 1. 启动服务器监听peer连接
         this.startServer();
 
-        // 2. 启动客户端连接peer
-//TODO        this.startConnectClient();
 
     }
 

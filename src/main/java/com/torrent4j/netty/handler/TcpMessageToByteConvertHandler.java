@@ -1,5 +1,7 @@
 package com.torrent4j.netty.handler;
 
+import com.torrent4j.dht.model.Peer;
+import com.torrent4j.dht.model.PeerSessionManager;
 import com.torrent4j.model.MseHandshakeMessage;
 import com.torrent4j.server.message.PeerMessage;
 import com.torrent4j.server.message.PeerOutGoingHandshakeMessage;
@@ -42,5 +44,13 @@ public class TcpMessageToByteConvertHandler extends ChannelDuplexHandler {
 
     }
 
+    @Override
+    public void channelInactive(ChannelHandlerContext ctx) throws Exception {
+        super.channelInactive(ctx);
+        Peer peer = PeerSessionManager.getPeer(ctx.channel());
+        if (peer != null) {
+            peer.onDisconnect();
+        }
+    }
 }
 

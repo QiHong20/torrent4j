@@ -395,7 +395,7 @@ public class MsePeHandshaker {
             log.debug("添加 PadC (length: {}, all 0x00): {}", padC.length, Hex.encodeHexString(padC));
 
             // 2.4 len(IA)：2 字节大端整数 + IA：初始数据（可内嵌 BT 标准握手消息，减少交互）
-            //TODO : 实际开发中替换为 BT 标准握手消息（68 字节：19:BitTorrent protocol + 8 保留字节 + 20 infoHash + 20 PeerID）
+            // : 实际开发中替换为 BT 标准握手消息（68 字节：19:BitTorrent protocol + 8 保留字节 + 20 infoHash + 20 PeerID）
             ByteBuf handshakeMessage = PeerMessageEncode.createHandshakeMessage(skey, NodeId.random().id);
 
             byte[] ia = ByteUtils.byteBuf2Bytes(handshakeMessage);
