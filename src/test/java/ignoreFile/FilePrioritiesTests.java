@@ -23,8 +23,8 @@ public class FilePrioritiesTests {
     public void downloadPriority() throws InterruptedException {
         TaskManager taskManager = new TaskManager(port, false);
 //        taskManager.setWriteLimit(1024 * 1024);
-        taskManager.setConnectionMode(ConnectionMode.UTP);
-//        taskManager.setConnectionMode(ConnectionMode.TCP);
+//        taskManager.setConnectionMode(ConnectionMode.UTP);
+        taskManager.setConnectionMode(ConnectionMode.TCP);
 //        taskManager.setConnectionMode(ConnectionMode.TCP);
         taskManager.setEncryptionMode(com.torrent4j.enums.EncryptionMode.PLAINTEXT);
         MetadataInfo metadataInfo = taskManager.getMetadataInfo(new File("D://testIgnore.torrent"));

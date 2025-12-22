@@ -138,8 +138,6 @@ public class TaskPeersManager {
                 .connect(pendingPeer.getIp(), pendingPeer.getPort())
                 .addListener((ChannelFuture future) -> {
                     if (future.isSuccess()) {
-                        //初始化会话
-                        log.info("成功连接到peer: {},准备握手", pendingPeer);
                         //发送握手
                         getTaskManager().sendHandshakeMessage(future.channel(), pendingPeer, task.getTaskManager().getDhtManager().getNodeId());
 

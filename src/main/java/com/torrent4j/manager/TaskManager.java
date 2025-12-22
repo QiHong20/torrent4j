@@ -19,6 +19,7 @@ import com.torrent4j.server.UdpServer;
 import com.torrent4j.server.message.PeerMessage;
 import com.torrent4j.server.message.PeerOutGoingHandshakeMessage;
 import com.torrent4j.utils.ByteUtils;
+import com.torrent4j.utils.NettyUtils;
 import com.torrent4j.utils.PeerMessageDecode;
 import com.torrent4j.utils.PeerMessageEncode;
 import io.netty.buffer.ByteBuf;
@@ -32,6 +33,7 @@ import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
 
 import java.io.File;
+import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.*;
 
@@ -209,6 +211,7 @@ public class TaskManager {
     public TorrentHandle download(String magnetUrl, File savePath) {
         return this.download(magnetUrl, savePath, null);
     }
+
     /**
      * 添加磁力链接<br>
      * <a href="https://wiki.pulsedmedia.com/index.php/Magnet_URI_scheme">参考资料</a>
@@ -368,43 +371,78 @@ public class TaskManager {
 
     public Peer onMessage(Channel channel, String ip, int port, ByteBuf buf) {
         PendingPeer pendingPeer = getPendingPeer(ip, port);
-        if (pendingPeer != null) {
+        if (pendingPeer == null) {
+            pendingPeer = new PendingPeer(PendingPeer.Role.SERVER, ip, port);
+            this.addPendingPeer(pendingPeer);
+            if (getEncryptionMode() != EncryptionMode.NOT_ENCRYPTION) {
+                pendingPeer.initEncryption();
+            }
+        }
 
-            //检测该pendingPeer是否加密发送的握手
-            if (pendingPeer.getPeerMessageEncryption() != null) {
-                switch (pendingPeer.getPeerMessageEncryption().getState()) {
-                    //等待公钥
-                    case WAITING_FOR_PUBLIC_KEY -> {
-                        //收到公钥,然后发送握手消息
-                        pendingPeer.getPeerMessageEncryption().onPacket2(channel, buf, pendingPeer, getDhtManager().getNodeId());
-                        return null;
-                    }
-                    //公钥交换完成，处理 pakcet4
-                    case PUBLIC_KEY_EXCHANGED -> {
-                        // 收到对方握手消息，握手结束
-                        pendingPeer.getPeerMessageEncryption().onPacket4(buf);
-                        return null;
-                    }
-                    case HANDSHAKE_COMPLETED -> {
-                        log.info("加密链接握手请求：buf length:{}", buf.readableBytes());
-                        // 解析握手数据
-                        byte[] handshakeByte = new byte[68];
-                        buf.readBytes(handshakeByte);
-                        byte[] decrypt = pendingPeer.getPeerMessageEncryption().decrypt(handshakeByte);
-                        return onHandshakeMessage(channel, ip, port, Unpooled.wrappedBuffer(decrypt));
-                    }
-
-                    default -> throw new RuntimeException("未知的情况");
+        //检测该pendingPeer是否加密发送的握手
+        if (pendingPeer.getPeerMessageEncryption() != null) {
+            switch (pendingPeer.getPeerMessageEncryption().getState()) {
+                //服务端才会进入该分支
+                case INIT -> {
+                    //发送公钥
+                    pendingPeer.getPeerMessageEncryption().onPacket1(channel, buf, pendingPeer, getDhtManager().getNodeId());
+                    return null;
                 }
-            } else {
-                return onHandshakeMessage(channel, ip, port, buf);
+
+
+                //发送了公钥等待公钥
+                case WAITING_FOR_PUBLIC_KEY -> {
+                    //收到公钥,然后发送握手消息
+                    pendingPeer.getPeerMessageEncryption().onPacket2(channel, buf, pendingPeer, getDhtManager().getNodeId());
+                    return null;
+                }
+                //公钥交换完成，处理 pakcet4
+                case PUBLIC_KEY_EXCHANGED -> {
+                    // 收到对方握手消息，握手结束
+                    if (pendingPeer.getRole() == PendingPeer.Role.CLIENT) {
+                        pendingPeer.getPeerMessageEncryption().onPacket4(buf);
+                    } else if (pendingPeer.getRole() == PendingPeer.Role.SERVER) {
+                        byte[] handshakeBytes = pendingPeer.getPeerMessageEncryption().onPacket3(channel, buf, this.getTaskInfoHashList(), pendingPeer, getDhtManager().getNodeId());
+                        if (handshakeBytes != null) {
+                            return onHandshakeMessage(channel, ip, port, Unpooled.wrappedBuffer(handshakeBytes));
+                        } else {
+                            if (NettyUtils.isTcp(channel)) {
+                                channel.close();
+                            }
+                        }
+                    }
+                    return null;
+                }
+
+                case HANDSHAKE_COMPLETED -> {
+                    log.info("加密链接握手请求：buf length:{}", buf.readableBytes());
+                    // 解析握手数据
+                    byte[] handshakeByte = new byte[68];
+                    buf.readBytes(handshakeByte);
+                    byte[] decrypt = pendingPeer.getPeerMessageEncryption().decrypt(handshakeByte);
+                    return onHandshakeMessage(channel, ip, port, Unpooled.wrappedBuffer(decrypt));
+                }
+                case HANDSHAKE_FAILED -> {
+                    //TODO
+                    log.error("mse握手失败");
+
+                    return null;
+                }
+                default -> {
+                    log.error("未知的握手状态");
+                    return null;
+                }
+
             }
         } else {
-            //TODO
-            throw new RuntimeException("暂未实现");
+            return onHandshakeMessage(channel, ip, port, buf);
         }
 
 
+    }
+
+    private List<byte[]> getTaskInfoHashList() {
+        return tasks.values().stream().map(Task::getInfoHashBytes).toList();
     }
 
 
@@ -434,13 +472,17 @@ public class TaskManager {
 
         Peer peer = null;
 
-        if (pendingPeer == null) {
+        if (pendingPeer == null || pendingPeer.getRole() == PendingPeer.Role.SERVER) {
             //TODO encryption相关逻辑,如果是加密握手，则先生成pendingPeer，并且返回握手消息
 
             peer = task.getPeer(ip, port);
             // 没有则直接生成peer并挂载到Task对象中,并且发送握手消息
             if (peer == null) {
-                peer = Peer.from(infoHashBytes, ip, port);
+                if (pendingPeer != null) {
+                    peer = Peer.from(pendingPeer);
+                } else {
+                    peer = Peer.from(infoHashBytes, ip, port);
+                }
             }
             task.addPeer(peer);
             this.returnHandshakeMessage(channel, peer, getDhtManager().getNodeId());

@@ -18,12 +18,20 @@ public class PendingPeer {
 
     @Getter
     @Setter
-    private final byte[] fileNodeId;
+    private byte[] fileNodeId;
 
     private final byte[] ipBytes;
 
     private final byte[] portBytes;
 
+    @Getter
+    private final Role role;
+
+
+    public enum Role {
+        CLIENT,
+        SERVER,
+    }
 
     /**
      * 连接的模式<br>
@@ -51,14 +59,20 @@ public class PendingPeer {
     }
 
 
-    public PendingPeer(byte[] fileNodeId, byte[] ipBytes, byte[] portBytes) {
+    public PendingPeer(Role role, byte[] fileNodeId, byte[] ipBytes, byte[] portBytes) {
         this.ipBytes = ipBytes;
         this.portBytes = portBytes;
         this.fileNodeId = fileNodeId;
+        this.role = role;
     }
 
-    public PendingPeer(byte[] fileNodeId, String ip, int port) {
-        this(fileNodeId, NetUtils.parseIpToBytes(ip), NetUtils.parsePortToBytes(port));
+    public PendingPeer(Role role, String ip, int port) {
+        this(role, null, ip, port);
+    }
+
+
+    public PendingPeer(Role role, byte[] fileNodeId, String ip, int port) {
+        this(role, fileNodeId, NetUtils.parseIpToBytes(ip), NetUtils.parsePortToBytes(port));
     }
 
 
@@ -81,9 +95,9 @@ public class PendingPeer {
     public static PendingPeer parse(byte[] nodeData, byte[] infoHashBytes) {
         //ipv4
         if (nodeData.length <= 6) {
-            return new PendingPeer(infoHashBytes, Arrays.copyOfRange(nodeData, 0, 4), Arrays.copyOfRange(nodeData, 4, 6));
+            return new PendingPeer(Role.CLIENT, infoHashBytes, Arrays.copyOfRange(nodeData, 0, 4), Arrays.copyOfRange(nodeData, 4, 6));
         } else {
-            return new PendingPeer(infoHashBytes, Arrays.copyOfRange(nodeData, 0, 16), Arrays.copyOfRange(nodeData, 16, 18));
+            return new PendingPeer(Role.CLIENT, infoHashBytes, Arrays.copyOfRange(nodeData, 0, 16), Arrays.copyOfRange(nodeData, 16, 18));
 
         }
     }

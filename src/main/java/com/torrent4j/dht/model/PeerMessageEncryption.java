@@ -16,6 +16,7 @@ import org.apache.commons.codec.binary.Hex;
 
 import java.math.BigInteger;
 import java.util.Arrays;
+import java.util.List;
 
 /**
  * 节点消息加解密对象
@@ -24,7 +25,7 @@ import java.util.Arrays;
 public class PeerMessageEncryption {
 
 
-    private final byte[] SKEY; // 共享密钥（种子 infoHash，20 字节）
+    private byte[] SKEY; // 共享密钥（种子 infoHash，20 字节）
 
     /**
      * 私钥
@@ -143,17 +144,14 @@ public class PeerMessageEncryption {
             log.debug("Building Packet 3 verify segment (40 bytes plaintext)");
 
             // 1.1 前 20 字节：HASH("req1" + S) → 用于 Server 验证共享密钥 S 一致性
-            log.info("执行 HASH(\"req1\" + S)");
             byte[] req1Hash = MsePeConstants.sha1(MsePeConstants.REQ1, this.SBytes);
             log.debug("生成 req1Hash (HASH(\"req1\" + S)): {}", Hex.encodeHexString(req1Hash));
 
             // 1.2 后 20 字节：HASH("req2" + SKEY) XOR HASH("req3" + S) → 用于 Server 验证 SKEY（infoHash）
-            log.info("执行(HASH(\"req2\" + SKEY)");
             byte[] req2Hash = MsePeConstants.sha1(MsePeConstants.REQ2, this.SKEY); // SKEY = infoHash（20 字节）
-            log.debug("生成 req2Hash  {}", Hex.encodeHexString(req2Hash));
+            log.debug("生成 req2Hash (HASH(\"req2\" + SKEY)  {}", Hex.encodeHexString(req2Hash));
             log.info("执行HASH(\"req3\" + S))");
             byte[] req3Hash = MsePeConstants.sha1(MsePeConstants.REQ3, this.SBytes);
-            log.debug("生成 req3Hash  {}", Hex.encodeHexString(req3Hash));
             byte[] req2XorReq3 = ByteUtils.xor(req2Hash, req3Hash); // 异或运算
             log.debug("生成 req2Hash XOR req3Hash: {}", Hex.encodeHexString(req2XorReq3));
 
@@ -241,6 +239,69 @@ public class PeerMessageEncryption {
     }
 
     /**
+     * Server 发送 Packet 4（加密响应）
+     */
+    private void sendServerPacket4(Channel channel, PendingPeer pendingPeer, byte[] peerId) {
+        // 1. 构建 Packet 4 明文内容
+        ByteBuf plainBuf = io.netty.buffer.Unpooled.buffer();
+        plainBuf.writeBytes(MsePeConstants.VC); // VC（8 字节全 0）
+        plainBuf.writeInt(selectedCryptoMode); // 选定的加密模式
+        byte[] padD = MsePeConstants.generatePadData();
+        plainBuf.writeShort(padD.length); // len(PadD)
+        plainBuf.writeBytes(padD); // PadD
+
+        // 2. RC4 加密
+        byte[] plainData = new byte[plainBuf.readableBytes()];
+        plainBuf.readBytes(plainData);
+        byte[] encryptedData = outboundCipher.encrypt(plainData);
+
+        // 3. 发送 Packet 4
+        ByteBuf byteBuf = Unpooled.wrappedBuffer(encryptedData);
+        MseHandshakeMessage mseHandshakeMessage = new MseHandshakeMessage(byteBuf, peerId, pendingPeer);
+        channel.writeAndFlush(mseHandshakeMessage);
+    }
+
+
+    public byte[] decrypt(byte[] data) {
+        return inboundCipher.encrypt(data);
+    }
+
+    public byte[] encrypt(byte[] data) {
+        return outboundCipher.encrypt(data);
+    }
+
+    public void onPacket1(Channel channel, ByteBuf data, PendingPeer pendingPeer, byte[] peerId) {
+        // 1. 校验 Packet 1 长度（96~608 字节）
+        int dataLen = data.readableBytes();
+        if (dataLen < 96 || dataLen > 96 + MsePeConstants.MAX_PAD_LENGTH) {
+            log.error("Invalid Packet 1 length: {}", dataLen);
+            return;
+        }
+        // 2. 提取 Client 公钥（前 96 字节）
+        byte[] clientPublicKey = new byte[96];
+        data.readBytes(clientPublicKey);
+        // 3. 生成 Server 私钥和公钥
+        this.Xa = MsePeConstants.generatePrivateKey();
+        this.Ya = MsePeConstants.generatePublicKey(Xa);
+        // 4. 计算共享密钥 S
+        this.S = MsePeConstants.calculateSharedSecret(Xa, clientPublicKey);
+//        this.sharedSecretBytes = MsePeConstants.toFixedLengthBytes(S, 96);
+        this.SBytes = BigIntegers.encodeUnsigned(S, 96);
+        log.debug("服务端生成共享密钥：{}", ByteUtils.bytes2HexString(SBytes));
+
+        byte[] padding = new byte[data.readableBytes()];
+        data.readBytes(padding);
+
+        // 5. 发送 Packet 2（Server 公钥 + 随机填充）
+        byte[] pad = MsePeConstants.generatePadData();
+        ByteBuf packet2 = buildPublicKeyPacket(Ya, pad);
+        MseHandshakeMessage msg = new MseHandshakeMessage(packet2, peerId, pendingPeer);
+        channel.writeAndFlush(msg);
+        // 6. 更新状态
+        state = MseHandshakeState.PUBLIC_KEY_EXCHANGED;
+    }
+
+    /**
      * 收到packet2 （公钥
      */
     public void onPacket2(Channel channel, ByteBuf data, PendingPeer pendingPeer, byte[] peerId) {
@@ -270,20 +331,18 @@ public class PeerMessageEncryption {
                 log.error("Client private key Xa is null when handling Packet 2");
                 return;
             }
-            log.info("计算共享密钥");
             // 5. 计算 Diffie-Hellman 共享密钥 S → 协议步骤：computes S = pow(Yb, Xa) mod P
             this.S = MsePeConstants.calculateSharedSecret(Xa, serverPublicKey);
-            log.debug("Computed Diffie-Hellman shared secret S");
+            log.debug("计算 Diffie-Hellman 共享密钥 S");
 
             // 6. 安全丢弃私钥 Xa → 协议步骤：Xa is then securely discarded（置为 null 让 GC 回收，避免内存残留）
             this.Xa = null;
-            log.debug("Client private key Xa discarded securely");
 
             // 7. S 编码为 96 字节大端整数 → 协议步骤：S is encoded as a 96-byte big-endian integer
             //客户端从数据包2的前96个字节中提取Yb，并计算迪菲-赫尔曼共享密钥：S = pow(Yb, Xa) mod P。然后，Xa被安全丢弃。
 //            this.sharedSecretBytes = MsePeConstants.toFixedLengthBytes(S, 96);
             this.SBytes = BigIntegers.encodeUnsigned(S, 96);
-            log.debug("Shared secret S encoded to 96-byte big-endian bytes");
+            log.debug("共享密钥 S 编码为96位:{}", ByteUtils.bytes2HexString(SBytes));
 
             // 8. 读取并丢弃 Packet 2 中的填充数据（仅同步通道，无实际意义）
             int padLength = dataLen - 96;
@@ -306,13 +365,94 @@ public class PeerMessageEncryption {
 
     }
 
-    public byte[] decrypt(byte[] data) {
-        return inboundCipher.encrypt(data);
-    }
+    /**
+     * Server 处理 Client 发送的 Packet 3（加密协商与验证）
+     */
+    public byte[] onPacket3(Channel channel, ByteBuf data, List<byte[]> infoHashList, PendingPeer pendingPeer, byte[] peerId) {
+        // 1. 提取验证段（前 40 字节）
+        if (data.readableBytes() < 40) {
+            log.error("Packet 3 too short (missing verify segment)");
+            return null;
+        }
+        byte[] req1Hash = new byte[20];
+        data.readBytes(req1Hash);
+        byte[] req2XorReq3 = new byte[20];
+        data.readBytes(req2XorReq3);
 
-    public byte[] encrypt(byte[] data) {
-        return outboundCipher.encrypt(data);
-//        return data;
+        log.info("收到req1Hash (HASH(\"req1\" + S)):{}", ByteUtils.bytes2HexString(req1Hash));
+        log.info("收到req2Hash XOR req3Hash:{}", ByteUtils.bytes2HexString(req2XorReq3));
+        // 2. 验证 req1 哈希（HASH("req1" + S)）
+        byte[] expectedReq1Hash = MsePeConstants.sha1(MsePeConstants.REQ1, SBytes);
+        if (!java.util.Arrays.equals(req1Hash, expectedReq1Hash)) {
+            log.error("req1 hash verify failed");
+            return null;
+        }
+
+        // 3. 验证 SKEY（infoHash 一致性）
+        byte[] req3Hash = MsePeConstants.sha1(MsePeConstants.REQ3, SBytes);
+        byte[] expectedReq2Hash = ByteUtils.xor(req2XorReq3, req3Hash);
+
+        List<byte[]> list = infoHashList.stream().filter(v -> Arrays.equals(expectedReq2Hash, MsePeConstants.sha1(MsePeConstants.REQ2, v))).toList();
+        if (list.isEmpty()) {
+            log.error("SKEY (infoHash) verify failed");
+            return null;
+        }
+        pendingPeer.setFileNodeId(list.get(0));
+        this.SKEY = list.get(0);
+
+//        byte[] actualReq2Hash = MsePeConstants.sha1(MsePeConstants.REQ2, SKEY);
+//        if (!java.util.Arrays.equals(expectedReq2Hash, actualReq2Hash)) {
+//            log.error("SKEY (infoHash) verify failed");
+//            return;
+//        }
+
+        // 4. 初始化 RC4 加密器（Server 与 Client 反向）
+        byte[] inboundKey = MsePeConstants.deriveRc4Key(true, SBytes, SKEY); // 接收 Client 数据的密钥
+        byte[] outboundKey = MsePeConstants.deriveRc4Key(false, SBytes, SKEY); // 发送给 Client 数据的密钥
+        this.inboundCipher = new Rc4Cipher(inboundKey);
+        this.outboundCipher = new Rc4Cipher(outboundKey);
+
+        // 5. 解密 Packet 3 加密段
+        byte[] encryptedData = new byte[data.readableBytes()];
+        data.readBytes(encryptedData);
+        byte[] decryptedData = inboundCipher.encrypt(encryptedData);
+        ByteBuf decryptedBuf = Unpooled.wrappedBuffer(decryptedData);
+
+        // 6. 验证 VC（8 字节全 0）
+        byte[] vc = new byte[8];
+        decryptedBuf.readBytes(vc);
+        if (!java.util.Arrays.equals(vc, MsePeConstants.VC)) {
+            log.error("VC verify failed");
+            return null;
+        }
+
+        // 7. 解析 crypto_provide（Client 支持的加密模式）
+        int cryptoProvide = decryptedBuf.readInt();
+        if ((cryptoProvide & MsePeConstants.CRYPTO_RC4) != 0) {
+            selectedCryptoMode = MsePeConstants.CRYPTO_RC4; // 优先选择 RC4 模式
+        } else if ((cryptoProvide & MsePeConstants.CRYPTO_PLAINTEXT) != 0) {
+            selectedCryptoMode = MsePeConstants.CRYPTO_PLAINTEXT; // 降级为明文模式
+        } else {
+            log.error("No supported crypto mode");
+            return null;
+        }
+
+        // 8. 处理 PadC（仅同步密钥流，丢弃内容）
+        int padCLength = decryptedBuf.readShort();
+        if (padCLength > 0) {
+            decryptedBuf.skipBytes(padCLength);
+        }
+
+        // 9. 解析初始数据 IA（BT 握手消息）
+        int iaLength = decryptedBuf.readShort();
+        byte[] ia = new byte[iaLength];
+        decryptedBuf.readBytes(ia);
+
+        // 10. 发送 Packet 4（Server 响应）
+        sendServerPacket4(channel, pendingPeer, peerId);
+        // 11. 握手完成，回调结果
+        state = MseHandshakeState.HANDSHAKE_COMPLETED;
+        return ia;
     }
 
     /**

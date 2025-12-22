@@ -1,7 +1,6 @@
 package com.torrent4j.dht;
 
 import com.torrent4j.dht.model.DhtNode;
-import com.torrent4j.dht.model.Peer;
 import com.torrent4j.dht.model.PendingPeer;
 import com.torrent4j.kad.NodeId;
 import com.torrent4j.server.message.DhtReceivedMessage;
@@ -163,10 +162,10 @@ public class DhtMessageHandler extends SimpleChannelInboundHandler<DhtReceivedMe
             for (BEncodeElement value : valuesList.getList()) {
                 if (value instanceof StringBEncodeElement valueString) {
                     byte[] nodeData = valueString.getStringBytes();
-                    PendingPeer peer = PendingPeer.parse(nodeData, infoHashBytes);
-                    log.debug("寻找到peer: {}", peer);
+                    PendingPeer pendingPeer = PendingPeer.parse(nodeData, infoHashBytes);
+                    log.debug("寻找到peer: {}", pendingPeer);
                     //保存到dhtManager
-                    dhtManager.addPendingPeer(peer);
+                    dhtManager.addPendingPeer(pendingPeer);
                 } else {
                     log.error("values类型错误: {}", value);
                 }

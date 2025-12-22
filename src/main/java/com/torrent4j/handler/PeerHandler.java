@@ -169,7 +169,7 @@ public class PeerHandler {
                     .filter(v -> !v.isDropped())
                     //TODO 判断当前是否加密（优先选择当前配置的加密模式的peer
                     .forEach(v -> taskManager.getDhtManager()
-                            .addPendingPeer(new PendingPeer(peer.getFileNodeId(), v.getIpBytes(), v.getPortBytes())));
+                            .addPendingPeer(new PendingPeer(PendingPeer.Role.CLIENT, peer.getFileNodeId(), v.getIpBytes(), v.getPortBytes())));
         }
 
     }

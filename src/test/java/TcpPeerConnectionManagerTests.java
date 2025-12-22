@@ -55,9 +55,7 @@ public class TcpPeerConnectionManagerTests {
         TaskManager taskManager = new TaskManager(port + 1, false);
         taskManager.uploadRateLimit(1024 * 1024);
         TorrentHandle torrentHandle = taskManager.download(new File("D://111.torrent"), new File("D://testDownload"));
-
         Thread.sleep(500000);
-
     }
 
 
