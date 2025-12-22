@@ -50,6 +50,8 @@ public class PeerMessageFrontHandler extends ByteToMessageDecoder {
             }
 
             log.debug("收到peer:{} {}消息", PeerSessionManager.getPeer(ctx.channel()).getIp(), messageType);
+            //处理RC4解密
+
             peer.onMessage(messageType, payload);
 //            PeerMessageTypeEnum messageTypeEnum = PeerMessageTypeEnum.getByType(messageType);
 //            switch (messageTypeEnum) {

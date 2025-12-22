@@ -8,17 +8,18 @@ import com.torrent4j.utils.NetUtils;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
 import io.netty.channel.ChannelHandlerContext;
-import io.netty.channel.ChannelInboundHandlerAdapter;
-import io.netty.handler.codec.LengthFieldBasedFrameDecoder;
+import io.netty.handler.codec.ByteToMessageDecoder;
 import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
+
+import java.util.List;
 
 /**
  * 握手处理 <br>
  * <a href="https://www.bittorrent.org/beps/bep_0003.html">参考资料</a>
  */
 @Slf4j
-public class TcpPeerHandshakeHandler extends ChannelInboundHandlerAdapter {
+public class TcpPeerHandshakeHandler extends ByteToMessageDecoder {
 
     @Getter
     private final TcpServer tcpServer;
@@ -37,29 +38,27 @@ public class TcpPeerHandshakeHandler extends ChannelInboundHandlerAdapter {
     }
 
     @Override
-    public void channelRead(ChannelHandlerContext ctx, Object msg) {
+    protected void decode(ChannelHandlerContext ctx, ByteBuf in, List<Object> out) throws Exception {
+        // UTP 模式下，不处理握手消息
         if (tcpServer.getTaskManager().getConnectionMode() == ConnectionMode.UTP) {
             ctx.close();
             return;
         }
 
-        ByteBuf buf = (ByteBuf) msg;
 
-        if (buf.readableBytes() >= 68) {
+        while (in.readableBytes() >= 68) {
             //通过任务管理器来接收握手消息并初始化peer对象
 //            tcpServer.getTaskManager().onHandshakeMessage(ctx.channel(), NetUtils.getIp(ctx), NetUtils.getPort(ctx), buf);
-            Peer peer = tcpServer.getTaskManager().onMessage(ctx.channel(), NetUtils.getIp(ctx), NetUtils.getPort(ctx), buf);
+            Peer peer = tcpServer.getTaskManager().onMessage(ctx.channel(), NetUtils.getIp(ctx), NetUtils.getPort(ctx), in);
             //torrent 握手完成
             if (peer != null) {
-
-                this.toMessageHandler(ctx, peer, buf);
+                this.toMessageHandler(ctx, peer, in);
+                break;
             }
-        } else {
-            // 数据不完整，等待更多数据
-            buf.resetReaderIndex();
-        }
 
+        }
     }
+
 
     private void toMessageHandler(ChannelHandlerContext ctx, Peer peer, ByteBuf buf) {
 
@@ -67,9 +66,8 @@ public class TcpPeerHandshakeHandler extends ChannelInboundHandlerAdapter {
         if (peer.getPeerMessageEncryption() == null) {
             ctx.pipeline().addLast(
 
-                    //TODO 添加RC4 解密器
-                new LengthFieldBasedFrameDecoder(Integer.MAX_VALUE, 0, 4, 0, 0, true),
-                    new PeerMessageHandler()
+//                new LengthFieldBasedFrameDecoder(Integer.MAX_VALUE, 0, 4, 0, 0, true),
+                    new PeerMessageFrontHandler()
             );
         } else {
 

@@ -293,10 +293,12 @@ public class PeerMessageEncryption {
 
     /**
      * 收到packet3 ，同时解析出了真实的handshake
+     * RC4(VC + crypto_select + len(PadD) + PadD)
      */
-    public ByteBuf onPacket4(ByteBuf data) {
+    public void onPacket4(ByteBuf data) {
         // 1. 解密 Packet 4（使用 Client 入站加密器）
 //        byte[] encryptedData = new byte[data.readableBytes()];
+        //RC4(VC + crypto_select + len(PadD) + PadD) 8+4+2+n
         byte[] encryptedData = new byte[8 + 4 + 2];
         data.readBytes(encryptedData);
 
@@ -321,23 +323,23 @@ public class PeerMessageEncryption {
         // 4. 处理 PadD（仅同步密钥流，丢弃内容）
         int padDLength = decryptedBuf.readShort();
         if (padDLength > 0) {
-            byte[] b = new byte[padDLength];
-            decryptedBuf.readBytes(b);
-
-            inboundCipher.encrypt(b);
+            byte[] padding = new byte[padDLength];
+            data.readBytes(padding);
+            //读取pad并且解密
+            inboundCipher.encrypt(padding);
+            log.info("padding data is {}", ByteUtils.bytes2HexString(padding));
         }
-
         state = MseHandshakeState.HANDSHAKE_COMPLETED;
 
-        if (data.readableBytes() >= 68) {
-            byte[] handshake = new byte[68];
-            data.readBytes(handshake);
-            handshake = inboundCipher.encrypt(handshake);
-
-            return Unpooled.wrappedBuffer(handshake);
-        } else {
-            throw new RuntimeException("异常情况");
-        }
+//        if (data.readableBytes() >= 68) {
+//            byte[] handshake = new byte[68];
+//            data.readBytes(handshake);
+//            handshake = inboundCipher.encrypt(handshake);
+//
+//            return Unpooled.wrappedBuffer(handshake);
+//        } else {
+//            throw new RuntimeException("异常情况");
+//        }
 
 
 //        // 5. 握手完成，回调结果

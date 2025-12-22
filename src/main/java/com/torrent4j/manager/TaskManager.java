@@ -22,6 +22,7 @@ import com.torrent4j.utils.ByteUtils;
 import com.torrent4j.utils.PeerMessageDecode;
 import com.torrent4j.utils.PeerMessageEncode;
 import io.netty.buffer.ByteBuf;
+import io.netty.buffer.Unpooled;
 import io.netty.channel.Channel;
 import io.netty.channel.MultiThreadIoEventLoopGroup;
 import io.netty.channel.nio.NioIoHandler;
@@ -358,19 +359,28 @@ public class TaskManager {
             //检测该pendingPeer是否加密发送的握手
             if (pendingPeer.getPeerMessageEncryption() != null) {
                 switch (pendingPeer.getPeerMessageEncryption().getState()) {
+                    //等待公钥
                     case WAITING_FOR_PUBLIC_KEY -> {
                         //收到公钥,然后发送握手消息
                         pendingPeer.getPeerMessageEncryption().onPacket2(channel, buf, getDhtManager().getNodeId());
                         return null;
                     }
+                    //公钥交换完成，处理 pakcet4
                     case PUBLIC_KEY_EXCHANGED -> {
                         // 收到对方握手消息，握手结束
-                        ByteBuf byteBuf = pendingPeer.getPeerMessageEncryption().onPacket4(buf);
-                        return onHandshakeMessage(channel, ip, port, byteBuf);
+                        pendingPeer.getPeerMessageEncryption().onPacket4(buf);
+                        return null;
                     }
+                    case HANDSHAKE_COMPLETED -> {
+                        // 解析握手数据
+                        byte[] handshakeByte = new byte[68];
+                        buf.readBytes(handshakeByte);
+                        byte[] decrypt = pendingPeer.getPeerMessageEncryption().decrypt(handshakeByte);
+                        return onHandshakeMessage(channel, ip, port, Unpooled.wrappedBuffer(decrypt));
+                    }
+
                     default -> throw new RuntimeException("未知的情况");
                 }
-
             } else {
                 return onHandshakeMessage(channel, ip, port, buf);
             }
