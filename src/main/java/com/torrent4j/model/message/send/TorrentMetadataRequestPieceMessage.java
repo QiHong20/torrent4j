@@ -61,7 +61,7 @@ public class TorrentMetadataRequestPieceMessage extends TorrentMessage {
 
             // 发送请求
             log.info("创建 Metadata 分片{}请求 | utMetadata={} | pieceIndex={} | Bencode={} | hex ={}", pieceIndex, utMetadata, pieceIndex, new String(requestBody),
-                    ByteUtils.bytes2HexString(ByteUtils.byteBuf2Bytes(buf))
+                    ByteUtils.bytes2HexString(ByteUtils.copyByteBuf2Bytes(buf))
 
             );
             return this.encrypt(buf);

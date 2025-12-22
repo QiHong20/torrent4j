@@ -3,6 +3,9 @@ package com.torrent4j.model.message.receive;
 import com.torrent4j.contants.MetadataExtendContants;
 import com.torrent4j.dht.model.Peer;
 import com.torrent4j.enums.PeerMessageTypeEnum;
+import com.torrent4j.utils.BEncodeParser;
+import com.torrent4j.utils.bencode.BEncodeElement;
+import com.torrent4j.utils.bencode.DictBEncodeElement;
 import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
 
@@ -90,7 +93,7 @@ public abstract class TorrentReceiveMessage {
                         //我方的metadata消息类型
                         //请求metadataPiece
                         if (Objects.equals(subType, MetadataExtendContants.utMetadataId)) {
-                            return new TorrentReceiveMetadataRequestPieceMessage(peer, Arrays.copyOfRange(payload, 1, payload.length));
+                            return wrapMetadataMessage(peer, Arrays.copyOfRange(payload, 1, payload.length));
                         } else if (Objects.equals(subType, MetadataExtendContants.utPex)) {
                             log.debug("收到utPex消息，{}：{}", peer.getIp(), peer.getPort());
                             return new TorrentReceiveMetadataUtPexMessage(peer, Arrays.copyOfRange(payload, 1, payload.length));
@@ -106,6 +109,38 @@ public abstract class TorrentReceiveMessage {
             default -> throw new RuntimeException("未知的类型" + messageType);
         }
 
+    }
+
+    private static TorrentReceiveMessage wrapMetadataMessage(Peer peer, byte[] bytes) {
+        byte[] decrypt = peer.decrypt(bytes);
+        BEncodeElement decode = BEncodeParser.decode(decrypt);
+        if (decode instanceof DictBEncodeElement infoMap) {
+            if (infoMap.containsKey("msg_type")) {
+                Integer msgType = BEncodeParser.getInt(infoMap, "msg_type");
+                Integer pieceIndex = BEncodeParser.getInt(infoMap, "piece");
+                //参考资料https://www.bittorrent.org/beps/bep_0009.html
+                switch (msgType) {
+                    // 请求 request
+                    case 0 -> {
+                        return new TorrentReceiveMetadataRequestPieceMessage(peer, bytes, infoMap, msgType, pieceIndex);
+                    }
+                    case 1 -> {
+                        return new TorrentReceiveMetadataPieceDataMessage(peer, bytes, infoMap, msgType, pieceIndex);
+                    }
+                    case 2 -> {
+                        // 拒绝 reject
+                        log.info("收到拒绝 Metadata请求: piece: {}，infoMap :{}", pieceIndex, infoMap);
+                        return new TorrentReceiveMetadataRejectMessage(peer, bytes, pieceIndex);
+                    }
+                    default -> log.info("收到未知的 Metadata请求: {}", decode);
+                }
+            } else {
+                log.info("收到未知的 Metadata请求: {}", decode);
+            }
+        } else {
+            log.info("收到未知的 Metadata请求: {}", decode);
+        }
+        throw new RuntimeException("未知的消息");
     }
 
     protected byte[] decrypt(byte[] data) {

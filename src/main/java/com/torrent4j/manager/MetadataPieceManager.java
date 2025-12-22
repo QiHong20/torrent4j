@@ -164,7 +164,12 @@ public class MetadataPieceManager {
 
                 byte[] bytes = ByteUtils.copyByteBuf2Bytes(buf);
 
-                task.setMetadataInfo(MetadataInfo.getMetadataInfo(bytes));
+                MetadataInfo metadataInfo = MetadataInfo.getMetadataInfo(bytes);
+                task.setMetadataInfo(metadataInfo);
+                if (task.getTaskConfig() != null) {
+                    metadataInfo.setDefaultFilePriority(task.getTaskConfig().getDefaultFilePriority());
+                    metadataInfo.setFilePriorities(task.getTaskConfig().getFilePriorities());
+                }
                 peer.getPieceManager().init();
                 task.emitEvent(new MetadataReceivedEvent(task));
             } else {

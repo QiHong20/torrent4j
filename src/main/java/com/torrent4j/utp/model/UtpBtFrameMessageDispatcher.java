@@ -86,7 +86,7 @@ public class UtpBtFrameMessageDispatcher {
                     byte[] data = new byte[length - 1];
                     cache.readBytes(data);
 
-                    peer.onMessage(msgType, data);
+//TODO                    peer.onMessage(msgType, data);
                 }
 
             }

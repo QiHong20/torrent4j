@@ -5,6 +5,6 @@ public class MetadataExtendContants {
      * The ut_metadata id
      */
 
-    public static final int utMetadataId = 3;
-    public static final int utPex = 1;
+    public static final byte utMetadataId = (byte) 3;
+    public static final byte utPex = (byte) 1;
 }

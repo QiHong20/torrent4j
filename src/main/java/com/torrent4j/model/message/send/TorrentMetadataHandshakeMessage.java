@@ -36,8 +36,8 @@ public class TorrentMetadataHandshakeMessage extends TorrentMessage {
         // 遵循 BEP-10 规范：{"m": {"ut_metadata": 子类型ID}, "v": 客户端版本}
         Map<String, Object> handshakeDict = new HashMap<>();
         Map<String, Integer> extMap = new HashMap<>();
-        extMap.put("ut_metadata", MetadataExtendContants.utMetadataId); // 核心：声明支持 ut_metadata 扩展
-        extMap.put("ut_pex", MetadataExtendContants.utPex); // 核心：声明支持 ut_pex 扩展
+        extMap.put("ut_metadata", (int) MetadataExtendContants.utMetadataId); // 核心：声明支持 ut_metadata 扩展
+        extMap.put("ut_pex", (int) MetadataExtendContants.utPex); // 核心：声明支持 ut_pex 扩展
 
         handshakeDict.put("e", 0);
         handshakeDict.put("m", extMap);

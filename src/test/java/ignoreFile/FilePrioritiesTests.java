@@ -16,7 +16,6 @@ public class FilePrioritiesTests {
 
     private int port = 5001;
 
-
     /**
      * 从一个peer,通过torrentFile下载全部（metadataInfo 、file piece
      */
@@ -29,6 +28,7 @@ public class FilePrioritiesTests {
         taskManager.setConnectionMode(ConnectionMode.TCP);
         taskManager.setEncryptionMode(com.torrent4j.enums.EncryptionMode.PLAINTEXT);
         MetadataInfo metadataInfo = taskManager.getMetadataInfo(new File("D://testIgnore.torrent"));
+
         TaskConfig taskConfig = new TaskConfig();
         taskConfig.setFilePriority(1, FilePriority.FOUR);
 //        taskConfig.setFilePriority(2, FilePriority.FOUR);
@@ -41,7 +41,6 @@ public class FilePrioritiesTests {
                 new File("D://testDownloadtestIgnore"),
                 taskConfig
         );
-
 //        torrentHandle.addAndConnectPeer("127.0.0.1", 33333);
 //        torrentHandle.addAndConnectPeer("127.0.0.1", port + 1);
         torrentHandle.addAndConnectPeer("192.168.2.71", 12560);

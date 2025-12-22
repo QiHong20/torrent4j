@@ -2,6 +2,8 @@ package com.torrent4j.model.message.receive;
 
 import com.torrent4j.dht.model.Peer;
 import com.torrent4j.enums.PeerMessageTypeEnum;
+import com.torrent4j.utils.bencode.DictBEncodeElement;
+import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
 
 /**
@@ -15,10 +17,17 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 public class TorrentReceiveMetadataRequestPieceMessage extends TorrentReceiveMessage {
 
+    @Getter
+    private final int msgType;
+    @Getter
+    private final int pieceIndex;
+    @Getter
+    private final DictBEncodeElement infoMap;
 
-    public TorrentReceiveMetadataRequestPieceMessage(Peer peer, byte[] payload) {
+    public TorrentReceiveMetadataRequestPieceMessage(Peer peer, byte[] payload, DictBEncodeElement infoMap, int msgType, int pieceIndex) {
         super(peer, PeerMessageTypeEnum.METADATA_EXTENSION, payload);
+        this.msgType = msgType;
+        this.pieceIndex = pieceIndex;
+        this.infoMap = infoMap;
     }
-
-    //TODO
 }

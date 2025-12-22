@@ -207,11 +207,22 @@ public class TaskManager {
      * @param savePath  保存位置
      */
     public TorrentHandle download(String magnetUrl, File savePath) {
+        return this.download(magnetUrl, savePath, null);
+    }
+    /**
+     * 添加磁力链接<br>
+     * <a href="https://wiki.pulsedmedia.com/index.php/Magnet_URI_scheme">参考资料</a>
+     *
+     * @param magnetUrl 磁力链接
+     * @param savePath  保存位置
+     */
+    public TorrentHandle download(String magnetUrl, File savePath, TaskConfig taskConfig) {
         //TODO 暂时忽略tracker相关
         //获取任务infoHash
         String infoHash = getMagnetInfoHash(magnetUrl).toUpperCase();
 
         Task task = new Task(this, infoHash, savePath);
+        task.setTaskConfig(taskConfig);
         this.tasks.put(infoHash.toUpperCase(), task);
         task.start();
         return new TorrentHandle(task);
@@ -224,11 +235,14 @@ public class TaskManager {
 
     public TorrentHandle download(MetadataInfo metadataInfo, File savePath, TaskConfig taskConfig) {
 
+
         metadataInfo.setDefaultFilePriority(taskConfig.getDefaultFilePriority());
         metadataInfo.setFilePriorities(taskConfig.getFilePriorities());
 
         //获取任务infoHash
         Task task = new Task(this, metadataInfo, savePath);
+        task.setTaskConfig(taskConfig);
+
         this.tasks.put(task.getInfoHash().toUpperCase(), task);
         task.start();
         return new TorrentHandle(task);

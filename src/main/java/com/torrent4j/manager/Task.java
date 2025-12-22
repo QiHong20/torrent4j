@@ -10,6 +10,7 @@ import com.torrent4j.manager.taskevent.TorrentEventData;
 import com.torrent4j.manager.taskevent.TorrentListener;
 import com.torrent4j.manager.taskevent.TorrentUploadSpeedEvent;
 import com.torrent4j.model.MetadataInfo;
+import com.torrent4j.model.TaskConfig;
 import com.torrent4j.utils.ByteUtils;
 import com.torrent4j.utils.SlidingWindowSpeedCalculator;
 import lombok.Getter;
@@ -27,8 +28,12 @@ import java.util.concurrent.atomic.AtomicBoolean;
  */
 @Slf4j
 public class Task {
-
-
+    /**
+     * TODO
+     */
+    @Getter
+    @Setter
+    private TaskConfig taskConfig;
     private TaskState state = TaskState.STOP;
 
     @Getter
