@@ -1,4 +1,4 @@
-package com.torrent4j.server;
+package com.torrent4j.netty.handler;
 
 import com.torrent4j.server.message.PeerMessage;
 import com.torrent4j.server.message.PeerOutGoingHandshakeMessage;
@@ -8,7 +8,7 @@ import io.netty.channel.ChannelPromise;
 import lombok.extern.slf4j.Slf4j;
 
 @Slf4j
-public class TcpMessageHandler extends ChannelDuplexHandler {
+public class TcpMessageToByteConvertHandler extends ChannelDuplexHandler {
     @Override
     public void channelRead(ChannelHandlerContext ctx, Object msg) throws Exception {
         super.channelRead(ctx, msg);

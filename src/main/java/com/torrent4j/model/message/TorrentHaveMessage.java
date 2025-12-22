@@ -25,7 +25,7 @@ public class TorrentHaveMessage extends TorrentMessage {
             haveMsg.writeByte(4);
             // 5. 写入 Piece 索引（大端序，BT协议强制要求）
             haveMsg.writeInt(pieceIndex);
-            return haveMsg;
+            return this.encrypt(haveMsg);
         } catch (Exception e) {
             // 异常时释放缓冲区，避免内存泄漏
             haveMsg.release();

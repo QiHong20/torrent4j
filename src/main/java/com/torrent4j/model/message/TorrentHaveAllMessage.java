@@ -21,7 +21,7 @@ public class TorrentHaveAllMessage extends TorrentMessage {
         try {
             buf.writeInt(1);
             buf.writeByte(14);
-            return buf;
+            return this.encrypt(buf);
         } catch (Exception e) {
             log.error("构建 haveAll 请求失败", e);
             buf.release(); // 异常时释放 ByteBuf，避免内存泄漏

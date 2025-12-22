@@ -15,6 +15,6 @@ public class TorrentKeepAliveMessage extends TorrentMessage {
 
     @Override
     public ByteBuf toMessage() {
-        return Unpooled.buffer(4).writeInt(0);
+        return this.encrypt(Unpooled.buffer(4).writeInt(0));
     }
 }

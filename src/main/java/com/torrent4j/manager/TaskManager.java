@@ -59,7 +59,7 @@ public class TaskManager {
      * 加密模式
      */
     @Getter
-    private EncryptionMode encryptionMode = EncryptionMode.PLAINTEXT_ENCRYPTION;
+    private EncryptionMode encryptionMode = EncryptionMode.PLAINTEXT;
 
     /**
      * 连接模式
@@ -372,6 +372,7 @@ public class TaskManager {
                         return null;
                     }
                     case HANDSHAKE_COMPLETED -> {
+                        log.info("加密链接握手请求：buf length:{}", buf.readableBytes());
                         // 解析握手数据
                         byte[] handshakeByte = new byte[68];
                         buf.readBytes(handshakeByte);
@@ -402,7 +403,7 @@ public class TaskManager {
         PeerHandshakeMessageDecode decode = PeerMessageDecode.decodeHandshakeMessage(buf);
         byte[] infoHashBytes = decode.getInfoHashBytes();
         String fileInfoHash = ByteUtils.bytes2HexString(infoHashBytes);
-        log.info("对方文件infohash : {}", fileInfoHash);
+        log.info("对方文件 infoHash : {}", fileInfoHash);
         log.info("对方Peer ID: {}", ByteUtils.bytes2HexString(decode.getPeerIdBytes()));
         log.info("对方地址: {}:{}", ip, port);
         //查找task

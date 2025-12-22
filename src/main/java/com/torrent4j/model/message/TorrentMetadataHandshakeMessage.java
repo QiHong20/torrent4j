@@ -71,7 +71,7 @@ public class TorrentMetadataHandshakeMessage extends TorrentMessage {
             buf.writeBytes(handshakeBody);
 
             log.info("Metadata 扩展握手消息发送 | ut_metadata子类型={} | Bencode={}", MetadataExtendContants.utMetadataId, new String(handshakeBody));
-            return buf;
+            return this.encrypt(buf);
         } catch (Exception e) {
             log.error("构建 Metadata 扩展握手请求失败", e);
             buf.release(); // 异常时释放 ByteBuf，避免内存泄漏

@@ -21,7 +21,7 @@ public class TorrentHaveNoneMessage extends TorrentMessage {
         try {
             buf.writeInt(1);
             buf.writeByte(15);
-            return buf;
+            return this.encrypt(buf);
         } catch (Exception e) {
             log.error("构建 HaveNone 请求失败", e);
             buf.release(); // 异常时释放 ByteBuf，避免内存泄漏

@@ -2,7 +2,9 @@ package com.torrent4j.model.message;
 
 import com.torrent4j.dht.model.Peer;
 import com.torrent4j.enums.PeerMessageTypeEnum;
+import com.torrent4j.utils.ByteUtils;
 import io.netty.buffer.ByteBuf;
+import io.netty.buffer.Unpooled;
 import lombok.Getter;
 
 public abstract class TorrentMessage {
@@ -15,6 +17,36 @@ public abstract class TorrentMessage {
     protected final PeerMessageTypeEnum type;
     @Getter
     protected final Peer peer;
+
+    protected byte[] encrypt(byte[] data) {
+        if (peer.getPeerMessageEncryption() == null) {
+            return data;
+        } else if (peer.getPeerMessageEncryption().isRc4() || peer.getPeerMessageEncryption().isPlainText()) {
+            return peer.getPeerMessageEncryption().encrypt(data);
+        } else {
+            throw new RuntimeException("未知的加密模式");
+        }
+    }
+
+    protected boolean isRc4() {
+        return peer.getPeerMessageEncryption().isRc4();
+    }
+
+    protected boolean isPlainText() {
+        return peer.getPeerMessageEncryption().isPlainText();
+    }
+
+    protected ByteBuf encrypt(ByteBuf data) {
+        if (peer.getPeerMessageEncryption() == null) {
+            return data;
+        } else if (peer.getPeerMessageEncryption().isRc4() || peer.getPeerMessageEncryption().isPlainText()) {
+            byte[] data1 = ByteUtils.byteBuf2Bytes(data);
+            byte[] encrypt = peer.getPeerMessageEncryption().encrypt(data1);
+            return Unpooled.wrappedBuffer(encrypt);
+        } else {
+            throw new RuntimeException("未知的加密模式");
+        }
+    }
 
     public TorrentMessage(Peer peer, PeerMessageTypeEnum type) {
         this.peer = peer;

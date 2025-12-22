@@ -64,7 +64,7 @@ public class TorrentMetadataRequestPieceMessage extends TorrentMessage {
                     ByteUtils.bytes2HexString(ByteUtils.byteBuf2Bytes(buf))
 
             );
-            return buf;
+            return this.encrypt(buf);
         } catch (Exception e) {
             buf.release(); // 异常时释放 ByteBuf
             log.error("发送 Metadata 分片{}请求失败", pieceIndex, e);

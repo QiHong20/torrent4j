@@ -1,6 +1,7 @@
 package com.torrent4j.server;
 
 import com.torrent4j.manager.TaskManager;
+import com.torrent4j.netty.handler.TcpMessageToByteConvertHandler;
 import com.torrent4j.netty.handler.TcpPeerHandshakeHandler;
 import io.netty.bootstrap.Bootstrap;
 import io.netty.bootstrap.ServerBootstrap;
@@ -78,7 +79,7 @@ public class TcpServer {
                                 //流量控制器
                                 .addLast(taskManager.getGlobalTrafficShapingHandler())
 
-                                .addLast(new TcpMessageHandler())
+                                .addLast(new TcpMessageToByteConvertHandler())
                                 //握手处理
                                 .addLast(new TcpPeerHandshakeHandler(TcpServer.this));
 
@@ -106,7 +107,7 @@ public class TcpServer {
                                 //流量控制器
                                 .addLast(taskManager.getGlobalTrafficShapingHandler())
 
-                                .addLast(new TcpMessageHandler())
+                                .addLast(new TcpMessageToByteConvertHandler())
                                 //握手处理
                                 .addLast(new TcpPeerHandshakeHandler(TcpServer.this));
                     }

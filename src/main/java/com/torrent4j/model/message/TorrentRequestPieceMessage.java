@@ -92,6 +92,6 @@ public class TorrentRequestPieceMessage extends TorrentMessage {
         // 3.5 写入 Block 长度（大端序）
         requestBuf.writeInt(blockLength);
 
-        return requestBuf;
+        return this.encrypt(requestBuf);
     }
 }

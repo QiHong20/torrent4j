@@ -20,11 +20,17 @@ public class TorrentPieceMessage extends TorrentMessage {
 
     @Override
     public ByteBuf toMessage() {
-        return Unpooled.buffer(4 + 1 + 4 + 4 + blockData.length)
+        //TODO 待确认
+        ByteBuf encrypt = this.encrypt(Unpooled.buffer(4 + 1 + 4 + 4 + blockData.length)
                 .writeInt(blockData.length + 9)
                 .writeByte(7)
                 .writeInt(pieceIndex)
-                .writeInt(blockOffset)
-                .writeBytes(blockData);
+                .writeInt(blockOffset));
+        if (isRc4()) {
+            encrypt.writeBytes(this.encrypt(blockData));
+        } else {
+            encrypt.writeBytes(blockData);
+        }
+        return encrypt;
     }
 }

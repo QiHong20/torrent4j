@@ -47,7 +47,6 @@ public class TorrentBitfieldMessage extends TorrentMessage {
             }
         }
         bitfieldBuf.writeBytes(bitfieldBytes);
-
-        return bitfieldBuf;
+        return this.encrypt(bitfieldBuf);
     }
 }

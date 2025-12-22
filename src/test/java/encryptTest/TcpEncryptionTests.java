@@ -25,7 +25,7 @@ public class TcpEncryptionTests {
         taskManager.setConnectionMode(ConnectionMode.TCP);
         TorrentHandle torrentHandle = taskManager.download("magnet:?xt=urn:btih:e2467cbf021192c241367b892230dc1e05c0580e", new File("D://testDownload"));
 //        torrentHandle.addAndConnectPeer("192.168.2.54", 12560);
-        torrentHandle.addAndConnectPeer("192.168.3.32", 12560);
+        torrentHandle.addAndConnectPeer("192.168.2.71", 12561);
         Thread.sleep(500000);
 
 
@@ -44,7 +44,8 @@ public class TcpEncryptionTests {
         TorrentHandle torrentHandle = taskManager.download(new File("D://111.torrent"), new File("D://testDownloadSelf1220"));
 //        torrentHandle.addAndConnectPeer("127.0.0.1", 33333);
 //        torrentHandle.addAndConnectPeer("127.0.0.1", port + 1);
-        torrentHandle.addAndConnectPeer("192.168.3.32", 12560);
+        torrentHandle.addAndConnectPeer("192.168.2.71", 12560);
+//        torrentHandle.addAndConnectPeer("192.168.2.71", 12561);
 
         Thread.sleep(500000);
     }

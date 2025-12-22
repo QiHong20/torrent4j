@@ -3,6 +3,7 @@ package com.torrent4j.netty.handler;
 import com.torrent4j.dht.model.Peer;
 import com.torrent4j.dht.model.PeerSessionManager;
 import com.torrent4j.model.message.TorrentKeepAliveMessage;
+import com.torrent4j.utils.ByteUtils;
 import io.netty.buffer.ByteBuf;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.handler.codec.ByteToMessageDecoder;
@@ -12,6 +13,9 @@ import java.util.List;
 
 @Slf4j
 public class PeerMessageFrontHandler extends ByteToMessageDecoder {
+    //缓存下消息长度。Rc4解密是按照顺序的。只能读一次
+    private Integer length;
+
     @Override
     protected void decode(ChannelHandlerContext ctx, ByteBuf in, List<Object> out) throws Exception {
 
@@ -21,8 +25,13 @@ public class PeerMessageFrontHandler extends ByteToMessageDecoder {
         //https://www.bittorrent.org/beps/bep_0003.html
         while (in.readableBytes() >= 4) {
             in.markReaderIndex();
-            // 读取消息长度
-            int length = in.readInt();
+            if (length == null) {
+                // 读取消息长度
+                byte[] lengthBytes = new byte[4];
+                in.readBytes(lengthBytes);
+                lengthBytes = peer.decrypt(lengthBytes);
+                length = ByteUtils.bytes2Int(lengthBytes);
+            }
 
             if (length == 0) {
                 // Keep-alive消息，忽略
@@ -30,6 +39,7 @@ public class PeerMessageFrontHandler extends ByteToMessageDecoder {
                 log.debug("收到peer:{} keep-alive消息", PeerSessionManager.getPeer(ctx.channel()).getIp());
 
                 out.add(new TorrentKeepAliveMessage(peer));
+                length = null;
                 continue;
             }
 
@@ -59,7 +69,7 @@ public class PeerMessageFrontHandler extends ByteToMessageDecoder {
 //
 //            }
 
-
+            length = null;
         }
 
 

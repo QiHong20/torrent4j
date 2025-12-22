@@ -314,13 +314,14 @@ public class Peer {
     public void sendInitMessage() {
 
         this.sendMetadataHandshakeMessage();
-        // 发送bitfield消息
-        this.initHavePieces();
 
         PieceManager pieceManager = this.getPieceManager();
         if (!pieceManager.getVerified().get()) {
             return;
         }
+        // 发送bitfield消息
+        this.initHavePieces();
+
         //支持快速扩展
         // 发送fast扩展消息 have none / have all
         if (!session.isSendFastMessage.get() && isSupportFastExtension()) {
@@ -786,4 +787,11 @@ public class Peer {
         sendInitMessage();
     }
 
+    public byte[] decrypt(byte[] lengthBytes) {
+        if (peerMessageEncryption == null) {
+            return lengthBytes;
+        } else {
+            return peerMessageEncryption.decrypt(lengthBytes);
+        }
+    }
 }

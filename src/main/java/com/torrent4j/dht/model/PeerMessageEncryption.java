@@ -58,6 +58,20 @@ public class PeerMessageEncryption {
     @Getter
     private MseHandshakeState state;
 
+    /**
+     * 全文
+     */
+    public boolean isRc4() {
+        return this.selectedCryptoMode == 0x02;
+    }
+
+    /**
+     * 明文
+     */
+    public boolean isPlainText() {
+        return this.selectedCryptoMode == 0x01;
+    }
+
     public PeerMessageEncryption(byte[] SKEY) {
         this.SKEY = SKEY;
     }
@@ -291,6 +305,11 @@ public class PeerMessageEncryption {
         return inboundCipher.encrypt(data);
     }
 
+    public byte[] encrypt(byte[] data) {
+        return outboundCipher.encrypt(data);
+//        return data;
+    }
+
     /**
      * 收到packet3 ，同时解析出了真实的handshake
      * RC4(VC + crypto_select + len(PadD) + PadD)
@@ -330,21 +349,7 @@ public class PeerMessageEncryption {
             log.info("padding data is {}", ByteUtils.bytes2HexString(padding));
         }
         state = MseHandshakeState.HANDSHAKE_COMPLETED;
-
-//        if (data.readableBytes() >= 68) {
-//            byte[] handshake = new byte[68];
-//            data.readBytes(handshake);
-//            handshake = inboundCipher.encrypt(handshake);
-//
-//            return Unpooled.wrappedBuffer(handshake);
-//        } else {
-//            throw new RuntimeException("异常情况");
-//        }
-
-
-//        // 5. 握手完成，回调结果
-//        log.info("剩余字节:{}", ByteUtils.bytes2HexString(ByteUtils.copyByteBuf2Bytes(decryptedBuf)));
-//        return decryptedBuf;
-
     }
+
+
 }
