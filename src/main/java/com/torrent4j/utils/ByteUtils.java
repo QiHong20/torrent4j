@@ -21,17 +21,20 @@ public class ByteUtils {
     }
 
     public static int bytes2Int(byte[] bytes) {
-        if (bytes.length == 1) {
-            return bytes[0];
-        } else if (bytes.length == 2) {
-            return (bytes[0] << 8) | bytes[1];
+        // 1. 校验输入长度（必须 1-4 字节）
+        if (bytes == null || bytes.length < 1 || bytes.length > 4) {
+            throw new IllegalArgumentException("字节数组长度必须为 1-4！当前长度：" + (bytes == null ? 0 : bytes.length));
         }
-        if (bytes.length == 3) {
-            return (bytes[0] << 16) | (bytes[1] << 8) | bytes[2];
-        } else {
-            return (bytes[0] << 24) | (bytes[1] << 16) | (bytes[2] << 8) | bytes[3];
+
+        int result = 0;
+        for (int i = 0; i < bytes.length; i++) {
+            // 2. 关键：& 0xFF 屏蔽符号扩展，将 byte 转为无符号的 32 位整数
+            // 3. 大端序：高位字节左移 (8 * (总长度 - 1 - i)) 位
+            result |= (bytes[i] & 0xFF) << (8 * (bytes.length - 1 - i));
         }
+        return result;
     }
+
 
 //    public static int bytes2Int(byte[] bytes) {
 //        if (bytes.length == 1) {
