@@ -24,7 +24,7 @@ public class PeerMessageFrontHandler extends ByteToMessageDecoder {
         //All later integers sent in the protocol are encoded as four bytes big-endian.
         //https://www.bittorrent.org/beps/bep_0003.html
         while (in.readableBytes() >= 4) {
-            in.markReaderIndex();
+
             if (length == null) {
                 // 读取消息长度
                 byte[] lengthBytes = new byte[4];
@@ -32,7 +32,7 @@ public class PeerMessageFrontHandler extends ByteToMessageDecoder {
                 lengthBytes = peer.decrypt(lengthBytes);
                 length = ByteUtils.bytes2Int(lengthBytes);
             }
-
+            in.markReaderIndex();
             if (length == 0) {
                 // Keep-alive消息，忽略
                 PeerSessionManager.getPeer(ctx.channel()).onHeartBeat();
@@ -46,7 +46,7 @@ public class PeerMessageFrontHandler extends ByteToMessageDecoder {
             if (in.readableBytes() < length) {
                 // 数据不完整，重置并等待更多数据
                 in.resetReaderIndex();
-                log.debug("复位后 in 引用计数: {}", in.refCnt()); // 打印计数
+//                log.debug("复位后 in 引用计数: {}", in.refCnt()); // 打印计数
                 break;
             }
 

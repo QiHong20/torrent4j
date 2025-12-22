@@ -70,7 +70,7 @@ public class TorrentMetadataHandshakeMessage extends TorrentMessage {
             // 4.4 写入 Bencode 编码的扩展握手负载
             buf.writeBytes(handshakeBody);
 
-            log.info("Metadata 扩展握手消息发送 | ut_metadata子类型={} | Bencode={}", MetadataExtendContants.utMetadataId, new String(handshakeBody));
+            log.debug("Metadata 扩展握手消息发送 | ut_metadata子类型={} | Bencode={}", MetadataExtendContants.utMetadataId, new String(handshakeBody));
             return this.encrypt(buf);
         } catch (Exception e) {
             log.error("构建 Metadata 扩展握手请求失败", e);

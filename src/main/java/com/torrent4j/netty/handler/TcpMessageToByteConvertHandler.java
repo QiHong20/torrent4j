@@ -20,6 +20,7 @@ public class TcpMessageToByteConvertHandler extends ChannelDuplexHandler {
 
         if (msg instanceof PeerMessage peerMessage) {
 //            super.write(ctx, peerMessage.getBuf(), promise);
+            log.info("发送{}消息:{}", peerMessage.getTorrentMessage().getType().getChineseDesc(), ByteUtils.bytes2HexString(ByteUtils.byteBuf2Bytes(peerMessage.getTorrentMessage().toMessage())));
             super.write(ctx, peerMessage.getTorrentMessage().toMessage(), promise);
         } else if (msg instanceof PeerOutGoingHandshakeMessage peerOutGoingHandshakeMessage) {
             log.info("发送握手消息:{}", ByteUtils.bytes2HexString(ByteUtils.copyByteBuf2Bytes(peerOutGoingHandshakeMessage.getBuf())));
