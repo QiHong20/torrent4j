@@ -5,9 +5,9 @@ import com.torrent4j.dht.DhtManager;
 import com.torrent4j.dht.model.Peer;
 import com.torrent4j.manager.TaskManager;
 import com.torrent4j.manager.taskevent.BlockRequestedByPeerEvent;
+import com.torrent4j.model.message.*;
 import com.torrent4j.utils.BEncodeParser;
 import com.torrent4j.utils.ByteUtils;
-import com.torrent4j.utils.PeerMessageEncode;
 import com.torrent4j.utils.bencode.BEncodeElement;
 import com.torrent4j.utils.bencode.DictBEncodeElement;
 import io.netty.buffer.ByteBuf;
@@ -118,7 +118,7 @@ public class PeerHandler {
         peer.getMetadataPieceManager().onMetadataPieceData(pieceIndex, pieceBytes, peer);
         if (peer.getMetadataInfo() != null) {
             //发送请求piece消息
-            List<ByteBuf> requestPieceMessages = peer.getPieceManager().getRequestPieceMessages(peer);
+            List<TorrentRequestPieceMessage> requestPieceMessages = peer.getPieceManager().getRequestPieceMessages(peer);
             requestPieceMessages.forEach(this::writeAndFlush);
             flush();
 
@@ -135,14 +135,16 @@ public class PeerHandler {
 
         log.info("peer:{} 请求metadata piece data，pieceIndex is {}", peer.getIp(), pieceIndex);
         if (peer.getMetadataInfo() == null) {
-            this.writeAndFlush(PeerMessageEncode.createMetadataRejectMessage(peer, pieceIndex));
+//            this.writeAndFlush(PeerMessageEncode.createMetadataRejectMessage(peer, pieceIndex));
+            this.writeAndFlush(new TorrentMetadataRejectMessage(peer, pieceIndex));
             return;
         }
 
 
         byte[] data = peer.getMetadataInfo().getMetadataBytes();
         byte[] pieceData = Arrays.copyOfRange(data, pieceIndex * (16 * 1024), Math.min(((pieceIndex + 1) * (16 * 1024)), data.length));
-        this.writeAndFlush(PeerMessageEncode.createMetadataPieceMessage(peer, pieceIndex, pieceData));
+//        this.writeAndFlush(PeerMessageEncode.createMetadataPieceMessage(peer, pieceIndex, pieceData));
+        this.writeAndFlush(new TorrentMetadataPieceMessage(peer, pieceIndex, pieceData));
 
 
     }
@@ -185,8 +187,9 @@ public class PeerHandler {
         }
         if (!peer.isMetadataHandShakeDone()) {
             if (peer.isSupportMetadataExtension()) {
-                // 发送metadata扩展信息
-                this.writeAndFlush(PeerMessageEncode.createMetadataHandshakeMessage(peer));
+                // 发送 metadata 扩展信息
+//                this.writeAndFlush(PeerMessageEncode.createMetadataHandshakeMessage(peer));
+                this.writeAndFlush(new TorrentMetadataHandshakeMessage(peer));
             }
         }
     }
@@ -204,9 +207,9 @@ public class PeerHandler {
 
         if (peer.getMetadataInfo() == null) {
 
-            List<ByteBuf> requestMetadataPieceMessages = peer.getMetadataPieceManager().getRequestMetadataPieceMessages(peer);
+            List<TorrentMetadataRequestPieceMessage> requestMetadataPieceMessages = peer.getMetadataPieceManager().getRequestMetadataPieceMessages(peer);
 
-            for (ByteBuf byteBuf : requestMetadataPieceMessages) {
+            for (TorrentMetadataRequestPieceMessage byteBuf : requestMetadataPieceMessages) {
                 this.write(byteBuf);
             }
             this.flush();
@@ -215,14 +218,14 @@ public class PeerHandler {
 
     }
 
-    private void writeAndFlush(ByteBuf data) {
+    private void writeAndFlush(TorrentMessage data) {
         if (!peer.isConnecting()) {
             return;
         }
         peer.writeAndFlush(data);
     }
 
-    private void write(ByteBuf data) {
+    private void write(TorrentMessage data) {
         if (!peer.isConnecting()) {
             return;
         }

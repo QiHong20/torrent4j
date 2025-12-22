@@ -26,7 +26,9 @@ import java.util.Objects;
  */
 
 public enum PeerMessageTypeEnum {
-
+    /**
+     * 0 - choke：阻塞（对端告知“不再向我发送数据”）
+     */
     /**
      * 0 - choke：阻塞（对端告知“不再向我发送数据”）
      */
@@ -118,6 +120,8 @@ public enum PeerMessageTypeEnum {
      * 用于传输种子元数据（请求/响应/拒绝），消息体为扩展协议格式
      */
     METADATA_EXTENSION((byte) 20, "元数据扩展消息", "metadata extension"),
+
+//    KEEP_ALIVE((byte) 98, "心跳", "heartBeat"),
     /**
      *
      * 暂不支持该消息类型，用于扩展协议消息的兼容性

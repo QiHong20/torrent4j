@@ -5,9 +5,11 @@ import com.torrent4j.model.FastExtendedInfo;
 import com.torrent4j.model.MetadataExtendInfo;
 import com.torrent4j.model.PeerExtendedSupportInfo;
 import com.torrent4j.model.PeerSessionInfo;
+import com.torrent4j.model.message.TorrentHaveMessage;
+import com.torrent4j.model.message.TorrentKeepAliveMessage;
+import com.torrent4j.model.message.TorrentMessage;
+import com.torrent4j.model.message.TorrentRequestPieceMessage;
 import com.torrent4j.server.message.PeerMessage;
-import com.torrent4j.utils.PeerMessageEncode;
-import io.netty.buffer.ByteBuf;
 import io.netty.channel.Channel;
 import io.netty.util.concurrent.ScheduledFuture;
 import lombok.Getter;
@@ -111,7 +113,7 @@ public class PeerSession {
         startTimer();
     }
 
-    public void write(ByteBuf data) {
+    public void write(TorrentMessage data) {
         channel.write(new PeerMessage(peer, data, channel));
     }
 
@@ -142,7 +144,8 @@ public class PeerSession {
 
             if ((System.currentTimeMillis() - lastLifeTime) > 60 * 1000) {
                 lastLifeTime = System.currentTimeMillis();
-                write(PeerMessageEncode.createKeepAliveMessage());
+//                write(PeerMessageEncode.createKeepAliveMessage());
+                write(new TorrentKeepAliveMessage(peer));
                 log.debug("发送 peer:{}:{}心跳", peer.getIp(), peer.getPort());
                 isWrite = true;
             }
@@ -152,14 +155,14 @@ public class PeerSession {
             Integer pieceIndex = pieceManager.getOneNotHavePieceIndex(peer);
             if (pieceIndex != null) {
                 log.debug("发送peer :{},have: {}", peer.getIp(), pieceIndex);
-                write(PeerMessageEncode.createHaveMessage(pieceIndex));
+                write(new TorrentHaveMessage(peer, pieceIndex));
                 isWrite = true;
             }
 
             //检测是否需要获取。
 
             peer.checkPieceBlockRequestTimeout();
-            List<ByteBuf> requestPieceMessages = peer.getPieceManager().getRequestPieceMessages(peer);
+            List<TorrentRequestPieceMessage> requestPieceMessages = peer.getPieceManager().getRequestPieceMessages(peer);
             peer.addRequestData(requestPieceMessages);
             boolean pushed = peer.requestMorePiece();
 

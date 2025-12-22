@@ -1,0 +1,30 @@
+package com.torrent4j.model.message;
+
+import com.torrent4j.dht.model.Peer;
+import com.torrent4j.enums.PeerMessageTypeEnum;
+import io.netty.buffer.ByteBuf;
+import io.netty.buffer.Unpooled;
+
+public class TorrentPieceMessage extends TorrentMessage {
+
+    private final int pieceIndex;
+    private final int blockOffset;
+    private final byte[] blockData;
+
+    public TorrentPieceMessage(Peer peer, int pieceIndex, int blockOffset, byte[] blockData) {
+        super(peer, PeerMessageTypeEnum.PIECE);
+        this.pieceIndex = pieceIndex;
+        this.blockOffset = blockOffset;
+        this.blockData = blockData;
+    }
+
+    @Override
+    public ByteBuf toMessage() {
+        return Unpooled.buffer(4 + 1 + 4 + 4 + blockData.length)
+                .writeInt(blockData.length + 9)
+                .writeByte(7)
+                .writeInt(pieceIndex)
+                .writeInt(blockOffset)
+                .writeBytes(blockData);
+    }
+}

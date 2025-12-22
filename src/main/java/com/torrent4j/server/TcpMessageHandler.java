@@ -18,7 +18,8 @@ public class TcpMessageHandler extends ChannelDuplexHandler {
     public void write(ChannelHandlerContext ctx, Object msg, ChannelPromise promise) throws Exception {
 
         if (msg instanceof PeerMessage peerMessage) {
-            super.write(ctx, peerMessage.getBuf(), promise);
+//            super.write(ctx, peerMessage.getBuf(), promise);
+            super.write(ctx, peerMessage.getTorrentMessage().toMessage(), promise);
         } else if (msg instanceof PeerOutGoingHandshakeMessage peerOutGoingHandshakeMessage) {
             super.write(ctx, peerOutGoingHandshakeMessage.getBuf(), promise);
         } else {

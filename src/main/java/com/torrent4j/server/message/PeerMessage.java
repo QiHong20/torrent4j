@@ -1,7 +1,7 @@
 package com.torrent4j.server.message;
 
 import com.torrent4j.dht.model.Peer;
-import io.netty.buffer.ByteBuf;
+import com.torrent4j.model.message.TorrentMessage;
 import io.netty.channel.Channel;
 import lombok.Data;
 import lombok.Getter;
@@ -11,15 +11,15 @@ public class PeerMessage {
     @Getter
     private final Peer peer;
     @Getter
-    private final ByteBuf buf;
+    private final TorrentMessage torrentMessage;
 
     @Getter
     private final Channel channel;
 
 
-    public PeerMessage(Peer peer, ByteBuf buf, Channel channel) {
+    public PeerMessage(Peer peer, TorrentMessage torrentMessage, Channel channel) {
         this.peer = peer;
-        this.buf = buf;
+        this.torrentMessage = torrentMessage;
         this.channel = channel;
     }
 }

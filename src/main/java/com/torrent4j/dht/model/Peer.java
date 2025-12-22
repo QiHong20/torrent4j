@@ -9,9 +9,12 @@ import com.torrent4j.manager.Task;
 import com.torrent4j.manager.TaskManager;
 import com.torrent4j.manager.taskevent.*;
 import com.torrent4j.model.*;
+import com.torrent4j.model.message.*;
 import com.torrent4j.server.message.PeerMessage;
-import com.torrent4j.utils.*;
-import io.netty.buffer.ByteBuf;
+import com.torrent4j.utils.BitfieldUtils;
+import com.torrent4j.utils.ByteUtils;
+import com.torrent4j.utils.NetUtils;
+import com.torrent4j.utils.PeerMessageDecode;
 import io.netty.channel.Channel;
 import io.netty.channel.socket.DatagramChannel;
 import io.netty.channel.socket.SocketChannel;
@@ -107,7 +110,7 @@ public class Peer {
     /**
      * 缓存请求数据
      */
-    private final List<ByteBuf> cachedRequestDataList = new ArrayList<>();
+    private final List<TorrentRequestPieceMessage> cachedRequestDataList = new ArrayList<>();
 
     private final AtomicBoolean isPause = new AtomicBoolean(false);
 
@@ -293,7 +296,8 @@ public class Peer {
             return;
         }
         // 发送metadata扩展信息
-        write(PeerMessageEncode.createMetadataHandshakeMessage(this));
+//        write(PeerMessageEncode.createMetadataHandshakeMessage(this));
+        write(new TorrentMetadataHandshakeMessage(this));
         metadataHandShakeSent();
     }
 
@@ -323,31 +327,36 @@ public class Peer {
 
             if (pieceManager.isHaveAll()) {
                 log.info("发送至peer:{},fast扩展消息:have all", getIp());
-                write(PeerMessageEncode.createHaveAllMessage());
+//                write(PeerMessageEncode.createHaveAllMessage());
+                write(new TorrentHaveAllMessage(this));
             }
             if (pieceManager.isHaveNone()) {
                 log.info("发送至peer:{},fast扩展消息:have none", getIp());
-                write(PeerMessageEncode.createHaveNoneMessage());
+//                write(PeerMessageEncode.createHaveNoneMessage());
+                write(new TorrentHaveNoneMessage(this));
             }
             session.isSendFastMessage.set(true);
         }
         if (!session.isSendBitFieldMessage.get() /*&& isHandshakeDone()*/) {
-            ByteBuf bitfieldMessage = PeerMessageEncode.createBitfieldMessage(pieceManager);
+//            ByteBuf bitfieldMessage = PeerMessageEncode.createBitfieldMessage(pieceManager);
             log.info("发送至peer:{},bitfield 消息", getIp());
-            write(bitfieldMessage);
+//            write(bitfieldMessage);
+            write(new TorrentBitfieldMessage(this));
             session.isSendBitFieldMessage.set(true);
         }
 
         // 自身有数据则unchoke
         if (this.session.mySessionInfo.getIsChoked() && pieceManager.getDownloadedPieces().get() > 0 && !isPause.get()) {
             log.info("发送 peer:{} unchoke message", getIp());
-            write(PeerMessageEncode.createUnchokeMessage());
+//            write(PeerMessageEncode.createUnchokeMessage());
+            write(new TorrentUnchokeMessage(this));
             this.session.mySessionInfo.setIsChoked(false);
         }
         // 对方有没有的数据则发送interested
         if (!this.session.mySessionInfo.getIsInterested() && isInterested()) {
             log.info("发送 peer :{} interested message", getIp());
-            write(PeerMessageEncode.createInterestedMessage());
+//            write(PeerMessageEncode.createInterestedMessage());
+            write(new TorrentInterestedMessage(this));
             this.session.mySessionInfo.setIsInterested(true);
         }
 
@@ -510,7 +519,7 @@ public class Peer {
         }
 
         //尝试请求
-        List<ByteBuf> requestPieceMessages = this.getPieceManager().getRequestPieceMessages(this);
+        List<TorrentRequestPieceMessage> requestPieceMessages = this.getPieceManager().getRequestPieceMessages(this);
         this.cachedRequestDataList.addAll(requestPieceMessages);
 
 
@@ -528,7 +537,7 @@ public class Peer {
         return false;
     }
 
-    public void addRequestData(List<ByteBuf> requestPieceMessages) {
+    public void addRequestData(List<TorrentRequestPieceMessage> requestPieceMessages) {
         cachedRequestDataList.addAll(requestPieceMessages);
 
     }
@@ -582,7 +591,7 @@ public class Peer {
         session.setPeerId(theirPeerId);
     }
 
-    public void writeAndFlush(ByteBuf byteBuf) {
+    public void writeAndFlush(TorrentMessage torrentMessage) {
         if (session == null) {
             log.error("session is null");
             return;
@@ -595,7 +604,7 @@ public class Peer {
             log.error("channel is not active");
             return;
         }
-        session.getChannel().writeAndFlush(new PeerMessage(this, byteBuf, session.getChannel()));
+        session.getChannel().writeAndFlush(new PeerMessage(this, torrentMessage, session.getChannel()));
     }
 
     public boolean isConnecting() {
@@ -625,7 +634,7 @@ public class Peer {
         session.getChannel().flush();
     }
 
-    public void write(ByteBuf byteBuf) {
+    public void write(TorrentMessage byteBuf) {
         if (session == null) {
             log.error("session is null");
             return;
@@ -695,8 +704,8 @@ public class Peer {
 
 
     private void sendChokeMessage() {
-        ByteBuf chokeMessage = PeerMessageEncode.createChokeMessage();
-        writeAndFlush(chokeMessage);
+//        ByteBuf chokeMessage = PeerMessageEncode.createChokeMessage();
+        writeAndFlush(new TorrentChokeMessage(this));
         log.info("发送choked消息到: {}:{}", this.getIp(), this.getPort());
     }
 

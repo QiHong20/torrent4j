@@ -26,7 +26,7 @@ public class FilePrioritiesTests {
 //        taskManager.setWriteLimit(1024 * 1024);
 //        taskManager.setConnectionMode(ConnectionMode.UTP);
 //        taskManager.setConnectionMode(ConnectionMode.TCP);
-        taskManager.setConnectionMode(ConnectionMode.UTP_TCP);
+        taskManager.setConnectionMode(ConnectionMode.TCP);
         MetadataInfo metadataInfo = taskManager.getMetadataInfo(new File("D://testIgnore.torrent"));
         TaskConfig taskConfig = new TaskConfig();
         taskConfig.setFilePriority(1, FilePriority.FOUR);
@@ -43,7 +43,7 @@ public class FilePrioritiesTests {
 
 //        torrentHandle.addAndConnectPeer("127.0.0.1", 33333);
 //        torrentHandle.addAndConnectPeer("127.0.0.1", port + 1);
-        torrentHandle.addAndConnectPeer("192.168.2.62", 12560);
+        torrentHandle.addAndConnectPeer("192.168.2.71", 12560);
 
         Thread.sleep(500000);
     }

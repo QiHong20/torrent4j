@@ -88,7 +88,7 @@ public class UdpMessageDuplexHandler extends ChannelDuplexHandler {
                         .getUdpServer()
                         .getUtpConnectionManager()
                         .getClientUtpConnectionOrGenerate(peerMessage.getPeer().getIp(), peerMessage.getPeer().getPort(), null);
-                utpConnection.write(peerMessage.getBuf());
+                utpConnection.write(peerMessage.getTorrentMessage().toMessage());
             } else {
                 log.error("异常的情况");
                 ctx.write(msg, promise);

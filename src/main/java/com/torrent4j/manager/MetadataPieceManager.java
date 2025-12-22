@@ -4,8 +4,8 @@ import com.torrent4j.dht.model.MetadataPieceInfo;
 import com.torrent4j.dht.model.Peer;
 import com.torrent4j.manager.taskevent.MetadataReceivedEvent;
 import com.torrent4j.model.MetadataInfo;
+import com.torrent4j.model.message.TorrentMetadataRequestPieceMessage;
 import com.torrent4j.utils.ByteUtils;
-import com.torrent4j.utils.PeerMessageEncode;
 import com.torrent4j.utils.TorrentUtils;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
@@ -67,7 +67,6 @@ public class MetadataPieceManager {
     private final String infoHash;
 
 
-
     protected MetadataPieceManager(Task task, String infoHash, File savePath) {
         this.infoHash = infoHash;
         this.savePath = savePath;
@@ -105,14 +104,13 @@ public class MetadataPieceManager {
     }
 
 
-
     /**
      * 获取几个（按照metadata扩展握手协商reqq来确定）请求metadata piece 分片数组 <br>
      * 内部维护缺少哪些piece 没有则返回空数组，表示已经全部获取
      *
      * @param peer 当前需要获取的peer
      */
-    public List<ByteBuf> getRequestMetadataPieceMessages(Peer peer) {
+    public List<TorrentMetadataRequestPieceMessage> getRequestMetadataPieceMessages(Peer peer) {
 
         //TODO 维护一个动态的请求队列，避免重复请求
         //尝试初始化metadataSize
@@ -124,15 +122,15 @@ public class MetadataPieceManager {
         //目前先简单的顺序获取
         List<MetadataPieceInfo> list = new java.util.ArrayList<>(pieceIndex2Info.values().stream().filter(v -> !v.isComplete()).toList());
         list.sort(Comparator.comparingInt(a -> a.getDownloadCount().intValue()));
-        List<ByteBuf> byteBufList = new ArrayList<>();
+        List<TorrentMetadataRequestPieceMessage> byteBufList = new ArrayList<>();
         if (peer.getMetadataExtendInfo().getUtMetadata() <= 0) {
             return byteBufList;
         }
         for (int i = 0; i < Math.min(peer.getMetadataExtendInfo().getReqq(), list.size()); i++) {
             MetadataPieceInfo metadataPieceInfo = list.get(i);
             metadataPieceInfo.getDownloadCount().incrementAndGet();
-            ByteBuf metadataPieceRequestMessage = PeerMessageEncode.createMetadataPieceRequestMessage(peer.getMetadataExtendInfo().getUtMetadata(), metadataPieceInfo.getPieceIndex());
-            byteBufList.add(metadataPieceRequestMessage);
+//            ByteBuf metadataPieceRequestMessage = PeerMessageEncode.createMetadataPieceRequestMessage(peer.getMetadataExtendInfo().getUtMetadata(), metadataPieceInfo.getPieceIndex());
+            byteBufList.add(new TorrentMetadataRequestPieceMessage(peer, peer.getMetadataExtendInfo().getUtMetadata(), metadataPieceInfo.getPieceIndex()));
         }
         log.info("请求 Metadata piece 数量: {}", byteBufList.size());
         return byteBufList;
@@ -166,7 +164,7 @@ public class MetadataPieceManager {
 
                 byte[] bytes = ByteUtils.copyByteBuf2Bytes(buf);
 
-                task.setMetadataInfo( MetadataInfo.getMetadataInfo(bytes));
+                task.setMetadataInfo(MetadataInfo.getMetadataInfo(bytes));
                 peer.getPieceManager().init();
                 task.emitEvent(new MetadataReceivedEvent(task));
             } else {
@@ -178,9 +176,6 @@ public class MetadataPieceManager {
         }
 
     }
-
-
-
 
 
 }
