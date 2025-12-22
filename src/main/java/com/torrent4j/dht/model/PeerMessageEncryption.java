@@ -3,6 +3,7 @@ package com.torrent4j.dht.model;
 import com.torrent4j.encryption.MsePeConstants;
 import com.torrent4j.encryption.Rc4Cipher;
 import com.torrent4j.enums.MseHandshakeState;
+import com.torrent4j.model.MseHandshakeMessage;
 import com.torrent4j.utils.BigIntegers;
 import com.torrent4j.utils.ByteUtils;
 import com.torrent4j.utils.PeerMessageEncode;
@@ -99,13 +100,14 @@ public class PeerMessageEncryption {
 
     }
 
-    public void sendPacket1(Channel channel) {
+    public void sendPacket1(Channel channel, PendingPeer pendingPeer, byte[] peerId) {
         //The client sends packet 1: Ya encoded as a 96-byte (768-bit) big-endian integer, followed by a string of random bytes with a randomly-chosen length from 0 to 512.
         //=========================== 2. 发送 Packet 1（公钥 + 随机填充）
         byte[] pad = MsePeConstants.generatePadData();
         ByteBuf packet1 = this.buildPublicKeyPacket(Ya, pad);
         log.info("发送cilent packet1 消息}");
-        channel.writeAndFlush(packet1);
+        MseHandshakeMessage msg = new MseHandshakeMessage(packet1, peerId, pendingPeer);
+        channel.writeAndFlush(msg);
         state = MseHandshakeState.WAITING_FOR_PUBLIC_KEY;
     }
 
@@ -124,7 +126,7 @@ public class PeerMessageEncryption {
      * https://jwodder.github.io/kbits/posts/bt-encrypt/
      *
      */
-    private void sendClientPacket3(Channel channel, byte[] peerId) {
+    private void sendClientPacket3(Channel channel, PendingPeer pendingPeer, byte[] peerId) {
 
         // 前置校验：确保共享密钥已初始化（双重防护）
         if (this.SBytes == null || this.SBytes.length != 96) {
@@ -224,7 +226,9 @@ public class PeerMessageEncryption {
             log.debug("Packet 3 length: {}", packet3.readableBytes());
             log.debug("Packet 3: {}", Hex.encodeHexString(ByteUtils.copyByteBuf2Bytes(packet3)));
             // 发送 Packet 3
-            channel.writeAndFlush(packet3);
+            MseHandshakeMessage mseHandshakeMessagePacket3 = new MseHandshakeMessage(packet3, peerId, pendingPeer);
+
+            channel.writeAndFlush(mseHandshakeMessagePacket3);
             log.info("Client sent MSE/PE Packet 3 (encryption negotiation)");
 
             // ==================== 5. 释放缓冲区（避免内存泄漏）====================
@@ -239,7 +243,7 @@ public class PeerMessageEncryption {
     /**
      * 收到packet2 （公钥
      */
-    public void onPacket2(Channel channel, ByteBuf data, byte[] peerId) {
+    public void onPacket2(Channel channel, ByteBuf data, PendingPeer pendingPeer, byte[] peerId) {
 
         // 1. 校验数据可读性（避免空数据）
         if (!data.isReadable()) {
@@ -291,7 +295,7 @@ public class PeerMessageEncryption {
             }
 
             // 9. 发送 Packet 3（触发加密器初始化 + 加密协商）
-            this.sendClientPacket3(channel, peerId);
+            this.sendClientPacket3(channel, pendingPeer, peerId);
             log.debug("Client sent Packet 3 (encryption negotiation) after handling Packet 2");
 
         } catch (Exception e) {

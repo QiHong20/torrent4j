@@ -342,8 +342,6 @@ public class UtpConnection {
      */
     public void write(ByteBuf byteBuf) {
         try {
-
-
             //判断当前状态
             switch (state) {
                 case CONNECTING -> {

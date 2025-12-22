@@ -1,11 +1,13 @@
 package com.torrent4j.server;
 
 import com.torrent4j.manager.TaskManager;
+import com.torrent4j.model.MseHandshakeMessage;
 import com.torrent4j.server.message.DhtReceivedMessage;
 import com.torrent4j.server.message.PeerMessage;
 import com.torrent4j.server.message.PeerOutGoingHandshakeMessage;
 import com.torrent4j.server.message.UtpMessage;
 import com.torrent4j.utils.BEncodeParser;
+import com.torrent4j.utils.ByteUtils;
 import com.torrent4j.utp.model.UtpConnection;
 import com.torrent4j.utp.model.UtpPacket;
 import io.netty.buffer.ByteBuf;
@@ -68,6 +70,7 @@ public class UdpMessageDuplexHandler extends ChannelDuplexHandler {
 
     }
 
+
     @Override
     public void write(ChannelHandlerContext ctx, Object msg, ChannelPromise promise) throws Exception {
         try {
@@ -75,6 +78,12 @@ public class UdpMessageDuplexHandler extends ChannelDuplexHandler {
             //如果是DatagramPacket 则直接发送,DHT消息(Bencode
             if (msg instanceof DatagramPacket) {
                 ctx.write(msg, promise);
+            } else if (msg instanceof MseHandshakeMessage mseHandshakeMessage) {
+                UtpConnection utpConnection = taskManager
+                        .getUdpServer()
+                        .getUtpConnectionManager()
+                        .getClientUtpConnectionOrGenerate(mseHandshakeMessage.getIp(), mseHandshakeMessage.getPort(), mseHandshakeMessage.getPendingPeer());
+                utpConnection.write(mseHandshakeMessage.getBuf());
             } else if (msg instanceof PeerOutGoingHandshakeMessage peerOutGoingHandshakeMessage) {
                 UtpConnection utpConnection = taskManager
                         .getUdpServer()
@@ -88,9 +97,11 @@ public class UdpMessageDuplexHandler extends ChannelDuplexHandler {
                         .getUdpServer()
                         .getUtpConnectionManager()
                         .getClientUtpConnectionOrGenerate(peerMessage.getPeer().getIp(), peerMessage.getPeer().getPort(), null);
-                utpConnection.write(peerMessage.getTorrentMessage().toMessage());
+                ByteBuf message = peerMessage.getTorrentMessage().toMessage();
+                log.debug("发送{}消息:{}", peerMessage.getTorrentMessage().getType().getChineseDesc(), ByteUtils.bytes2HexString(ByteUtils.copyByteBuf2Bytes(message)));
+                utpConnection.write(message);
             } else {
-                log.error("异常的情况");
+                log.error("异常的情况data is :{}", msg.getClass().getSimpleName());
                 ctx.write(msg, promise);
             }
 

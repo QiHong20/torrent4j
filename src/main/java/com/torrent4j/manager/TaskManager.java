@@ -357,7 +357,7 @@ public class TaskManager {
         } else {
             switch (peerMessageEncryption.getState()) {
                 //如果是初始状态，则发送MSE握手信息
-                case INIT -> peerMessageEncryption.sendPacket1(channel);
+                case INIT -> peerMessageEncryption.sendPacket1(channel, pendingPeer, peerId);
                 case PUBLIC_KEY_EXCHANGED -> {
 // TODO                   ByteBuf handshake = PeerMessageEncode.createHandshakeMessage(pendingPeer.getFileNodeId(), peerId)
 //                    peerMessageEncryption.sendPacket2(channel, handshake);
@@ -376,7 +376,7 @@ public class TaskManager {
                     //等待公钥
                     case WAITING_FOR_PUBLIC_KEY -> {
                         //收到公钥,然后发送握手消息
-                        pendingPeer.getPeerMessageEncryption().onPacket2(channel, buf, getDhtManager().getNodeId());
+                        pendingPeer.getPeerMessageEncryption().onPacket2(channel, buf, pendingPeer, getDhtManager().getNodeId());
                         return null;
                     }
                     //公钥交换完成，处理 pakcet4

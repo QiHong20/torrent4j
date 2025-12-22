@@ -2,6 +2,8 @@ package com.torrent4j.utp.model;
 
 import com.torrent4j.dht.model.Peer;
 import com.torrent4j.manager.TaskManager;
+import com.torrent4j.model.message.receive.TorrentReceiveMessage;
+import com.torrent4j.utils.ByteUtils;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
 import lombok.Setter;
@@ -23,6 +25,9 @@ public class UtpBtFrameMessageDispatcher {
     private final int port;
 
     private final ByteBuf cache = Unpooled.buffer();
+
+    //缓存下消息长度。Rc4解密是按照顺序的。只能读一次
+    private Integer length;
 
     private final UtpConnection utpConnection;
 
@@ -54,39 +59,50 @@ public class UtpBtFrameMessageDispatcher {
             if (cache.readableBytes() <= 0) {
                 return;
             }
-            cache.markReaderIndex();
             if (peer == null) {
                 if (cache.readableBytes() < 68) {
                     return;
                 }
-                byte b = cache.readByte();
-                if (b != 0x13) {
-                    peer.closeConnection();
-                    log.error("收到非法数据，关闭连接");
-                    return;
-                }
-                cache.resetReaderIndex();
-                if (cache.readableBytes() < 68) {
-                    return;
-                }
-                byte[] data = new byte[68];
-                cache.readBytes(data);
-                this.peer = taskManager.onHandshakeMessage(taskManager.getUdpServer().getChannel(), ip, port, Unpooled.wrappedBuffer(data));
+//                byte b = cache.readByte();
+//                if (b != 0x13) {
+//                    peer.closeConnection();
+//                    log.error("收到非法数据，关闭连接");
+//                    return;
+//                }
+                this.peer = taskManager.onMessage(taskManager.getUdpServer().getChannel(), ip, port, cache);
             }
            else {
-                int length = cache.readInt();
-                if (cache.readableBytes() < length) {
-                    cache.resetReaderIndex();
-                    return;
-                }
-                if (length <= 0) {
-                    peer.onHeartBeat();
-                } else {
-                    byte msgType = cache.readByte();
-                    byte[] data = new byte[length - 1];
-                    cache.readBytes(data);
 
-//TODO                    peer.onMessage(msgType, data);
+                while (cache.readableBytes() >= 4) {
+                    if (length == null) {
+                        // 读取消息长度
+                        byte[] lengthBytes = new byte[4];
+                        cache.readBytes(lengthBytes);
+                        lengthBytes = peer.decrypt(lengthBytes);
+                        length = ByteUtils.bytes2Int(lengthBytes);
+                    }
+
+                    cache.markReaderIndex();
+                    if (length == 0) {
+                        // Keep-alive消息，忽略
+                        peer.onHeartBeat();
+                        log.debug("收到peer:{} keep-alive消息", peer.getIp());
+                        length = null;
+                        continue;
+                    }
+
+                    if (cache.readableBytes() < length) {
+                        // 数据不完整，重置并等待更多数据
+                        cache.resetReaderIndex();
+                        return;
+                    }
+
+                    byte[] payload = new byte[length];
+                    cache.readBytes(payload);
+
+                    TorrentReceiveMessage receiveMessage = TorrentReceiveMessage.decodeMessage(peer, payload);
+                    peer.onMessage(receiveMessage);
+                    length = null;
                 }
 
             }
