@@ -40,6 +40,7 @@ public class PendingPeer {
 
 
     @Getter
+    @Setter
     private PeerMessageEncryption peerMessageEncryption;
 
 

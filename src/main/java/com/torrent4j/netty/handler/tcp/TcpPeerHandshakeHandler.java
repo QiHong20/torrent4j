@@ -75,7 +75,7 @@ public class TcpPeerHandshakeHandler extends ByteToMessageDecoder {
 
     @Override
     public void exceptionCaught(ChannelHandlerContext ctx, Throwable cause) {
-        log.error("握手处理器异常:", cause);
+        log.error("握手处理器异常:{}", cause.getMessage());
         ctx.close();
     }
 

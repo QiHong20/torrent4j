@@ -124,22 +124,22 @@ public class PeerHandler {
 
             Integer e = BEncodeParser.getInt(dictBEncodeElement, "e");
             peer.getMetadataExtendInfo().setE(e);
-            log.info("peer 加密类型={}", e);
 
             peer.getMetadataExtendInfo().setV(BEncodeParser.getString(dictBEncodeElement, "v", StandardCharsets.UTF_8));
-            log.info("peer v={}", peer.getMetadataExtendInfo().getV());
+
             peer.getMetadataExtendInfo().setMetadataSize(BEncodeParser.getInt(dictBEncodeElement, "metadata_size"));
 
-            log.info("peer metadata_size={}", peer.getMetadataExtendInfo().getMetadataSize());
 
             peer.getMetadataExtendInfo().setReqq(BEncodeParser.getInt(dictBEncodeElement, "reqq"));
-            log.info("peer reqq={}", peer.getMetadataExtendInfo().getReqq());
+            log.info("peer 加密类型={},peer v={}", e, peer.getMetadataExtendInfo().getV());
+
+            log.info("peer metadata_size={},peer reqq={}", peer.getMetadataExtendInfo().getMetadataSize(), peer.getMetadataExtendInfo().getReqq());
+
 
             if (dictBEncodeElement.get("m") instanceof DictBEncodeElement mDictBEncodeElement) {
                 peer.getMetadataExtendInfo().setUtMetadata(BEncodeParser.getInt(mDictBEncodeElement, "ut_metadata"));
-                log.info("peer utMetadata={}", peer.getMetadataExtendInfo().getUtMetadata());
                 peer.getMetadataExtendInfo().setUtPex(BEncodeParser.getInt(mDictBEncodeElement, "ut_pex"));
-                log.info("peer utPex={}", peer.getMetadataExtendInfo().getUtPex());
+                log.info("peer utMetadata={},utPex={}", peer.getMetadataExtendInfo().getUtMetadata(), peer.getMetadataExtendInfo().getUtPex());
             }
             peer.metadataHandShakeReceived();
             this.checkMetadataInfoAndSetStatus();
@@ -364,7 +364,7 @@ public class PeerHandler {
 
 
     public void onAllowFast(int pieceIndex) {
-        log.debug("收到peer:{} 允许快速消息", peer.getIp());
+        log.debug("收到peer:{}:{} 允许快速消息:{}", peer.getIp(), peer.getPort(), pieceIndex);
         //TODO
     }
 

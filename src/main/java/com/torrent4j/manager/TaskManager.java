@@ -34,6 +34,7 @@ import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
 
 import java.io.File;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.*;
@@ -128,7 +129,7 @@ public class TaskManager {
     }
 
 
-    private PendingPeer getPendingPeer(String ip, int port) {
+    public PendingPeer getPendingPeer(String ip, int port) {
         return this.pendingPeers.get(PendingPeer.getMapKey(ip, port));
     }
 
@@ -421,8 +422,16 @@ public class TaskManager {
                     // 解析握手数据
                     byte[] handshakeByte = new byte[68];
                     buf.readBytes(handshakeByte);
-                    byte[] decrypt = pendingPeer.getPeerMessageEncryption().decrypt(handshakeByte);
-                    return onHandshakeMessage(channel, ip, port, Unpooled.wrappedBuffer(decrypt));
+                    if (handshakeByte[0] == 0x13 && handshakeByte[1] == 0x42) {
+                        //异常情况明文，此时直接将pendingpeer的加密器置空（明文模式
+                        log.error("异常情况,明文,peerId:{}", ByteUtils.bytes2HexString(Arrays.copyOfRange(handshakeByte, 48, 68)));
+                        pendingPeer.setPeerMessageEncryption(null);
+                        return onHandshakeMessage(channel, ip, port, Unpooled.wrappedBuffer(handshakeByte));
+                    } else {
+                        byte[] decrypt = pendingPeer.getPeerMessageEncryption().decrypt(handshakeByte);
+                        return onHandshakeMessage(channel, ip, port, Unpooled.wrappedBuffer(decrypt));
+                    }
+
                 }
                 case HANDSHAKE_FAILED -> {
                     //TODO

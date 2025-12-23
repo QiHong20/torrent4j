@@ -51,6 +51,10 @@ public class PeerMessageEncryption {
      */
     private Rc4Cipher inboundCipher;
 
+    /**
+     * 0x01 明文
+     * 0x02 RC4
+     */
     private int selectedCryptoMode; // 协商后的加密模式
 
     /**
@@ -105,7 +109,7 @@ public class PeerMessageEncryption {
         //=========================== 2. 发送 Packet 1（公钥 + 随机填充）
         byte[] pad = MsePeConstants.generatePadData();
         ByteBuf packet1 = this.buildPublicKeyPacket(Ya, pad);
-        log.info("发送cilent packet1 消息}");
+        log.info("发送cilent packet1 消息{}:{}", pendingPeer.getIp(), pendingPeer.getPort());
         MseHandshakeMessage msg = new MseHandshakeMessage(packet1, peerId, pendingPeer);
         channel.writeAndFlush(msg);
         state = MseHandshakeState.WAITING_FOR_PUBLIC_KEY;
@@ -312,7 +316,7 @@ public class PeerMessageEncryption {
         }
 
         int dataLen = data.readableBytes();
-        log.debug("Client 处理 Packet 2 ( length: {})", dataLen);
+        log.debug("Client 处理 Packet 2 {}:{}( length: {})", pendingPeer.getIp(), pendingPeer.getPort(), dataLen);
         if (dataLen > 96 + MsePeConstants.MAX_PAD_LENGTH) {
             log.error("错误的packet2 长度，超过了最大值{}", 96 + MsePeConstants.MAX_PAD_LENGTH);
             //消耗所有的data防止死循环
@@ -358,7 +362,7 @@ public class PeerMessageEncryption {
 
             // 9. 发送 Packet 3（触发加密器初始化 + 加密协商）
             this.sendClientPacket3(channel, pendingPeer, peerId);
-            log.debug("Client sent Packet 3 (encryption negotiation) after handling Packet 2");
+            log.debug("Client sent Packet 3 {}:{}(encryption negotiation) after handling Packet 2", pendingPeer.getIp(), pendingPeer.getPort());
 
         } catch (Exception e) {
             log.error("Failed to process Packet 2", e);

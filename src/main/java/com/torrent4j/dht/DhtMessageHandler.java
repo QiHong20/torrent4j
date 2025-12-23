@@ -95,7 +95,7 @@ public class DhtMessageHandler extends SimpleChannelInboundHandler<DhtReceivedMe
             //get_peers
             if (response.containsKey("values")) {
                 //收到get_peers
-                log.info("收到get_peers: {}", response.get("values"));
+//                log.info("收到get_peers: {}", response.get("values"));
                 this.onGetPeersResponse(message, response);
             }
 
@@ -123,12 +123,12 @@ public class DhtMessageHandler extends SimpleChannelInboundHandler<DhtReceivedMe
 
     private void onPingResponse(DictBEncodeElement response, InetSocketAddress sender) {
         //ping response
-        log.info("pong node: {}:{} ", sender.getAddress().getHostAddress(), sender.getPort());
+//        log.debug("pong node: {}:{} ", sender.getAddress().getHostAddress(), sender.getPort());
         byte[] nodeId = BEncodeParser.getBytes(response, "id");
         DhtNode node = new DhtNode(nodeId, sender.getAddress().getHostAddress(), sender.getPort());
         //添加或更新节点
         if (dhtManager.getRoutingTable().addNode(node)) {
-            log.info("添加节点成功: {}", node);
+//            log.debug("添加节点成功: {}", node);
         }
         DhtNode containDhtNode = dhtManager.isContainDhtNode(new NodeId(nodeId));
         //检测路由表大小是否需要find_node
@@ -163,7 +163,7 @@ public class DhtMessageHandler extends SimpleChannelInboundHandler<DhtReceivedMe
                 if (value instanceof StringBEncodeElement valueString) {
                     byte[] nodeData = valueString.getStringBytes();
                     PendingPeer pendingPeer = PendingPeer.parse(nodeData, infoHashBytes);
-                    log.debug("寻找到peer: {}", pendingPeer);
+//                    log.debug("寻找到peer: {}", pendingPeer);
                     //保存到dhtManager
                     dhtManager.addPendingPeer(pendingPeer);
                 } else {

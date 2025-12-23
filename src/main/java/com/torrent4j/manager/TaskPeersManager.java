@@ -60,7 +60,14 @@ public class TaskPeersManager {
                 return;
             }
         }
+
         //添加至 pendingPeer
+        PendingPeer pendingPeerExist = getTaskManager().getPendingPeer(pendingPeer.getIp(), pendingPeer.getPort());
+        if (pendingPeerExist != null) {
+            return;
+        }
+
+
         getTaskManager().addPendingPeer(pendingPeer);
         if (getTaskManager().getEncryptionMode() != EncryptionMode.NOT_ENCRYPTION) {
             pendingPeer.initEncryption();
@@ -128,7 +135,7 @@ public class TaskPeersManager {
 
                     } else {
                         task.getTaskManager().removePendingPeer(pendingPeer);
-                        log.info("连接peer失败: {}, 原因: {},now PeerSize={}", pendingPeer, future.cause().getMessage(), peerMap.size());
+//                        log.debug("连接peer失败: {}, 原因: {},now PeerSize={}", pendingPeer, future.cause().getMessage(), peerMap.size());
                     }
                 });
     }

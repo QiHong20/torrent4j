@@ -230,7 +230,7 @@ public class DhtManager {
                 ByteBuf byteBuf = Unpooled.wrappedBuffer(msg);
                 cache.put(ByteUtils.bytes2HexString(transactionId), msg);
                 InetSocketAddress address = new InetSocketAddress(closestNode.getIp(), closestNode.getPort());
-                log.info("向 {} 发送 get_peers 请求", address);
+//                log.debug("向 {} 发送 get_peers 请求", address);
                 closestNode.updateRequestTime();
                 taskManager.getUdpServer().getChannel().writeAndFlush(new DatagramPacket(byteBuf, address));
 
@@ -388,7 +388,7 @@ public class DhtManager {
                 byte[] findNodeQueryData = DhtMessageEncoder.buildPingQuery(transactionId, this.getNodeId());
 //                cache.put(ByteUtils.bytes2HexString(transactionId), findNodeQueryData);
                 ByteBuf byteBuf = Unpooled.wrappedBuffer(findNodeQueryData);
-                log.debug("ping node: {}:{}", ip, port);
+//                log.debug("ping node: {}:{}", ip, port);
                 try {
                     DatagramPacket packet = new DatagramPacket(byteBuf, new InetSocketAddress(ip, port));
                     taskManager.getUdpServer().getChannel().writeAndFlush(packet);
