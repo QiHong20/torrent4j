@@ -59,7 +59,7 @@ public class UdpMessageDuplexHandler extends ChannelDuplexHandler {
                     ctx.fireChannelRead(new UtpMessage(decode, packet.sender()));
                 }
             } catch (Exception e) {
-                System.err.println("处理 DHT 数据包失败：" + e.getMessage());
+                log.error("处理 DHT 数据包失败：" + e);
             }
         } else {
             log.error("异常的udpRead");

@@ -340,13 +340,13 @@ public class PieceManager {
     }
 
 
-    public void onBlockReceived(int pieceIndex, int offset, byte[] data) {
+    public void onBlockReceived(Peer peer, int pieceIndex, int offset, byte[] data) {
         // 这里实现分片数据组装和验证
 
         Piece piece = pieces.get(pieceIndex);
 
         int blockIndex = offset / (16 * 1024);
-        log.debug("收到分片 {} 的块数据, 偏移: {}, 大小: {},第{}/{}块,{}%", pieceIndex, offset, data.length, blockIndex, getMetadataInfo().getPieceLength() / (16 * 1024) - 1, piece.getCompletedRate() * 100);
+        log.debug("收到{}:{}的分片 {} 的块数据, 偏移: {}, 大小: {},第{}/{}块,{}%", peer.getIp(), peer.getPort(), pieceIndex, offset, data.length, blockIndex, getMetadataInfo().getPieceLength() / (16 * 1024) - 1, piece.getCompletedRate() * 100);
         piece.storeBlock(offset, data);
         if (piece.isComplete()) {
             this.onPieceCompleted(pieceIndex);

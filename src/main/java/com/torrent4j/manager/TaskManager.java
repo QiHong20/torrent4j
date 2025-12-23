@@ -473,13 +473,13 @@ public class TaskManager {
         Task task = getRunningTask(ByteUtils.bytes2HexString(decode.getInfoHashBytes()));
         PendingPeer pendingPeer = getPendingPeer(ip, port);
         if (task == null) {
-            this.removePendingPeer(pendingPeer);
             log.error("未找到任务");
             if (channel instanceof SocketChannel) {
                 channel.close();
             }
             throw new RuntimeException("未找到任务");
         }
+        this.removePendingPeer(pendingPeer);
 
         Peer peer;
 
@@ -504,7 +504,6 @@ public class TaskManager {
                 peer = Peer.from(pendingPeer);
             }
             task.addPeer(peer);
-            this.removePendingPeer(pendingPeer);
         }
         task.emitEvent(new PeerHandshakeSuccessEvent(peer, task));
 
