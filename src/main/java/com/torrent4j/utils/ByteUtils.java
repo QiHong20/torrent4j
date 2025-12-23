@@ -78,6 +78,7 @@ public class ByteUtils {
     public static byte[] byteBuf2Bytes(ByteBuf buf) {
         byte[] bytes = new byte[buf.readableBytes()];
         buf.readBytes(bytes);
+        buf.release();
         return bytes;
     }
 

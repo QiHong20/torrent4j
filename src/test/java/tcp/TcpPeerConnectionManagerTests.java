@@ -1,7 +1,6 @@
 package tcp;
 
 import com.torrent4j.enums.ConnectionMode;
-import com.torrent4j.enums.EncryptionMode;
 import com.torrent4j.manager.TaskManager;
 import com.torrent4j.model.TorrentHandle;
 import lombok.extern.slf4j.Slf4j;
@@ -41,8 +40,8 @@ public class TcpPeerConnectionManagerTests {
         TaskManager taskManager = new TaskManager(port, false);
 //        taskManager.setWriteLimit(1024 * 1024);
         taskManager.setConnectionMode(ConnectionMode.TCP);
-        taskManager.setEncryptionMode(EncryptionMode.NOT_ENCRYPTION);
-        TorrentHandle torrentHandle = taskManager.download(new File("D://111.torrent"), new File("D://testDownloadSelf1219"));
+//        taskManager.setEncryptionMode(EncryptionMode.NOT_ENCRYPTION);
+        TorrentHandle torrentHandle = taskManager.download(new File("D://111.torrent"), new File("D://testDownloadSelf1223"));
 //        torrentHandle.addAndConnectPeer("127.0.0.1", 33333);
 //        torrentHandle.addAndConnectPeer("127.0.0.1", port + 1);
         torrentHandle.addAndConnectPeer("192.168.3.32", 12560);

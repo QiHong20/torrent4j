@@ -59,16 +59,11 @@ public class TorrentMetadataRejectMessage extends TorrentMessage {
 
         // 5. 构建完整消息
         ByteBuf message = Unpooled.buffer(bufferSize);
-        try {
             message.writeInt(messageBodyLength); // 4字节大端长度（后续所有字节总长度）
             message.writeByte(20); // 扩展协议标识（BEP-0010 固定为20）
             message.writeByte(peer.getMetadataExtendInfo().getUtMetadata()); // 协商的扩展ID
             message.writeBytes(encode); // BEncode 字典（无分片数据，这是 reject 和 data 的核心区别）
             return this.encrypt(message);
-        } catch (Exception e) {
 
-            message.release();
-            throw new RuntimeException("Failed to create metadata reject message for piece " + pieceIndex, e);
-        }
     }
 }

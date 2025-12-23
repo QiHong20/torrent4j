@@ -313,7 +313,6 @@ public class MsePeHandshaker {
             // 8. 读取并丢弃 Packet 2 中的填充数据（仅同步通道，无实际意义）
             int padLength = dataLen - 96;
             if (padLength > 0) {
-//                String s = ByteUtils.bytes2HexString(ByteUtils.byteBuf2Bytes(data));
 //                log.debug("Packet 2 pad data: {}", s);
                 data.skipBytes(padLength);
                 log.debug("Discarded Packet 2 pad data (length: {})", padLength);
@@ -428,7 +427,7 @@ public class MsePeHandshaker {
 
             // ==================== 4. 组装 Packet 3 并发送（验证段 + 加密段）====================
             ByteBuf packet3 = Unpooled.buffer();
-            packet3.writeBytes(ByteUtils.byteBuf2Bytes(verifySegment)); // 验证段（40 字节明文）
+            packet3.writeBytes(verifySegment); // 验证段（40 字节明文）
             packet3.writeBytes(encryptedData); // 加密段（RC4 加密后）
             log.debug("Packet 3 assembled (total length: {} = 40 (verify) + {} (encrypted))",
                     packet3.readableBytes(), encryptedData.length);

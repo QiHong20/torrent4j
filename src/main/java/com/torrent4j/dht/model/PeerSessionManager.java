@@ -39,7 +39,7 @@ public class PeerSessionManager {
     }
 
     // 初始化新连接
-    public static Peer initSession(Channel channel, Peer peer) {
+    public static Peer initSession(Channel channel, Peer peer, PendingPeer pendingPeer) {
         channel.attr(Keys.SESSION).set(peer);
 //        ConnectionStats stats = new ConnectionStats();
 //        stats.setConnectTime(System.currentTimeMillis());
@@ -52,7 +52,7 @@ public class PeerSessionManager {
 //        channel.attr(Keys.REQUEST_QUEUE).set(new ConcurrentLinkedQueue<>());
 
         // 初始化peer 会话
-        peer.initSession(channel);
+        peer.initSession(channel, pendingPeer);
         return peer;
     }
 

@@ -12,7 +12,7 @@ public class DhtTests {
     public void testFindNode() throws InterruptedException {
         TaskManager taskManager = new TaskManager(33333,false);
         taskManager.startDhtNetwork();
-        Thread.sleep(500000);
+        Thread.sleep(5000000);
     }
 
 

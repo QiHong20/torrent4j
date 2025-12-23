@@ -1,8 +1,8 @@
 package com.torrent4j.server;
 
 import com.torrent4j.manager.TaskManager;
-import com.torrent4j.netty.handler.TcpMessageToByteConvertHandler;
-import com.torrent4j.netty.handler.TcpPeerHandshakeHandler;
+import com.torrent4j.netty.handler.tcp.TcpMessageToByteConvertHandler;
+import com.torrent4j.netty.handler.tcp.TcpPeerHandshakeHandler;
 import io.netty.bootstrap.Bootstrap;
 import io.netty.bootstrap.ServerBootstrap;
 import io.netty.channel.*;
@@ -78,7 +78,7 @@ public class TcpServer {
                         ch.pipeline()
                                 //流量控制器
                                 .addLast(taskManager.getGlobalTrafficShapingHandler())
-
+                                // out
                                 .addLast(new TcpMessageToByteConvertHandler())
                                 //握手处理
                                 .addLast(new TcpPeerHandshakeHandler(TcpServer.this));

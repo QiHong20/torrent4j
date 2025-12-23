@@ -34,20 +34,6 @@ public class TaskPeersManager {
     }
 
 
-//    /**
-//     * 广播消息
-//     *
-//     * @param message   消息
-//     * @param predicate 筛选条件
-//     */
-//    public void broadcastMessage(ByteBuf message, Predicate<Peer> predicate) {
-//        peerMap.values().stream()
-//                .filter(predicate)
-//                .filter(Peer::isConnecting)
-//                .forEach(v -> v.writeAndFlush(message.copy()));
-//        message.release();
-//    }
-
     /**
      * 批量操作
      *

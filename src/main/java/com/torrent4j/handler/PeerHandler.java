@@ -285,28 +285,7 @@ public class PeerHandler {
         peer.getPieceManager().uploadPieceBlockData(peer, pieceIndex, blockOffset, blockLength);
     }
 
-    /**
-     * 处理piece消息
-     *
-     * @param payload piece消息负载
-     */
-    public void onPieceMessage(byte[] payload) {
-        if (!peer.getPieceManager().isVerified()) {
-            log.error("还未检测完文件数据");
-            return;
-        }
-        log.debug("收到peer:{} piece数据消息", peer.getIp());
 
-        ByteBuffer buffer = ByteBuffer.wrap(payload);
-        //pieceIndex
-        int pieceIndex = buffer.getInt();
-        //block offset
-        int offset = buffer.getInt();
-        byte[] blockData = new byte[payload.length - 8];
-        buffer.get(blockData);
-
-        this.onPiece(pieceIndex, offset, blockData);
-    }
 
     /**
      * 处理piece消息

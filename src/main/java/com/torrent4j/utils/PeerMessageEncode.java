@@ -25,7 +25,6 @@ public class PeerMessageEncode {
 
         ByteBuf extensionData = createExtensionData();
         buf.writeBytes(extensionData);
-        extensionData.release();
 
         // Info hash (20字节)
 //        buf.writeBytes(peer.getFileNodeId());

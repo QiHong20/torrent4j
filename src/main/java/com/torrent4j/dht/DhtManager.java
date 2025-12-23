@@ -355,7 +355,7 @@ public class DhtManager {
                 String[] parts = node.split(":");
                 String ip = parts[0];
                 String port = parts[1];
-                DatagramPacket packet = new DatagramPacket(byteBuf.copy(), new InetSocketAddress(ip, Integer.parseInt(port)));
+                DatagramPacket packet = new DatagramPacket(byteBuf, new InetSocketAddress(ip, Integer.parseInt(port)));
                 taskManager.getUdpServer().getChannel().writeAndFlush(packet);
                 log.debug("发送查询节点ping: {}:{}", ip, port);
                 this.asyncPing(ip, Integer.parseInt(port));
@@ -363,7 +363,6 @@ public class DhtManager {
                 log.error("startFindNode error is {}", e.getMessage());
             }
         }
-        byteBuf.release();
 
     }
 

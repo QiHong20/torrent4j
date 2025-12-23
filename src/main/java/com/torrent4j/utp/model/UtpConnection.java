@@ -396,6 +396,30 @@ public class UtpConnection {
         return state == State.CS_CONNECTED;
     }
 
+    /**
+     * 主动断开
+     */
+    public void disconnect() {
+        //发送ST_FIN 消息，并且清理数据
+        UtpPacket utpPacket = new UtpPacket();
+        utpPacket.setType(UtpPacket.PacketType.ST_FIN);
+        utpPacket.setSeqNr(nextSeqNr++);
+        utpPacket.setConnectionId((this.connectionId));
+        utpPacket.setAckNr(receiveAckNr);
+        utpPacket.setWndSize(0);
+        this.write(utpPacket);
+        isFinished = true;
+        this.release();
+
+    }
+
+    /**
+     * 清理数据
+     */
+    private void release() {
+        this.utpBtFrameMessageDispatcher.release();
+    }
+
 
 //
 

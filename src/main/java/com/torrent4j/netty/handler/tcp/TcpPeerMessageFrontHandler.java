@@ -1,4 +1,4 @@
-package com.torrent4j.netty.handler;
+package com.torrent4j.netty.handler.tcp;
 
 import com.torrent4j.dht.model.Peer;
 import com.torrent4j.dht.model.PeerSessionManager;
@@ -13,7 +13,7 @@ import lombok.extern.slf4j.Slf4j;
 import java.util.List;
 
 @Slf4j
-public class PeerMessageFrontHandler extends ByteToMessageDecoder {
+public class TcpPeerMessageFrontHandler extends ByteToMessageDecoder {
     //缓存下消息长度。Rc4解密是按照顺序的。只能读一次
     private Integer length;
 

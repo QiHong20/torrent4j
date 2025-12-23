@@ -58,7 +58,6 @@ public class MsePeConstants {
 
 
         byte[] result = DigestUtils.sha1(ByteUtils.byteBuf2Bytes(buf));
-        buf.release();
         return result;
     }
 
@@ -104,26 +103,4 @@ public class MsePeConstants {
         SECURE_RANDOM.nextBytes(pad);
         return pad;
     }
-//
-//    /**
-//     * 将 BigInteger 转为固定长度的大端字节串（不足补前导 0）
-//     */
-//    public static byte[] toFixedLengthBytes(BigInteger value, int length) {
-//        byte[] bytes = value.toByteArray();
-//        if (bytes.length == length) {
-//            return bytes;
-//        }
-//        // 不足长度补前导 0
-//        ByteBuf buf = Unpooled.buffer(length);
-//        if (bytes.length < length) {
-//            buf.writeZero(length - bytes.length);
-//            buf.writeBytes(bytes);
-//        } else {
-//            // 超过长度截取后 length 字节（理论上不会发生，因 P 是 768 位）
-//            buf.writeBytes(bytes, bytes.length - length, length);
-//        }
-//        byte[] result = buf.array();
-//        buf.release();
-//        return result;
-//    }
 }

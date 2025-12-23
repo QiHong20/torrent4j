@@ -33,6 +33,8 @@ public class UtpBtFrameMessageDispatcher {
     @Getter
     private final UtpConnection utpConnection;
 
+    private volatile boolean isRelease = false;
+
     public UtpBtFrameMessageDispatcher(TaskManager taskManager, String ip, int port, UtpConnection utpConnection) {
         this.taskManager = taskManager;
         this.ip = ip;
@@ -48,6 +50,9 @@ public class UtpBtFrameMessageDispatcher {
      *
      */
     public synchronized void dispatcherData(byte[] data) {
+        if (isRelease) {
+            return;
+        }
         cache.writeBytes(data);
 //        log.info("转发给peer处理的真实数据,{}", ByteUtils.bytes2HexString(data));
         this._dispatcherData();
@@ -65,7 +70,7 @@ public class UtpBtFrameMessageDispatcher {
                 if (cache.readableBytes() < 68) {
                     return;
                 }
-                this.peer = taskManager.onMessage(taskManager.getUdpServer().getChannel(), ip, port, cache);
+                this.peer = taskManager.onFrontMessage(taskManager.getUdpServer().getChannel(), ip, port, cache);
                 if (peer == null) {
                     return;
                 }
@@ -113,5 +118,12 @@ public class UtpBtFrameMessageDispatcher {
             peer.closeConnection();
 
         }
+    }
+
+    public void release() {
+
+        this.isRelease = true;
+        this.cache.skipBytes(cache.readableBytes());
+        this.cache.release();
     }
 }

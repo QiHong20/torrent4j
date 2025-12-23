@@ -17,14 +17,8 @@ public class TorrentNotInterestedMessage extends TorrentMessage {
     @Override
     public ByteBuf toMessage() {
         ByteBuf buf = Unpooled.buffer(5);
-        try {
             buf.writeInt(1);
             buf.writeByte(3);
-        } catch (Exception e) {
-            log.error("构建 not interested 请求失败", e);
-            buf.release(); // 异常时释放 ByteBuf，避免内存泄漏
-            throw new RuntimeException("Failed to create not interested request", e);
-        }
         return this.encrypt(buf);
     }
 }

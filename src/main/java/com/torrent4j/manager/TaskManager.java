@@ -371,7 +371,7 @@ public class TaskManager {
         }
     }
 
-    public Peer onMessage(Channel channel, String ip, int port, ByteBuf buf) {
+    public Peer onFrontMessage(Channel channel, String ip, int port, ByteBuf buf) {
         PendingPeer pendingPeer = getPendingPeer(ip, port);
         if (pendingPeer == null) {
             pendingPeer = new PendingPeer(ConnectionRole.SERVER, ip, port);
@@ -402,7 +402,7 @@ public class TaskManager {
                 case PUBLIC_KEY_EXCHANGED -> {
                     // 收到对方握手消息，握手结束
                     if (pendingPeer.getRole() == ConnectionRole.CLIENT) {
-                        pendingPeer.getPeerMessageEncryption().onPacket4(buf);
+                        pendingPeer.getPeerMessageEncryption().onPacket4(buf, pendingPeer);
                     } else if (pendingPeer.getRole() == ConnectionRole.SERVER) {
                         byte[] handshakeBytes = pendingPeer.getPeerMessageEncryption().onPacket3(channel, buf, this.getTaskInfoHashList(), pendingPeer, getDhtManager().getNodeId());
                         if (handshakeBytes != null) {
@@ -472,7 +472,7 @@ public class TaskManager {
             throw new RuntimeException("未找到任务");
         }
 
-        Peer peer = null;
+        Peer peer;
 
         if (pendingPeer == null || pendingPeer.getRole() == ConnectionRole.SERVER) {
             //TODO encryption相关逻辑,如果是加密握手，则先生成pendingPeer，并且返回握手消息
@@ -499,8 +499,9 @@ public class TaskManager {
         }
         task.emitEvent(new PeerHandshakeSuccessEvent(peer, task));
 
+
         //收到握手后初始化会话
-        PeerSessionManager.initSession(channel, peer);
+        PeerSessionManager.initSession(channel, peer, pendingPeer);
 
         peer.onHandshakeDone(decode);
 

@@ -53,7 +53,6 @@ public class TorrentMetadataRequestPieceMessage extends TorrentMessage {
 
         // 创建 Netty ByteBuf（避免内存泄漏）
         ByteBuf buf = Unpooled.buffer();
-        try {
             buf.writeInt(totalLength); // 4字节大端序长度前缀（BEP-3 规则）
             buf.writeByte(20);         // Type=20（BEP-10 扩展消息固定ID）
             buf.writeByte(utMetadata); // 协商好的 ut_metadata 子类型ID（如3）
@@ -65,11 +64,5 @@ public class TorrentMetadataRequestPieceMessage extends TorrentMessage {
 
             );
             return this.encrypt(buf);
-        } catch (Exception e) {
-            buf.release(); // 异常时释放 ByteBuf
-            log.error("发送 Metadata 分片{}请求失败", pieceIndex, e);
-            throw new RuntimeException("Failed to create  metadata piece  request", e);
-
-        }
     }
 }

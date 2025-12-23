@@ -60,7 +60,6 @@ public class TorrentMetadataHandshakeMessage extends TorrentMessage {
         // 计算总长度：Type(1) + 子类型(1) + Bencode 负载长度
         int totalPayloadLength = 1 + 1 + handshakeBody.length;
         ByteBuf buf = Unpooled.buffer();
-        try {
             // 4.1 写入 4 字节大端序长度前缀（BEP-3 核心规则）
             buf.writeInt(totalPayloadLength);
             // 4.2 写入 1 字节扩展消息 Type（固定 20，BEP-10 规范）
@@ -72,10 +71,6 @@ public class TorrentMetadataHandshakeMessage extends TorrentMessage {
 
             log.debug("Metadata 扩展握手消息发送 | ut_metadata子类型={} | Bencode={}", MetadataExtendContants.utMetadataId, new String(handshakeBody));
             return this.encrypt(buf);
-        } catch (Exception e) {
-            log.error("构建 Metadata 扩展握手请求失败", e);
-            buf.release(); // 异常时释放 ByteBuf，避免内存泄漏
-            throw new RuntimeException("Failed to create metadata handshake request", e);
-        }
+
     }
 }

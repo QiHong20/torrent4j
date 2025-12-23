@@ -1,5 +1,6 @@
 package com.torrent4j.dht.model;
 
+import com.torrent4j.enums.ConnectionMode;
 import com.torrent4j.manager.PieceManager;
 import com.torrent4j.model.FastExtendedInfo;
 import com.torrent4j.model.MetadataExtendInfo;
@@ -10,6 +11,7 @@ import com.torrent4j.model.message.send.TorrentKeepAliveMessage;
 import com.torrent4j.model.message.send.TorrentMessage;
 import com.torrent4j.model.message.send.TorrentRequestMessage;
 import com.torrent4j.server.message.PeerMessage;
+import com.torrent4j.utils.NettyUtils;
 import io.netty.channel.Channel;
 import io.netty.util.concurrent.ScheduledFuture;
 import lombok.Getter;
@@ -106,10 +108,22 @@ public class PeerSession {
 
     private long lastLifeTime = 0;
 
-    public PeerSession(Peer peer, Channel channel) {
+    @Getter
+    private final ConnectionMode connectionMode;
+
+    @Getter
+    private final PeerMessageEncryption peerMessageEncryption;
+
+    public PeerSession(Peer peer, Channel channel, PeerMessageEncryption peerMessageEncryption) {
         this.peer = peer;
         this.channel = channel;
 
+        if (NettyUtils.isTcp(channel)) {
+            connectionMode = ConnectionMode.TCP;
+        } else {
+            connectionMode = ConnectionMode.UTP;
+        }
+        this.peerMessageEncryption = peerMessageEncryption;
         startTimer();
     }
 

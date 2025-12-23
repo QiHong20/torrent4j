@@ -1,7 +1,9 @@
 package com.torrent4j.server;
 
+import com.torrent4j.dht.model.PeerDisconnectMessage;
 import com.torrent4j.manager.TaskManager;
 import com.torrent4j.model.MseHandshakeMessage;
+import com.torrent4j.model.message.send.TorrentMessage;
 import com.torrent4j.server.message.DhtReceivedMessage;
 import com.torrent4j.server.message.PeerMessage;
 import com.torrent4j.server.message.PeerOutGoingHandshakeMessage;
@@ -104,20 +106,37 @@ public class UdpMessageDuplexHandler extends ChannelDuplexHandler {
             }
             //PeerMessage peer消息，转换成utp消息发送
             else if (msg instanceof PeerMessage peerMessage) {
+                TorrentMessage torrentMessage = peerMessage.getTorrentMessage();
 
-                UtpConnection utpConnection = taskManager
-                        .getUdpServer()
-                        .getUtpConnectionManager().getUtpConnection(peerMessage.getPeer().getIp(), peerMessage.getPeer().getPort());
-                //创建一个新的utp连接
-                if (utpConnection == null) {
-                    utpConnection = taskManager
+                if (torrentMessage instanceof PeerDisconnectMessage disconnectMessage) {
+                    //断开连接
+                    UtpConnection utpConnection = taskManager
                             .getUdpServer()
-                            .getUtpConnectionManager()
-                            .generateClientUtpConnection(peerMessage.getPeer().getIp(), peerMessage.getPeer().getPort(), null);
+                            .getUtpConnectionManager().getUtpConnection(peerMessage.getPeer().getIp(), peerMessage.getPeer().getPort());
+                    if (utpConnection != null) {
+                        utpConnection.disconnect();
+                        taskManager
+                                .getUdpServer()
+                                .getUtpConnectionManager().removeUtpConnection(peerMessage.getPeer().getIp(), peerMessage.getPeer().getPort());
+                    }
+                } else {
+                    UtpConnection utpConnection = taskManager
+                            .getUdpServer()
+                            .getUtpConnectionManager().getUtpConnection(peerMessage.getPeer().getIp(), peerMessage.getPeer().getPort());
+                    //创建一个新的utp连接
+                    if (utpConnection == null) {
+                        utpConnection = taskManager
+                                .getUdpServer()
+                                .getUtpConnectionManager()
+                                .generateClientUtpConnection(peerMessage.getPeer().getIp(), peerMessage.getPeer().getPort(), null);
+                    }
+
+                    ByteBuf message = torrentMessage.toMessage();
+                    log.debug("发送{}消息:{}", torrentMessage.getType().getChineseDesc(), ByteUtils.bytes2HexString(ByteUtils.copyByteBuf2Bytes(message)));
+                    utpConnection.write(message);
                 }
-                ByteBuf message = peerMessage.getTorrentMessage().toMessage();
-                log.debug("发送{}消息:{}", peerMessage.getTorrentMessage().getType().getChineseDesc(), ByteUtils.bytes2HexString(ByteUtils.copyByteBuf2Bytes(message)));
-                utpConnection.write(message);
+
+
             } else {
                 log.error("异常的情况data is :{}", msg.getClass().getSimpleName());
                 ctx.write(msg, promise);

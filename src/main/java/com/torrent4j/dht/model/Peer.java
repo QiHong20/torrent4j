@@ -15,8 +15,6 @@ import com.torrent4j.utils.BitfieldUtils;
 import com.torrent4j.utils.ByteUtils;
 import com.torrent4j.utils.NetUtils;
 import io.netty.channel.Channel;
-import io.netty.channel.socket.DatagramChannel;
-import io.netty.channel.socket.SocketChannel;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
@@ -113,29 +111,25 @@ public class Peer {
 
     private final AtomicBoolean isPause = new AtomicBoolean(false);
 
-    @Getter
-    private PeerMessageEncryption peerMessageEncryption;
 
-
-    private Peer(byte[] fileNodeId, byte[] ipBytes, byte[] portBytes, PeerMessageEncryption peerMessageEncryption) {
+    private Peer(byte[] fileNodeId, byte[] ipBytes, byte[] portBytes) {
         this.fileNodeId = fileNodeId;
         this.ipBytes = ipBytes;
         this.portBytes = portBytes;
         this.peerHandler = new PeerHandler(this);
-        this.peerMessageEncryption = peerMessageEncryption;
     }
 
-    private Peer(byte[] fileNodeId, String ip, int port, PeerMessageEncryption peerMessageEncryption) {
-        this(fileNodeId, NetUtils.parseIpToBytes(ip), NetUtils.parsePortToBytes(port), peerMessageEncryption);
+    private Peer(byte[] fileNodeId, String ip, int port) {
+        this(fileNodeId, NetUtils.parseIpToBytes(ip), NetUtils.parsePortToBytes(port));
     }
 
     public static Peer from(PendingPeer pendingPeer) {
-        return new Peer(pendingPeer.getFileNodeId(), pendingPeer.getIp(), pendingPeer.getPort(), pendingPeer.getPeerMessageEncryption());
+        return new Peer(pendingPeer.getFileNodeId(), pendingPeer.getIp(), pendingPeer.getPort());
 
     }
 
     public static Peer from(byte[] infoHashBytes, String ip, int port) {
-        return new Peer(infoHashBytes, ip, port, null);
+        return new Peer(infoHashBytes, ip, port);
     }
 
 
@@ -426,7 +420,6 @@ public class Peer {
      * 当 peer 断开连接时
      */
     public void onDisconnect() {
-        this.peerMessageEncryption = null;
         try {
             getTask().getTaskManager().getUdpServer().getUtpConnectionManager().removeUtpConnection(this.getIp(), this.getPort());
         } catch (Exception e) {
@@ -553,8 +546,10 @@ public class Peer {
     /**
      * peer 初始化会话状态
      */
-    public void initSession(Channel channel) {
-        this.session = new PeerSession(this, channel);
+    public void initSession(Channel channel, PendingPeer pendingPeer) {
+
+
+        this.session = new PeerSession(this, channel, pendingPeer != null ? pendingPeer.getPeerMessageEncryption() : null);
     }
 
 
@@ -641,23 +636,15 @@ public class Peer {
         session.getChannel().write(new PeerMessage(this, byteBuf, session.getChannel()));
     }
 
+    /**
+     * 关闭该peer的连接
+     */
     public void closeConnection() {
         if (session == null) {
             return;
         }
-        if (session.getChannel() == null) {
-            return;
-        }
-        if (!session.getChannel().isActive()) {
-            return;
-        }
-        if (session.getChannel() instanceof SocketChannel) {
-            session.getChannel().close();
-        } else if (session.getChannel() instanceof DatagramChannel) {
-            //TODO 发送断开连接标志（utp发送fin
-            log.info("utp close");
-
-        }
+        //发送断开连接消息（tcp处理器会忽略并且直接断开，utp会发送ST_FIN消息
+        writeAndFlush(new PeerDisconnectMessage(this));
         this.onDisconnect();
         this.session = null;
     }
@@ -804,11 +791,17 @@ public class Peer {
         sendInitMessage();
     }
 
+    public PeerMessageEncryption getPeerMessageEncryption() {
+        if (session == null) {
+            return null;
+        }
+        return session.getPeerMessageEncryption();
+    }
     public byte[] decrypt(byte[] lengthBytes) {
-        if (peerMessageEncryption == null) {
+        if (getPeerMessageEncryption() == null) {
             return lengthBytes;
         } else {
-            return peerMessageEncryption.decrypt(lengthBytes);
+            return getPeerMessageEncryption().decrypt(lengthBytes);
         }
     }
 }
