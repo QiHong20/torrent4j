@@ -1,3 +1,5 @@
+package bencode;
+
 import com.torrent4j.utils.BEncodeParser;
 import com.torrent4j.utils.ByteUtils;
 import com.torrent4j.utils.bencode.BEncodeElement;
