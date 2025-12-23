@@ -3,6 +3,7 @@ package com.torrent4j.dht.model;
 import com.torrent4j.encryption.MsePeConstants;
 import com.torrent4j.encryption.Rc4Cipher;
 import com.torrent4j.enums.MseHandshakeState;
+import com.torrent4j.exception.MseVCVerifyException;
 import com.torrent4j.model.MseHandshakeMessage;
 import com.torrent4j.utils.BigIntegers;
 import com.torrent4j.utils.ByteUtils;
@@ -430,7 +431,7 @@ public class PeerMessageEncryption {
         decryptedBuf.readBytes(vc);
         if (!java.util.Arrays.equals(vc, MsePeConstants.VC)) {
             log.error("VC verify failed");
-            return null;
+            throw new MseVCVerifyException();
         }
 
         // 7. 解析 crypto_provide（Client 支持的加密模式）
@@ -481,7 +482,7 @@ public class PeerMessageEncryption {
         decryptedBuf.readBytes(vc);
         if (!Arrays.equals(vc, MsePeConstants.VC)) {
             log.error("VC 验证失败:{}:{}", pendingPeer.getIp(), pendingPeer.getPort());
-            throw new RuntimeException("解密异常");
+            throw new MseVCVerifyException();
         }
 
         // 3. 解析 crypto_select（Server 选定的加密模式）

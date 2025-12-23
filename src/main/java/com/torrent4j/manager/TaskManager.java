@@ -8,6 +8,7 @@ import com.torrent4j.dht.model.PendingPeer;
 import com.torrent4j.enums.ConnectionMode;
 import com.torrent4j.enums.ConnectionRole;
 import com.torrent4j.enums.EncryptionMode;
+import com.torrent4j.exception.MseVCVerifyException;
 import com.torrent4j.manager.event.EventData;
 import com.torrent4j.manager.event.TaskManagerListener;
 import com.torrent4j.manager.taskevent.MetadataReceivedEvent;
@@ -401,18 +402,23 @@ public class TaskManager {
                 }
                 //公钥交换完成，处理 pakcet4
                 case PUBLIC_KEY_EXCHANGED -> {
-                    // 收到对方握手消息，握手结束
-                    if (pendingPeer.getRole() == ConnectionRole.CLIENT) {
-                        pendingPeer.getPeerMessageEncryption().onPacket4(buf, pendingPeer);
-                    } else if (pendingPeer.getRole() == ConnectionRole.SERVER) {
-                        byte[] handshakeBytes = pendingPeer.getPeerMessageEncryption().onPacket3(channel, buf, this.getTaskInfoHashList(), pendingPeer, getDhtManager().getNodeId());
-                        if (handshakeBytes != null) {
-                            return onHandshakeMessage(channel, ip, port, Unpooled.wrappedBuffer(handshakeBytes));
-                        } else {
-                            if (NettyUtils.isTcp(channel)) {
-                                channel.close();
+                    try {
+                        // 收到对方握手消息，握手结束
+                        if (pendingPeer.getRole() == ConnectionRole.CLIENT) {
+                            pendingPeer.getPeerMessageEncryption().onPacket4(buf, pendingPeer);
+                        } else if (pendingPeer.getRole() == ConnectionRole.SERVER) {
+
+                            byte[] handshakeBytes = pendingPeer.getPeerMessageEncryption().onPacket3(channel, buf, this.getTaskInfoHashList(), pendingPeer, getDhtManager().getNodeId());
+                            if (handshakeBytes != null) {
+                                return onHandshakeMessage(channel, ip, port, Unpooled.wrappedBuffer(handshakeBytes));
+                            } else {
+                                if (NettyUtils.isTcp(channel)) {
+                                    channel.close();
+                                }
                             }
                         }
+                    } catch (MseVCVerifyException e) {
+                        throw e;
                     }
                     return null;
                 }
