@@ -21,6 +21,7 @@ public class DhtNode extends KadNode {
     // 新增：记录“上次向该节点发送请求的时间戳”（频率控制核心字段）
     @Getter
     private long lastRequestTime = 0;
+
     public DhtNode(byte[] nodeId, String ip, Integer port) {
         super(nodeId);
 

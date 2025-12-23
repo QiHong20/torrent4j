@@ -81,6 +81,11 @@ public class TaskManager {
     @Getter
     private final GlobalTrafficShapingHandler globalTrafficShapingHandler;
 
+    @Getter
+    private TaskManagerConfig taskManagerConfig = TaskManagerConfig.defaultConfig();
+
+
+
 
     /**
      * 监听器

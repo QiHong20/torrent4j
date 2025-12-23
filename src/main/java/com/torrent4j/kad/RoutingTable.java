@@ -15,7 +15,7 @@ public class RoutingTable<T extends KadNode> {
 
     private final AtomicInteger nodeCount = new AtomicInteger(0);
 
-    public int getNodeAmount(){
+    public int getNodeAmount() {
         return nodeCount.get();
     }
 
@@ -128,5 +128,13 @@ public class RoutingTable<T extends KadNode> {
 
     public NodeId getLocalNodeId() {
         return localNodeId;
+    }
+
+    public List<T> getAllNode() {
+        List<T> allNodes = new ArrayList<>();
+        for (KBucket<T> bucket : buckets) {
+            allNodes.addAll(bucket.getNodes());
+        }
+        return allNodes;
     }
 }

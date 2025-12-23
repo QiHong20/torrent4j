@@ -39,7 +39,7 @@ public class UtpConnectionManager {
         cleanTask.submit(() -> {
             while (true) {
                 activeConnections.entrySet().removeIf(entry -> entry.getValue().isFinished());
-                log.debug("当前utp连接：{}", activeConnections.values().stream().filter(UtpConnection::isConnected).count());
+//                log.debug("当前utp连接：{}", activeConnections.values().stream().filter(UtpConnection::isConnected).count());
                 try {
                     Thread.sleep(10000);
                 } catch (InterruptedException e) {
@@ -160,6 +160,7 @@ public class UtpConnectionManager {
                 if (utpConnection == null) {
                     return;
                 }
+
                 if (!validMessage(utpConnection, packet)) {
                     log.warn("残留utp数据，忽略，当前ip:{},port:{},当前的state:{},当前connectionId:{},收到的connectionId:{}", ip, port, utpConnection.getState(), utpConnection.getConnectionId(), packet.getConnectionId());
                     return;

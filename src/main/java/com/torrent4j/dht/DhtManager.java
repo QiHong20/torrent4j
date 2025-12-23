@@ -2,7 +2,6 @@ package com.torrent4j.dht;
 
 import com.google.common.cache.Cache;
 import com.google.common.cache.CacheBuilder;
-import com.torrent4j.dht.config.DHTConfig;
 import com.torrent4j.dht.model.DhtNode;
 import com.torrent4j.dht.model.PendingPeer;
 import com.torrent4j.dht.utils.DhtMessageEncoder;
@@ -11,16 +10,20 @@ import com.torrent4j.kad.RoutingTable;
 import com.torrent4j.manager.TaskManager;
 import com.torrent4j.utils.BEncodeParser;
 import com.torrent4j.utils.ByteUtils;
+import com.torrent4j.utils.bencode.BEncodeElement;
+import com.torrent4j.utils.bencode.DictBEncodeElement;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
 import io.netty.channel.socket.DatagramPacket;
 import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
 
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
 import java.net.InetSocketAddress;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 import java.util.concurrent.*;
 
 import static com.torrent4j.dht.contants.DHTConstants.DHT_NODES;
@@ -38,18 +41,37 @@ public class DhtManager {
     private final RoutingTable<DhtNode> routingTable;
 
 
-    private volatile boolean running = true;
+    private volatile boolean running = false;
 
     /**
      * 发送线程池
      */
     private final ExecutorService sendThreadPool;
 
+    /**
+     * 发送线程池
+     */
+    private final ExecutorService storeThreadPool = Executors.newSingleThreadExecutor();
+    private final ExecutorService checkNodeThreadPool = Executors.newSingleThreadExecutor();
+
 
     /**
      * 任务管理器
      */
     private final TaskManager taskManager;
+    /**
+     * 检查node时间
+     */
+    private final static long CHECK_NODE_INTERVAL = 5 * 1000;
+
+    /**
+     * node节点检测时间
+     */
+    private final static long NODE_CHECK_TIME = 10 * 60 * 1000;
+    /**
+     * node节点死亡时间
+     */
+    private final static long NODE_DEAD_TIME = 12 * 60 * 1000;
 
 
     @Getter
@@ -72,6 +94,42 @@ public class DhtManager {
         this.sendThreadPool = Executors.newFixedThreadPool(4);
         this.localId = new NodeId(nodeId);
         this.routingTable = new RoutingTable<>(localId, 20);
+
+        storeThreadPool.submit(() -> {
+            while (true) {
+                Thread.sleep(30 * 1000);
+                if (!running) {
+                    continue;
+                }
+                storeDhtNodeCache();
+            }
+        });
+        checkNodeThreadPool.submit(() -> {
+            while (true) {
+                Thread.sleep(CHECK_NODE_INTERVAL);
+                if (!running) {
+                    continue;
+                }
+                checkNodeValid();
+            }
+        });
+    }
+
+    /**
+     * 检测node是否活跃
+     */
+    private void checkNodeValid() {
+        routingTable.getAllNode().forEach(node -> {
+            // 十分钟后未收到pong，则认为该节点已失效
+            long l = System.currentTimeMillis() - node.getLastSeen();
+            if (l > NODE_DEAD_TIME) {
+                log.info("节点 {} 已失效", node.getNodeId());
+                routingTable.removeNode(node.getNodeId());
+            } else if (l > NODE_CHECK_TIME) {
+                this.asyncPing(node.getIp(), node.getPort());
+            }
+        });
+
     }
 
     public LinkedBlockingQueue<PendingPeer> getFilePeersQueue(String fileInfoHash) {
@@ -81,19 +139,63 @@ public class DhtManager {
     /**
      * <pre>
      * 启动DHT节点
-     *  开始建立路由表(find_node)
-     *   获取的node加入路由表 => 异步调用ping =>  收到响应后继续find_node
+     *  1. 加载本地缓存路由表（若存在），并验证节点活性
+     *  2. 若无本地节点或有效节点过少，连接 bootstrap 节点
+     *  3. 发起 find_node（目标为自身 Node ID），递归扩展路由表
      * </pre>
      * <p>
      * <a href="https://www.bittorrent.org/beps/bep_0005.html">参考资料</a>
      */
     public void start() {
+        if (running) {
+            log.warn("DHT 节点已启动，无需重复调用");
+            return;
+        }
+
+        // 步骤 1：加载本地路由表（核心优化1：加载后必须验证活性）
+        List<DhtNode> localDhtNode = this.loadLocalDhtNode();
+        localDhtNode.forEach(node -> {
+            // 异步ping ，接收到pong后自动加入路由表
+            asyncPing(node.getIp(), node.getPort());
+        });
+
         //建立路由表
-        //查找自身，初步建立路由表
         sendThreadPool.submit(() -> {
             this.startFindNode(getNodeId());
         });
+        running = true;
 
+    }
+
+    private List<DhtNode> loadLocalDhtNode() {
+        try {
+            File dhtRouteTableCache = taskManager.getTaskManagerConfig().getDhtRouteTableCache();
+
+            if (dhtRouteTableCache.exists()) {
+                try (FileInputStream fis = new FileInputStream(dhtRouteTableCache)) {
+
+                    byte[] bytes = fis.readAllBytes();
+                    BEncodeElement decode = BEncodeParser.decode(bytes);
+                    if (decode instanceof DictBEncodeElement dictBEncodeElement) {
+                        byte[] ids = BEncodeParser.getBytes(dictBEncodeElement, "id");
+                        NodeId nodeId = new NodeId(ids);
+                        log.info("正在获取本地dht路由表");
+                        byte[] nodes = BEncodeParser.getBytes(dictBEncodeElement, "nodes");
+                        this.onFoundNodes(nodes);
+                        byte[] nodes6 = BEncodeParser.getBytes(dictBEncodeElement, "nodes6");
+                        this.onFoundNodes6(nodes6);
+                    }
+
+                }
+
+                return new ArrayList<>();
+            } else {
+                return new ArrayList<>();
+            }
+        } catch (Exception e) {
+            log.error("loadLocalDhtNode error", e);
+            throw new RuntimeException(e);
+        }
     }
 
 
@@ -115,9 +217,7 @@ public class DhtManager {
     public void queryPeers(String infoHashHex) {
 
         NodeId target = new NodeId(ByteUtils.hex2Bytes(infoHashHex));
-        //已查询过的node
-        List<String> alreadyQueryNode = new ArrayList<>();
-        List<DhtNode> closestNodes = this.routingTable.findClosestNodes(target, 10);
+        List<DhtNode> closestNodes = this.routingTable.findClosestNodes(target, 20);
 
         for (DhtNode closestNode : closestNodes) {
             if (!closestNode.canRequest()) {
@@ -180,15 +280,46 @@ public class DhtManager {
     /**
      * 存储键值对到DHT网络
      *
-     * @param key       键 (16进制字符串)
-     * @param value     值 (字符串)
-     * @param isMutable 是否可变数据
      * @return 存储成功返回true
      */
 
-    public boolean store(String key, String value, boolean isMutable) {
-        //TODO
-        return false;
+    public boolean storeDhtNodeCache() {
+        Map<String, Object> map = new HashMap<>();
+        map.put("id", getNodeId());
+        ByteArrayOutputStream buf = new ByteArrayOutputStream();
+        List<DhtNode> dhtNodeList = routingTable.getAllNode();
+        dhtNodeList.stream().filter(DhtNode::isIpv4)
+                .forEach(node -> {
+                    buf.writeBytes(node.toNodeData());
+                });
+        byte[] byteArray4 = buf.toByteArray();
+        if (byteArray4.length > 0) {
+            map.put("nodes", byteArray4);
+        }
+        ByteArrayOutputStream buf6 = new ByteArrayOutputStream();
+        dhtNodeList.stream().filter(DhtNode::isIpv6).forEach(node -> {
+            buf6.writeBytes(node.toNodeData());
+        });
+        byte[] byteArray = buf6.toByteArray();
+        if (byteArray.length > 0) {
+            map.put("nodes6", buf6.toByteArray());
+        }
+
+        byte[] encode = BEncodeParser.encode(map);
+
+        File dhtRouteTableCache = taskManager.getTaskManagerConfig().getDhtRouteTableCache();
+        if (!dhtRouteTableCache.getAbsoluteFile().getParentFile().exists()) {
+            dhtRouteTableCache.getAbsoluteFile().getParentFile().mkdirs();
+        }
+
+        try (FileOutputStream outputStream = new FileOutputStream(dhtRouteTableCache);) {
+            outputStream.write(encode);
+            outputStream.flush();
+        } catch (Exception e) {
+            log.error("存储DHT节点失败: {}", e.getMessage());
+            return false;
+        }
+        return true;
     }
 
 
@@ -225,28 +356,15 @@ public class DhtManager {
                 String ip = parts[0];
                 String port = parts[1];
                 DatagramPacket packet = new DatagramPacket(byteBuf.copy(), new InetSocketAddress(ip, Integer.parseInt(port)));
-                log.info("发送查询节点请求: {}:{}", ip, port);
                 taskManager.getUdpServer().getChannel().writeAndFlush(packet);
-                log.info("发送查询节点ping: {}:{}", ip, port);
+                log.debug("发送查询节点ping: {}:{}", ip, port);
                 this.asyncPing(ip, Integer.parseInt(port));
-//                        .addListener(future -> {
-//                    if (!future.isSuccess()) {
-//                        log.error("startFindNode error is {}");
-//                    }
-//                    log.info("发送查询节点请求成功: {}", node);
-//                });
             } catch (Exception e) {
                 log.error("startFindNode error is {}", e.getMessage());
             }
         }
         byteBuf.release();
 
-    }
-
-
-    public void refreshRoutingTable() {
-
-        //TODO
     }
 
     /**
@@ -260,16 +378,6 @@ public class DhtManager {
         return this.routingTable.getBucketNodes(bucketIndex);
     }
 
-    public void updateConfig(DHTConfig config) {
-
-    }
-
-
-    public DHTConfig getConfig() {
-        return null;
-    }
-
-
     /**
      * 异步ping node 是否存活
      */
@@ -281,7 +389,7 @@ public class DhtManager {
                 byte[] findNodeQueryData = DhtMessageEncoder.buildPingQuery(transactionId, this.getNodeId());
 //                cache.put(ByteUtils.bytes2HexString(transactionId), findNodeQueryData);
                 ByteBuf byteBuf = Unpooled.wrappedBuffer(findNodeQueryData);
-                log.info("ping node: {}:{}", ip, port);
+                log.debug("ping node: {}:{}", ip, port);
                 try {
                     DatagramPacket packet = new DatagramPacket(byteBuf, new InetSocketAddress(ip, port));
                     taskManager.getUdpServer().getChannel().writeAndFlush(packet);
@@ -315,4 +423,58 @@ public class DhtManager {
     public DhtNode isContainDhtNode(NodeId nodeId) {
         return this.routingTable.isContainDhtNode(nodeId);
     }
+
+    public void onFoundNodes(byte[] nodes) {
+        if (nodes == null) {
+            return;
+        }
+        if (nodes.length % 26 > 0) {
+            log.error("nodes长度错误: {}", nodes.length);
+        }
+
+        for (int i = 0; i < nodes.length; i += 26) {
+            byte[] nodeData = new byte[26];
+            System.arraycopy(nodes, i, nodeData, 0, 26);
+            //前20字节为nodeid 后四字为ipv4 最后两个字节为端口号
+
+            NodeId nodeId = new NodeId(Arrays.copyOfRange(nodeData, 0, 20));
+//            log.info("found node: {}:{}", node.getIp(), node.getPort());
+            DhtNode node = this.isContainDhtNode(nodeId);
+            if (node == null) {
+                node = DhtNode.parse(nodeData);
+                //仅发送ping请求，不加入路由表
+                this.asyncPing(node.getIp(), node.getPort());
+            } else if (node.canRequest()) {
+                node.updateRequestTime();
+                this.asyncPing(node.getIp(), node.getPort());
+            }
+        }
+    }
+
+    public void onFoundNodes6(byte[] nodes6) {
+        if (nodes6 == null) {
+            return;
+        }
+        if (nodes6.length % 38 > 0) {
+            log.error("nodes6长度错误: {}", nodes6.length);
+        }
+        for (int i = 0; i < nodes6.length; i += 38) {
+            byte[] nodeData = new byte[38];
+            System.arraycopy(nodes6, i, nodeData, 0, 38);
+            //前20字节为nodeid 后四字为ipv4 最后两个字节为端口号
+            //添加到路由表中
+            NodeId nodeId = new NodeId(Arrays.copyOfRange(nodeData, 0, 20));
+            DhtNode dhtNode = this.isContainDhtNode(nodeId);
+            if (dhtNode == null) {
+                dhtNode = DhtNode.parse(nodeData);
+                //仅发送ping请求，不加入路由表
+                this.asyncPing(dhtNode.getIp(), dhtNode.getPort());
+            } else if (dhtNode.canRequest()) {
+                dhtNode.updateRequestTime();
+                this.asyncPing(dhtNode.getIp(), dhtNode.getPort());
+            }
+        }
+    }
+
+
 }

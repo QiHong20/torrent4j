@@ -81,7 +81,7 @@ public class DhtMessageHandler extends SimpleChannelInboundHandler<DhtReceivedMe
 
     /**
      * 处理响应<br>
-     *  <a href="https://www.bittorrent.org/beps/bep_0005.html">参考资料</a>
+     * <a href="https://www.bittorrent.org/beps/bep_0005.html">参考资料</a>
      *
      * @param message 消息
      * @param sender  发送者
@@ -183,28 +183,11 @@ public class DhtMessageHandler extends SimpleChannelInboundHandler<DhtReceivedMe
      * 处理find_nodes6的响应
      */
     private void onFindNodes6Response(DictBEncodeElement response) {
-        byte[] nodes = BEncodeParser.getBytes(response, "nodes6");
+        byte[] nodes6 = BEncodeParser.getBytes(response, "nodes6");
 
-        if (nodes.length % 38 > 0) {
-            log.error("nodes6长度错误: {}", nodes.length);
-        }
-        for (int i = 0; i < nodes.length; i += 38) {
-            byte[] nodeData = new byte[38];
-            System.arraycopy(nodes, i, nodeData, 0, 38);
-            //前20字节为nodeid 后四字为ipv4 最后两个字节为端口号
-            //添加到路由表中
-            NodeId nodeId = new NodeId(Arrays.copyOfRange(nodeData, 0, 20));
-            DhtNode dhtNode = dhtManager.isContainDhtNode(nodeId);
-            if (dhtNode == null) {
-                dhtNode = DhtNode.parse(nodeData);
-                //仅发送ping请求，不加入路由表
-                dhtManager.asyncPing(dhtNode.getIp(), dhtNode.getPort());
-            } else if (dhtNode.canRequest()) {
-                dhtNode.updateRequestTime();
-                dhtManager.asyncPing(dhtNode.getIp(), dhtNode.getPort());
-            }
-        }
+        dhtManager.onFoundNodes6(nodes6);
     }
+
 
     /**
      * 处理find_node的响应
@@ -213,30 +196,7 @@ public class DhtMessageHandler extends SimpleChannelInboundHandler<DhtReceivedMe
 
         byte[] nodes = BEncodeParser.getBytes(response, "nodes");
 
-        if (nodes == null) {
-            return;
-        }
-        if (nodes.length % 26 > 0) {
-            log.error("nodes长度错误: {}", nodes.length);
-        }
-
-        for (int i = 0; i < nodes.length; i += 26) {
-            byte[] nodeData = new byte[26];
-            System.arraycopy(nodes, i, nodeData, 0, 26);
-            //前20字节为nodeid 后四字为ipv4 最后两个字节为端口号
-
-            NodeId nodeId = new NodeId(Arrays.copyOfRange(nodeData, 0, 20));
-//            log.info("found node: {}:{}", node.getIp(), node.getPort());
-            DhtNode node = dhtManager.isContainDhtNode(nodeId);
-            if (node == null) {
-                node = DhtNode.parse(nodeData);
-                //仅发送ping请求，不加入路由表
-                dhtManager.asyncPing(node.getIp(), node.getPort());
-            } else if (node.canRequest()) {
-                node.updateRequestTime();
-                dhtManager.asyncPing(node.getIp(), node.getPort());
-            }
-        }
+        dhtManager.onFoundNodes(nodes);
     }
 
 
@@ -320,7 +280,7 @@ public class DhtMessageHandler extends SimpleChannelInboundHandler<DhtReceivedMe
     }
 
     private Map<String, Object> onFindNodeRequest(DictBEncodeElement message, InetSocketAddress sender) {
-        //当前正在查询的nodeid
+        //当前正在查询的 nodeid
         DictBEncodeElement a = BEncodeParser.getDict(message, "a");
         byte[] queryingNodeId = BEncodeParser.getBytes(a, "id");
         this.addNode(queryingNodeId, sender);

@@ -106,7 +106,6 @@ public class Peer {
     private PeerSession session;
 
 
-
     /**
      * 缓存请求数据
      */
@@ -428,10 +427,15 @@ public class Peer {
      */
     public void onDisconnect() {
         this.peerMessageEncryption = null;
+        try {
+            getTask().getTaskManager().getUdpServer().getUtpConnectionManager().removeUtpConnection(this.getIp(), this.getPort());
+        } catch (Exception e) {
+            log.error("removeUtpConnection error ", e);
+        }
         log.info("peer:{}断开连接", getIp());
         if (this.getMetadataInfo() != null) {
             for (int i = 0; i < this.pieceManager.getMetadataInfo().getPieceCount(); i++) {
-                if (this.havePiece(i) || (this.session != null && this.session.fastExtendedInfo.getHaveAll())) {
+                if (this.havePiece(i) || this.haveAll()) {
                     this.pieceManager.onPieceNotExist(i);
                 }
             }
@@ -440,7 +444,20 @@ public class Peer {
 
     }
 
+    public boolean haveAll() {
+        if (session == null) {
+            return false;
+        }
+        if (session.fastExtendedInfo == null) {
+            return false;
+        }
+        return this.session.fastExtendedInfo.getHaveAll();
+    }
+
     public boolean havePiece(int index) {
+        if (this.session == null) {
+            return false;
+        }
         if (this.session.fastExtendedInfo.getHaveAll()) {
             return true;
         }
@@ -637,11 +654,12 @@ public class Peer {
         if (session.getChannel() instanceof SocketChannel) {
             session.getChannel().close();
         } else if (session.getChannel() instanceof DatagramChannel) {
-            //
+            //TODO 发送断开连接标志（utp发送fin
+            log.info("utp close");
+
         }
-        //TODO 发送断开连接标志（utp发送fin
-        this.session = null;
         this.onDisconnect();
+        this.session = null;
     }
 
 
