@@ -52,7 +52,7 @@ public class PendingPeer {
     }
 
     public String toString() {
-        return String.format("pendingPeer %s:%s,infoHash:%s", getIp(), getPort(), ByteUtils.bytes2HexString(fileNodeId));
+        return String.format("pendingPeer role is %s %s:%s,infoHash:%s", getRole(), getIp(), getPort(), fileNodeId != null ? ByteUtils.bytes2HexString(fileNodeId) : "");
     }
 
 
