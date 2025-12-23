@@ -8,7 +8,7 @@ import org.junit.jupiter.api.Test;
 @Slf4j
 public class FetchMagnetTests {
     @Test
-    public void startWithMagnet() throws InterruptedException {
+    public void fetchMagnet() throws InterruptedException {
         TaskManager taskManager = new TaskManager(33331);
 //        taskManager.setWriteLimit(1024 * 1024);
         //设置下载协议
