@@ -26,7 +26,7 @@ public class PendingPeer {
     private final byte[] portBytes;
 
     @Getter
-    private final ConnectionRole connectionRole;
+    private final ConnectionRole role;
 
 
     /**
@@ -55,20 +55,20 @@ public class PendingPeer {
     }
 
 
-    public PendingPeer(ConnectionRole connectionRole, byte[] fileNodeId, byte[] ipBytes, byte[] portBytes) {
+    public PendingPeer(ConnectionRole role, byte[] fileNodeId, byte[] ipBytes, byte[] portBytes) {
         this.ipBytes = ipBytes;
         this.portBytes = portBytes;
         this.fileNodeId = fileNodeId;
-        this.connectionRole = connectionRole;
+        this.role = role;
     }
 
-    public PendingPeer(ConnectionRole connectionRole, String ip, int port) {
-        this(connectionRole, null, ip, port);
+    public PendingPeer(ConnectionRole role, String ip, int port) {
+        this(role, null, ip, port);
     }
 
 
-    public PendingPeer(ConnectionRole connectionRole, byte[] fileNodeId, String ip, int port) {
-        this(connectionRole, fileNodeId, NetUtils.parseIpToBytes(ip), NetUtils.parsePortToBytes(port));
+    public PendingPeer(ConnectionRole role, byte[] fileNodeId, String ip, int port) {
+        this(role, fileNodeId, NetUtils.parseIpToBytes(ip), NetUtils.parsePortToBytes(port));
     }
 
 

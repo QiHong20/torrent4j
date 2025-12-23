@@ -396,9 +396,9 @@ public class TaskManager {
                 //公钥交换完成，处理 pakcet4
                 case PUBLIC_KEY_EXCHANGED -> {
                     // 收到对方握手消息，握手结束
-                    if (pendingPeer.getConnectionRole() == ConnectionRole.CLIENT) {
+                    if (pendingPeer.getRole() == ConnectionRole.CLIENT) {
                         pendingPeer.getPeerMessageEncryption().onPacket4(buf);
-                    } else if (pendingPeer.getConnectionRole() == ConnectionRole.SERVER) {
+                    } else if (pendingPeer.getRole() == ConnectionRole.SERVER) {
                         byte[] handshakeBytes = pendingPeer.getPeerMessageEncryption().onPacket3(channel, buf, this.getTaskInfoHashList(), pendingPeer, getDhtManager().getNodeId());
                         if (handshakeBytes != null) {
                             return onHandshakeMessage(channel, ip, port, Unpooled.wrappedBuffer(handshakeBytes));
@@ -469,7 +469,7 @@ public class TaskManager {
 
         Peer peer = null;
 
-        if (pendingPeer == null || pendingPeer.getConnectionRole() == ConnectionRole.SERVER) {
+        if (pendingPeer == null || pendingPeer.getRole() == ConnectionRole.SERVER) {
             //TODO encryption相关逻辑,如果是加密握手，则先生成pendingPeer，并且返回握手消息
 
             peer = task.getPeer(ip, port);
