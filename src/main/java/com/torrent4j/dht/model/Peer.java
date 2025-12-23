@@ -106,6 +106,7 @@ public class Peer {
     private PeerSession session;
 
 
+
     /**
      * 缓存请求数据
      */
@@ -409,6 +410,7 @@ public class Peer {
     /**
      * 标记该节点那个个piece已经完成（可以下载）
      * haveAll 和bitField 应该只累计一次
+     *
      * @param pieceIndex pieceIndex
      */
     public void markPieceAvailable(int pieceIndex) {
@@ -435,6 +437,7 @@ public class Peer {
             }
         }
         this.emitEvent(new PeerDisconnectedEvent(this, getTask()));
+
     }
 
     public boolean havePiece(int index) {

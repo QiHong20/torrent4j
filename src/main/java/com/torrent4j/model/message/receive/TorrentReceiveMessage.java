@@ -27,6 +27,7 @@ public abstract class TorrentReceiveMessage {
     @Getter
     private final byte[] originalPayload;
 
+
     public TorrentReceiveMessage(Peer peer, PeerMessageTypeEnum type, byte[] payload) {
         this.peer = peer;
         this.type = type;

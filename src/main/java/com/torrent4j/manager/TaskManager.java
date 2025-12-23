@@ -6,6 +6,7 @@ import com.torrent4j.dht.model.PeerMessageEncryption;
 import com.torrent4j.dht.model.PeerSessionManager;
 import com.torrent4j.dht.model.PendingPeer;
 import com.torrent4j.enums.ConnectionMode;
+import com.torrent4j.enums.ConnectionRole;
 import com.torrent4j.enums.EncryptionMode;
 import com.torrent4j.manager.event.EventData;
 import com.torrent4j.manager.event.TaskManagerListener;
@@ -368,7 +369,7 @@ public class TaskManager {
     public Peer onMessage(Channel channel, String ip, int port, ByteBuf buf) {
         PendingPeer pendingPeer = getPendingPeer(ip, port);
         if (pendingPeer == null) {
-            pendingPeer = new PendingPeer(PendingPeer.Role.SERVER, ip, port);
+            pendingPeer = new PendingPeer(ConnectionRole.SERVER, ip, port);
             this.addPendingPeer(pendingPeer);
             if (getEncryptionMode() != EncryptionMode.NOT_ENCRYPTION) {
                 pendingPeer.initEncryption();
@@ -395,9 +396,9 @@ public class TaskManager {
                 //公钥交换完成，处理 pakcet4
                 case PUBLIC_KEY_EXCHANGED -> {
                     // 收到对方握手消息，握手结束
-                    if (pendingPeer.getRole() == PendingPeer.Role.CLIENT) {
+                    if (pendingPeer.getConnectionRole() == ConnectionRole.CLIENT) {
                         pendingPeer.getPeerMessageEncryption().onPacket4(buf);
-                    } else if (pendingPeer.getRole() == PendingPeer.Role.SERVER) {
+                    } else if (pendingPeer.getConnectionRole() == ConnectionRole.SERVER) {
                         byte[] handshakeBytes = pendingPeer.getPeerMessageEncryption().onPacket3(channel, buf, this.getTaskInfoHashList(), pendingPeer, getDhtManager().getNodeId());
                         if (handshakeBytes != null) {
                             return onHandshakeMessage(channel, ip, port, Unpooled.wrappedBuffer(handshakeBytes));
@@ -468,7 +469,7 @@ public class TaskManager {
 
         Peer peer = null;
 
-        if (pendingPeer == null || pendingPeer.getRole() == PendingPeer.Role.SERVER) {
+        if (pendingPeer == null || pendingPeer.getConnectionRole() == ConnectionRole.SERVER) {
             //TODO encryption相关逻辑,如果是加密握手，则先生成pendingPeer，并且返回握手消息
 
             peer = task.getPeer(ip, port);

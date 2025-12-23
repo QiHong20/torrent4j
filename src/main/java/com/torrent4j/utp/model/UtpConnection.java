@@ -1,6 +1,7 @@
 package com.torrent4j.utp.model;
 
 import com.torrent4j.dht.model.PendingPeer;
+import com.torrent4j.enums.ConnectionRole;
 import com.torrent4j.manager.TaskManager;
 import com.torrent4j.server.message.UtpMessage;
 import io.netty.buffer.ByteBuf;
@@ -32,14 +33,18 @@ public class UtpConnection {
     /**
      * ip
      */
+
     private final String ip;
     /**
      * 端口
      */
     private final int port;
 
+    @Getter
     private volatile State state = State.CONNECTING;
 
+    @Getter
+    private final ConnectionRole role;
 
     /**
      * 下一个序列号
@@ -94,7 +99,8 @@ public class UtpConnection {
 
     // 数据重组缓存（如果业务数据被 UTP 分片，需缓存分片数据）
     // 简化版：假设业务数据不分片，直接透传；如需分片重组，可扩展为 Map<Short, ByteBuf> 缓存分片
-    public UtpConnection(short connectionId, String ip, int port, TaskManager taskManager) {
+    public UtpConnection(ConnectionRole role, short connectionId, String ip, int port, TaskManager taskManager) {
+        this.role = role;
         this.connectionId = connectionId;
         this.ip = ip;
         this.port = port;
@@ -218,6 +224,7 @@ public class UtpConnection {
                 case ST_FIN -> {
                     utpBtFrameMessageDispatcher.closeConnection();
                     isFinished = true;
+                    taskManager.getUdpServer().getUtpConnectionManager().removeUtpConnection(this.ip, this.port);
                 }
                 //数据帧
                 case ST_DATA -> {

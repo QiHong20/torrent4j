@@ -1,6 +1,7 @@
 package com.torrent4j.dht.model;
 
 import com.torrent4j.enums.ConnectionMode;
+import com.torrent4j.enums.ConnectionRole;
 import com.torrent4j.utils.ByteUtils;
 import com.torrent4j.utils.NetUtils;
 import lombok.Getter;
@@ -25,13 +26,8 @@ public class PendingPeer {
     private final byte[] portBytes;
 
     @Getter
-    private final Role role;
+    private final ConnectionRole connectionRole;
 
-
-    public enum Role {
-        CLIENT,
-        SERVER,
-    }
 
     /**
      * 连接的模式<br>
@@ -59,20 +55,20 @@ public class PendingPeer {
     }
 
 
-    public PendingPeer(Role role, byte[] fileNodeId, byte[] ipBytes, byte[] portBytes) {
+    public PendingPeer(ConnectionRole connectionRole, byte[] fileNodeId, byte[] ipBytes, byte[] portBytes) {
         this.ipBytes = ipBytes;
         this.portBytes = portBytes;
         this.fileNodeId = fileNodeId;
-        this.role = role;
+        this.connectionRole = connectionRole;
     }
 
-    public PendingPeer(Role role, String ip, int port) {
-        this(role, null, ip, port);
+    public PendingPeer(ConnectionRole connectionRole, String ip, int port) {
+        this(connectionRole, null, ip, port);
     }
 
 
-    public PendingPeer(Role role, byte[] fileNodeId, String ip, int port) {
-        this(role, fileNodeId, NetUtils.parseIpToBytes(ip), NetUtils.parsePortToBytes(port));
+    public PendingPeer(ConnectionRole connectionRole, byte[] fileNodeId, String ip, int port) {
+        this(connectionRole, fileNodeId, NetUtils.parseIpToBytes(ip), NetUtils.parsePortToBytes(port));
     }
 
 
@@ -95,9 +91,9 @@ public class PendingPeer {
     public static PendingPeer parse(byte[] nodeData, byte[] infoHashBytes) {
         //ipv4
         if (nodeData.length <= 6) {
-            return new PendingPeer(Role.CLIENT, infoHashBytes, Arrays.copyOfRange(nodeData, 0, 4), Arrays.copyOfRange(nodeData, 4, 6));
+            return new PendingPeer(ConnectionRole.CLIENT, infoHashBytes, Arrays.copyOfRange(nodeData, 0, 4), Arrays.copyOfRange(nodeData, 4, 6));
         } else {
-            return new PendingPeer(Role.CLIENT, infoHashBytes, Arrays.copyOfRange(nodeData, 0, 16), Arrays.copyOfRange(nodeData, 16, 18));
+            return new PendingPeer(ConnectionRole.CLIENT, infoHashBytes, Arrays.copyOfRange(nodeData, 0, 16), Arrays.copyOfRange(nodeData, 16, 18));
 
         }
     }

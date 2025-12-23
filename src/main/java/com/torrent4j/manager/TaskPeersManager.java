@@ -108,7 +108,6 @@ public class TaskPeersManager {
                 //已经是tcp_utp 则终止尝试
                 if (pendingPeer.getConnectionMode() == ConnectionMode.UTP_TCP) {
                     getTaskManager().removePendingPeer(pendingPeer);
-                    return;
                 }
                 //已经是utp 则尝试tcp
                 else if (pendingPeer.getConnectionMode() == ConnectionMode.UTP) {

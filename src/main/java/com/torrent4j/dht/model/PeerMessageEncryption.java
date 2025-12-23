@@ -12,7 +12,6 @@ import io.netty.buffer.Unpooled;
 import io.netty.channel.Channel;
 import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
-import org.apache.commons.codec.binary.Hex;
 
 import java.math.BigInteger;
 import java.util.Arrays;
@@ -141,19 +140,19 @@ public class PeerMessageEncryption {
 
         try {
             // ==================== 1. 构建验证段（40 字节明文，Server 用于验证 S 和 SKEY）====================
-            log.debug("Building Packet 3 verify segment (40 bytes plaintext)");
+//            log.debug("Building Packet 3 verify segment (40 bytes plaintext)");
 
             // 1.1 前 20 字节：HASH("req1" + S) → 用于 Server 验证共享密钥 S 一致性
             byte[] req1Hash = MsePeConstants.sha1(MsePeConstants.REQ1, this.SBytes);
-            log.debug("生成 req1Hash (HASH(\"req1\" + S)): {}", Hex.encodeHexString(req1Hash));
+//            log.debug("生成 req1Hash (HASH(\"req1\" + S)): {}", Hex.encodeHexString(req1Hash));
 
             // 1.2 后 20 字节：HASH("req2" + SKEY) XOR HASH("req3" + S) → 用于 Server 验证 SKEY（infoHash）
             byte[] req2Hash = MsePeConstants.sha1(MsePeConstants.REQ2, this.SKEY); // SKEY = infoHash（20 字节）
-            log.debug("生成 req2Hash (HASH(\"req2\" + SKEY)  {}", Hex.encodeHexString(req2Hash));
-            log.info("执行HASH(\"req3\" + S))");
+//            log.debug("生成 req2Hash (HASH(\"req2\" + SKEY)  {}", Hex.encodeHexString(req2Hash));
+//            log.info("执行HASH(\"req3\" + S))");
             byte[] req3Hash = MsePeConstants.sha1(MsePeConstants.REQ3, this.SBytes);
             byte[] req2XorReq3 = ByteUtils.xor(req2Hash, req3Hash); // 异或运算
-            log.debug("生成 req2Hash XOR req3Hash: {}", Hex.encodeHexString(req2XorReq3));
+//            log.debug("生成 req2Hash XOR req3Hash: {}", Hex.encodeHexString(req2XorReq3));
 
             // 验证段组装（40 字节 = req1Hash + req2XorReq3）
             ByteBuf verifySegment = Unpooled.buffer(40);
@@ -161,13 +160,13 @@ public class PeerMessageEncryption {
             verifySegment.writeBytes(req2XorReq3);
 
             // ==================== 2. 构建加密段明文（未加密前的原始内容）====================
-            log.debug("构建加密段明文（未加密前的原始内容");
+//            log.debug("构建加密段明文（未加密前的原始内容");
 
             ByteBuf encryptPlainSegment = Unpooled.buffer();
             // 2.1 VC：8 字节全 0 → 用于 Server 验证 RC4 密钥流一致性
             encryptPlainSegment.writeBytes(MsePeConstants.VC);
 //            log.debug("Added VC (8 bytes 0x00) to encrypted segment");
-            log.debug("添加 VC (8 bytes 0x00) to encrypted segment");
+//            log.debug("添加 VC (8 bytes 0x00) to encrypted segment");
 
             // 2.2 crypto_provide：4 字节大端整数 → 告知 Server Client 支持的加密模式
             // 这里同时支持 RC4（0x02）和明文（0x01），按协议用 bit 标识
@@ -175,13 +174,13 @@ public class PeerMessageEncryption {
 //            int cryptoProvide = MsePeConstants.CRYPTO_PLAINTEXT;
 //            int cryptoProvide = MsePeConstants.CRYPTO_RC4 ;
             encryptPlainSegment.writeInt(cryptoProvide);
-            log.debug("添加 crypto_provide (support RC4 + Plaintext): 0x{}", Integer.toHexString(cryptoProvide));
+//            log.debug("添加 crypto_provide (support RC4 + Plaintext): 0x{}", Integer.toHexString(cryptoProvide));
 
             // 2.3 len(PadC)：2 字节大端整数 + PadC：0~512 字节填充（协议推荐全 0，用于扩展）
             byte[] padC = MsePeConstants.generatePadData(); // 生成随机长度填充（0~512 字节）
             encryptPlainSegment.writeShort(padC.length);
             encryptPlainSegment.writeBytes(padC);
-            log.debug("添加 PadC (length: {}, all 0x00): {}", padC.length, Hex.encodeHexString(padC));
+//            log.debug("添加 PadC (length: {}, all 0x00): {}", padC.length, Hex.encodeHexString(padC));
 
             // 2.4 len(IA)：2 字节大端整数 + IA：初始数据（可内嵌 BT 标准握手消息，减少交互）
             ByteBuf handshakeMessage = PeerMessageEncode.createHandshakeMessage(SKEY, peerId);
@@ -191,43 +190,43 @@ public class PeerMessageEncryption {
             encryptPlainSegment.writeShort(ia.length);
             //IA
             encryptPlainSegment.writeBytes(ia);
-            log.debug("Added IA (initial data, length: {}): {}", ia.length, Hex.encodeHexString(ia));
+//            log.debug("Added IA (initial data, length: {}): {}", ia.length, Hex.encodeHexString(ia));
 
             // ==================== 3. RC4 加密加密段（使用 Client 出站密钥流）====================
-            log.debug("Encrypting Packet 3 encrypted segment with RC4");
+//            log.debug("Encrypting Packet 3 encrypted segment with RC4");
 
             // 3.1 派生 RC4 密钥（协议要求：outboundKey = HASH("keyA" + S + SKEY)）
             byte[] outboundKey = MsePeConstants.deriveRc4Key(true, this.SBytes, this.SKEY);
-            log.debug("Derived RC4 outbound key (HASH(\"keyA\" + S + SKEY)): {}", Hex.encodeHexString(outboundKey));
+//            log.debug("Derived RC4 outbound key (HASH(\"keyA\" + S + SKEY)): {}", Hex.encodeHexString(outboundKey));
 
             // 3.2 初始化 RC4 加密器（自动丢弃前 1024 字节，符合协议安全要求）
             this.outboundCipher = new Rc4Cipher(outboundKey);
             // 3.3 初始化入站 RC4 加密器（用于解密 Server 回复的 Packet 4）
             byte[] inboundKey = MsePeConstants.deriveRc4Key(false, this.SBytes, this.SKEY);
-            log.debug("Derived RC4 inbound key (HASH(\"keyB\" + S + SKEY)): {}", Hex.encodeHexString(inboundKey));
+//            log.debug("Derived RC4 inbound key (HASH(\"keyB\" + S + SKEY)): {}", Hex.encodeHexString(inboundKey));
             this.inboundCipher = new Rc4Cipher(inboundKey);
 
             // 3.4 加密加密段明文
             byte[] encryptPlainData = new byte[encryptPlainSegment.readableBytes()];
             encryptPlainSegment.readBytes(encryptPlainData);
             byte[] encryptedData = this.outboundCipher.encrypt(encryptPlainData);
-            log.debug("Encrypted segment length: {} (plaintext: {} → encrypted: {})",
-                    encryptedData.length, encryptPlainData.length, encryptedData.length);
+//            log.debug("Encrypted segment length: {} (plaintext: {} → encrypted: {})",
+//                    encryptedData.length, encryptPlainData.length, encryptedData.length);
 
             // ==================== 4. 组装 Packet 3 并发送（验证段 + 加密段）====================
             ByteBuf packet3 = Unpooled.buffer();
             packet3.writeBytes(ByteUtils.byteBuf2Bytes(verifySegment)); // 验证段（40 字节明文）
             packet3.writeBytes(encryptedData); // 加密段（RC4 加密后）
-            log.debug("Packet 3 assembled (total length: {} = 40 (verify) + {} (encrypted))",
-                    packet3.readableBytes(), encryptedData.length);
+//            log.debug("Packet 3 assembled (total length: {} = 40 (verify) + {} (encrypted))",
+//                    packet3.readableBytes(), encryptedData.length);
 
-            log.debug("Packet 3 length: {}", packet3.readableBytes());
-            log.debug("Packet 3: {}", Hex.encodeHexString(ByteUtils.copyByteBuf2Bytes(packet3)));
+//            log.debug("Packet 3 length: {}", packet3.readableBytes());
+//            log.debug("Packet 3: {}", Hex.encodeHexString(ByteUtils.copyByteBuf2Bytes(packet3)));
             // 发送 Packet 3
             MseHandshakeMessage mseHandshakeMessagePacket3 = new MseHandshakeMessage(packet3, peerId, pendingPeer);
 
             channel.writeAndFlush(mseHandshakeMessagePacket3);
-            log.info("Client sent MSE/PE Packet 3 (encryption negotiation)");
+//            log.info("Client 发送 MSE/PE Packet 3");
 
             // ==================== 5. 释放缓冲区（避免内存泄漏）====================
             verifySegment.release();
@@ -338,7 +337,7 @@ public class PeerMessageEncryption {
             }
             // 5. 计算 Diffie-Hellman 共享密钥 S → 协议步骤：computes S = pow(Yb, Xa) mod P
             this.S = MsePeConstants.calculateSharedSecret(Xa, serverPublicKey);
-            log.debug("计算 Diffie-Hellman 共享密钥 S");
+//            log.debug("计算 Diffie-Hellman 共享密钥 S");
 
             // 6. 安全丢弃私钥 Xa → 协议步骤：Xa is then securely discarded（置为 null 让 GC 回收，避免内存残留）
             this.Xa = null;
@@ -347,7 +346,7 @@ public class PeerMessageEncryption {
             //客户端从数据包2的前96个字节中提取Yb，并计算迪菲-赫尔曼共享密钥：S = pow(Yb, Xa) mod P。然后，Xa被安全丢弃。
 //            this.sharedSecretBytes = MsePeConstants.toFixedLengthBytes(S, 96);
             this.SBytes = BigIntegers.encodeUnsigned(S, 96);
-            log.debug("共享密钥 S 编码为96位:{}", ByteUtils.bytes2HexString(SBytes));
+//            log.debug("共享密钥 S 编码为96位:{}", ByteUtils.bytes2HexString(SBytes));
 
             // 8. 读取并丢弃 Packet 2 中的填充数据（仅同步通道，无实际意义）
             int padLength = dataLen - 96;
@@ -355,7 +354,7 @@ public class PeerMessageEncryption {
 //                String s = ByteUtils.bytes2HexString(ByteUtils.byteBuf2Bytes(data));
 //                log.debug("Packet 2 pad data: {}", s);
                 data.skipBytes(padLength);
-                log.debug("Discarded Packet 2 pad data (length: {})", padLength);
+//                log.debug("Discarded Packet 2 pad data (length: {})", padLength);
             }
 
             // 9. 发送 Packet 3（触发加密器初始化 + 加密协商）
@@ -487,7 +486,7 @@ public class PeerMessageEncryption {
             throw new RuntimeException("解密异常");
         }
 
-        log.debug("收到加密方式为:{}", selectedCryptoMode == 0x01 ? "明文" : "密文");
+        log.debug("mse 握手完成，收到加密方式为:{}", selectedCryptoMode == 0x01 ? "明文" : "密文");
 
         // 4. 处理 PadD（仅同步密钥流，丢弃内容）
         int padDLength = decryptedBuf.readShort();
@@ -496,7 +495,7 @@ public class PeerMessageEncryption {
             data.readBytes(padding);
             //读取pad并且解密
             inboundCipher.encrypt(padding);
-            log.info("padding data is {}", ByteUtils.bytes2HexString(padding));
+//            log.info("padding data is {}", ByteUtils.bytes2HexString(padding));
         }
         state = MseHandshakeState.HANDSHAKE_COMPLETED;
     }

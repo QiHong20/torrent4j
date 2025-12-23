@@ -2,13 +2,17 @@ package com.torrent4j.utp.manager;
 
 import com.torrent4j.dht.model.PendingPeer;
 import com.torrent4j.enums.ConnectionMode;
+import com.torrent4j.enums.ConnectionRole;
 import com.torrent4j.manager.TaskManager;
+import com.torrent4j.server.message.UtpMessage;
 import com.torrent4j.utils.NetUtils;
 import com.torrent4j.utp.model.UtpConnection;
+import com.torrent4j.utp.model.UtpPacket;
 import lombok.extern.slf4j.Slf4j;
 
 import java.security.MessageDigest;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Random;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
@@ -45,25 +49,12 @@ public class UtpConnectionManager {
         });
     }
 
-    /**
-     * 生成connectionId
-     *
-     * @param ip
-     * @param port
-     * @return
-     */
-    private UtpConnection getNewUtpConnection(String ip, Integer port) {
-        Short connectionId = getFixConnectionId(ip, port);
-        UtpConnection utpConnection = new UtpConnection(connectionId, ip, port, taskManager);
-        activeConnections.put(connectId(ip, port), utpConnection);
-        return utpConnection;
-    }
 
     /**
      * 通过外部传入connectionId
      */
-    private UtpConnection getNewUtpConnection(Short connectionId, String ip, Integer port) {
-        UtpConnection utpConnection = new UtpConnection(connectionId, ip, port, taskManager);
+    private UtpConnection getNewUtpConnection(ConnectionRole role, Short connectionId, String ip, Integer port) {
+        UtpConnection utpConnection = new UtpConnection(role, connectionId, ip, port, taskManager);
         activeConnections.put(connectId(ip, port), utpConnection);
         return utpConnection;
     }
@@ -72,19 +63,8 @@ public class UtpConnectionManager {
         return ip + ":" + port;
     }
 
-    /**
-     * 针对ip和port固定连接id
-     */
-    private Short getFixConnectionId(String remoteIp, int remotePort) {
-
-        byte[] data = new byte[2];
-        long seed = ipPortToSeed(remoteIp, remotePort);
-
-
-        Random random = new Random(seed);
-        random.nextBytes(data);
-        return (short) (data[0] << 8 | data[1] & 0xFF);
-
+    public void removeUtpConnection(String ip, int port) {
+        this.activeConnections.remove(connectId(ip, port));
     }
 
     /**
@@ -113,32 +93,115 @@ public class UtpConnectionManager {
     /**
      * 一般是发送端调用
      */
-    public UtpConnection getClientUtpConnectionOrGenerate(String ip, int port, PendingPeer pendingPeer) {
-        UtpConnection utpConnection = activeConnections.get(connectId(ip, port));
-        if (utpConnection == null) {
-            //判断是否支持utp
-            if (taskManager.getConnectionMode() == ConnectionMode.TCP) {
-                throw new RuntimeException("不支持utp");
-            }
-            utpConnection = getNewUtpConnection(ip, port);
+    public UtpConnection generateClientUtpConnection(String ip, int port, PendingPeer pendingPeer) {
+        if (taskManager.getConnectionMode() == ConnectionMode.TCP) {
+            throw new RuntimeException("不支持utp");
         }
-        utpConnection.setPendingPeer(pendingPeer);
-        return utpConnection;
+        //清除旧的utp连接
+        String utpConnectionKey = connectId(ip, port);
+        activeConnections.remove(utpConnectionKey);
+        UtpConnection newUtpConnection = getNewUtpConnection(ConnectionRole.CLIENT, (short) new Random().nextInt(65535), ip, port);
+        activeConnections.put(utpConnectionKey, newUtpConnection);
+        newUtpConnection.setPendingPeer(pendingPeer);
+        return newUtpConnection;
+    }
+
+    /**
+     * 创建被连接的utp连接
+     */
+    public UtpConnection generateServerUtpConnection(Short connectionId, String ip, int port) {
+        //判断是否支持utp
+        if (taskManager.getConnectionMode() == ConnectionMode.TCP) {
+            throw new RuntimeException("不支持utp");
+        }
+        //清除旧的utp连接
+        activeConnections.remove(connectId(ip, port));
+
+        UtpConnection newUtpConnection = getNewUtpConnection(ConnectionRole.SERVER, connectionId, ip, port);
+        activeConnections.put(connectId(ip, port), newUtpConnection);
+        return newUtpConnection;
     }
 
     /**
      * 接收端调用
      */
-    public UtpConnection getServerUtpConnectionOrGenerate(Short connectionId, String ip, int port) {
-        UtpConnection utpConnection = activeConnections.get(connectId(ip, port));
-        if (utpConnection == null) {
-            //判断是否支持utp
-            if (taskManager.getConnectionMode() == ConnectionMode.TCP) {
-                throw new RuntimeException("不支持utp");
+    public UtpConnection getUtpConnection(String ip, int port) {
+        return activeConnections.get(connectId(ip, port));
+
+    }
+
+    /**
+     * utp 连接管理器接受消息后分发给utpConnection,此处拦截syn，创建utpConnection
+     *
+     * @param msg
+     */
+    public void onMessage(UtpMessage msg) {
+
+        UtpPacket packet = msg.getPacket();
+        String ip = msg.getSender().getAddress().getHostAddress();
+        int port = msg.getSender().getPort();
+        //初始化
+        switch (packet.getType()) {
+            case ST_SYN -> {
+                //收到新的st_syn连接请求，删除本地旧的utpConnection
+                UtpConnection utpConnection = taskManager
+                        .getUdpServer()
+                        .getUtpConnectionManager()
+                        .generateServerUtpConnection(packet.getConnectionId(), ip, port);
+                utpConnection.onMessage(msg);
+            }
+            default -> {
+                UtpConnection utpConnection = taskManager
+                        .getUdpServer()
+                        .getUtpConnectionManager()
+                        .getUtpConnection(ip, port);
+
+                //残留在网络中的数据，忽略
+                if (utpConnection == null) {
+                    return;
+                }
+                if (!validMessage(utpConnection, packet)) {
+                    log.warn("残留utp数据，忽略，当前ip:{},port:{},当前的state:{},当前connectionId:{},收到的connectionId:{}", ip, port, utpConnection.getState(), utpConnection.getConnectionId(), packet.getConnectionId());
+                    return;
+                }
+                utpConnection.onMessage(msg);
             }
 
-            return getNewUtpConnection(connectionId, ip, port);
+
         }
-        return utpConnection;
     }
+
+    private boolean validMessage(UtpConnection utpConnection, UtpPacket packet) {
+        if (utpConnection.getRole() == ConnectionRole.CLIENT) {
+            switch (utpConnection.getState()) {
+
+                case CS_CONNECTED, CS_SYN_SENT -> {
+                    return Objects.equals((short) (utpConnection.getConnectionId() - 1), packet.getConnectionId());
+                }
+                case CONNECTING -> {
+                    return Objects.equals(utpConnection.getConnectionId(), packet.getConnectionId());
+                }
+
+            }
+
+        } else {
+            //SERVER
+
+            switch (utpConnection.getState()) {
+
+                case CS_CONNECTED -> {
+                    return Objects.equals(utpConnection.getConnectionId(), (short) (packet.getConnectionId() - 1));
+                }
+                case CONNECTING -> {
+                    return Objects.equals(utpConnection.getConnectionId(), packet.getConnectionId());
+                }
+
+            }
+        }
+        throw new RuntimeException("未知的情况");
+
+
+    }
+
+
 }

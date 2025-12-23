@@ -6,6 +6,7 @@ import com.torrent4j.model.message.receive.TorrentReceiveMessage;
 import com.torrent4j.utils.ByteUtils;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
+import lombok.Getter;
 import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
 
@@ -29,6 +30,7 @@ public class UtpBtFrameMessageDispatcher {
     //缓存下消息长度。Rc4解密是按照顺序的。只能读一次
     private Integer length;
 
+    @Getter
     private final UtpConnection utpConnection;
 
     public UtpBtFrameMessageDispatcher(TaskManager taskManager, String ip, int port, UtpConnection utpConnection) {

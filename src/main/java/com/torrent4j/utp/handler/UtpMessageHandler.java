@@ -2,7 +2,6 @@ package com.torrent4j.utp.handler;
 
 import com.torrent4j.manager.TaskManager;
 import com.torrent4j.server.message.UtpMessage;
-import com.torrent4j.utp.model.UtpConnection;
 import com.torrent4j.utp.model.UtpPacket;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.SimpleChannelInboundHandler;
@@ -26,10 +25,13 @@ public class UtpMessageHandler extends SimpleChannelInboundHandler<UtpMessage> {
         String hostAddress = msg.getSender().getAddress().getHostAddress();
         int port = msg.getSender().getPort();
         log.info("收到utp消息 {}:{} ：{}", hostAddress, port, packet);
-        UtpConnection utpConnection = taskManager
+
+        taskManager
                 .getUdpServer()
                 .getUtpConnectionManager()
-                .getServerUtpConnectionOrGenerate(packet.getConnectionId(), hostAddress, port);
-        utpConnection.onMessage(msg);
+                .onMessage(msg);
+
+
+
     }
 }

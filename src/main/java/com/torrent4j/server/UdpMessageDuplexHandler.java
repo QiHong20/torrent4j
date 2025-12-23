@@ -38,10 +38,7 @@ public class UdpMessageDuplexHandler extends ChannelDuplexHandler {
             try {
                 // 1. 从 DatagramPacket 中获取数据（Netty 自动管理 ByteBuf，无复用污染）
                 ByteBuf buf = packet.content();
-
-
 //            InetSocketAddress sender = packet.sender();
-
                 // 重要：先检查是否可读，再进行处理
                 if (buf.readableBytes() == 0) {
                     return; // 空包直接返回
@@ -55,7 +52,6 @@ public class UdpMessageDuplexHandler extends ChannelDuplexHandler {
                 if (data[0] == 'd') {
                     ctx.fireChannelRead(new DhtReceivedMessage(BEncodeParser.decode(data), packet.sender()));
                 } else {
-
                     UtpPacket decode = UtpPacket.decode(data);
                     // 接下来是UtpMessageHandler处理
                     ctx.fireChannelRead(new UtpMessage(decode, packet.sender()));
@@ -77,26 +73,48 @@ public class UdpMessageDuplexHandler extends ChannelDuplexHandler {
             //判断消息类型
             //如果是DatagramPacket 则直接发送,DHT消息(Bencode
             if (msg instanceof DatagramPacket) {
+                //DHT 消息
                 ctx.write(msg, promise);
             } else if (msg instanceof MseHandshakeMessage mseHandshakeMessage) {
                 UtpConnection utpConnection = taskManager
                         .getUdpServer()
-                        .getUtpConnectionManager()
-                        .getClientUtpConnectionOrGenerate(mseHandshakeMessage.getIp(), mseHandshakeMessage.getPort(), mseHandshakeMessage.getPendingPeer());
+                        .getUtpConnectionManager().getUtpConnection(mseHandshakeMessage.getIp(), mseHandshakeMessage.getPort());
+                //创建一个新的utp连接
+                if (utpConnection == null) {
+                    utpConnection = taskManager
+                            .getUdpServer()
+                            .getUtpConnectionManager()
+                            .generateClientUtpConnection(mseHandshakeMessage.getIp(), mseHandshakeMessage.getPort(), mseHandshakeMessage.getPendingPeer());
+                }
                 utpConnection.write(mseHandshakeMessage.getBuf());
+
+
             } else if (msg instanceof PeerOutGoingHandshakeMessage peerOutGoingHandshakeMessage) {
                 UtpConnection utpConnection = taskManager
                         .getUdpServer()
-                        .getUtpConnectionManager()
-                        .getClientUtpConnectionOrGenerate(peerOutGoingHandshakeMessage.getIp(), peerOutGoingHandshakeMessage.getPort(), peerOutGoingHandshakeMessage.getPendingPeer());
+                        .getUtpConnectionManager().getUtpConnection(peerOutGoingHandshakeMessage.getIp(), peerOutGoingHandshakeMessage.getPort());
+                //创建一个新的utp连接
+                if (utpConnection == null) {
+                    utpConnection = taskManager
+                            .getUdpServer()
+                            .getUtpConnectionManager()
+                            .generateClientUtpConnection(peerOutGoingHandshakeMessage.getIp(), peerOutGoingHandshakeMessage.getPort(), peerOutGoingHandshakeMessage.getPendingPeer());
+                }
                 utpConnection.write(peerOutGoingHandshakeMessage.getBuf());
             }
             //PeerMessage peer消息，转换成utp消息发送
             else if (msg instanceof PeerMessage peerMessage) {
+
                 UtpConnection utpConnection = taskManager
                         .getUdpServer()
-                        .getUtpConnectionManager()
-                        .getClientUtpConnectionOrGenerate(peerMessage.getPeer().getIp(), peerMessage.getPeer().getPort(), null);
+                        .getUtpConnectionManager().getUtpConnection(peerMessage.getPeer().getIp(), peerMessage.getPeer().getPort());
+                //创建一个新的utp连接
+                if (utpConnection == null) {
+                    utpConnection = taskManager
+                            .getUdpServer()
+                            .getUtpConnectionManager()
+                            .generateClientUtpConnection(peerMessage.getPeer().getIp(), peerMessage.getPeer().getPort(), null);
+                }
                 ByteBuf message = peerMessage.getTorrentMessage().toMessage();
                 log.debug("发送{}消息:{}", peerMessage.getTorrentMessage().getType().getChineseDesc(), ByteUtils.bytes2HexString(ByteUtils.copyByteBuf2Bytes(message)));
                 utpConnection.write(message);

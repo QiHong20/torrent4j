@@ -1,9 +1,11 @@
 package com.torrent4j.server.message;
 
 import com.torrent4j.dht.model.PendingPeer;
+import com.torrent4j.utp.model.UtpConnection;
 import io.netty.buffer.ByteBuf;
 import lombok.Data;
 import lombok.Getter;
+import lombok.Setter;
 
 /**
  * 主动发起的握手请求<br>
@@ -20,6 +22,9 @@ public class PeerOutGoingHandshakeMessage {
 
     @Getter
     private final PendingPeer pendingPeer;
+    @Getter
+    @Setter
+    private UtpConnection utpConnection;
 
 
     public PeerOutGoingHandshakeMessage(ByteBuf buf, byte[] peerId, PendingPeer pendingPeer) {

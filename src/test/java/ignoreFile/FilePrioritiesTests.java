@@ -1,6 +1,7 @@
 package ignoreFile;
 
 import com.torrent4j.enums.ConnectionMode;
+import com.torrent4j.enums.EncryptionMode;
 import com.torrent4j.enums.FilePriority;
 import com.torrent4j.manager.TaskManager;
 import com.torrent4j.model.MetadataInfo;
@@ -23,10 +24,11 @@ public class FilePrioritiesTests {
     public void downloadPriority() throws InterruptedException {
         TaskManager taskManager = new TaskManager(port, false);
 //        taskManager.setWriteLimit(1024 * 1024);
-//        taskManager.setConnectionMode(ConnectionMode.UTP);
-        taskManager.setConnectionMode(ConnectionMode.TCP);
+        taskManager.setConnectionMode(ConnectionMode.UTP);
 //        taskManager.setConnectionMode(ConnectionMode.TCP);
-        taskManager.setEncryptionMode(com.torrent4j.enums.EncryptionMode.PLAINTEXT);
+//        taskManager.setConnectionMode(ConnectionMode.TCP);
+        taskManager.setEncryptionMode(EncryptionMode.PLAINTEXT);
+//        taskManager.setEncryptionMode(EncryptionMode.NOT_ENCRYPTION);
         MetadataInfo metadataInfo = taskManager.getMetadataInfo(new File("D://testIgnore.torrent"));
 
         TaskConfig taskConfig = new TaskConfig();
