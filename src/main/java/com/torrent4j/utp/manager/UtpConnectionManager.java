@@ -189,7 +189,7 @@ public class UtpConnectionManager {
 
             switch (utpConnection.getState()) {
 
-                case CS_CONNECTED -> {
+                case CS_CONNECTED, CS_SYN_RECV -> {
                     return Objects.equals(utpConnection.getConnectionId(), (short) (packet.getConnectionId() - 1));
                 }
                 case CONNECTING -> {
