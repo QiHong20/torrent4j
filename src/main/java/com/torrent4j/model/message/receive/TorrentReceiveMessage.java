@@ -159,6 +159,9 @@ public abstract class TorrentReceiveMessage {
     }
 
     protected boolean isPlainText() {
+        if (peer.getPeerMessageEncryption() == null) {
+            return false;
+        }
         return peer.getPeerMessageEncryption().isPlainText();
     }
 
