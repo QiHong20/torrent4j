@@ -418,6 +418,8 @@ public class TaskManager {
                             }
                         }
                     } catch (MseVCVerifyException e) {
+                        //TODO
+                        removePendingPeer(pendingPeer);
                         throw e;
                     }
                     return null;
