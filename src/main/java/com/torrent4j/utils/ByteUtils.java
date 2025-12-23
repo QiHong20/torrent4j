@@ -96,4 +96,10 @@ public class ByteUtils {
         return result;
     }
 
+    public static byte[] concat(byte[] bytes, byte[] reset) {
+        byte[] result = new byte[bytes.length + reset.length];
+        System.arraycopy(bytes, 0, result, 0, bytes.length);
+        System.arraycopy(reset, 0, result, bytes.length, reset.length);
+        return result;
+    }
 }

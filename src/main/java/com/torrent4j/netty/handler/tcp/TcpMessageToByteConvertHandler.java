@@ -7,6 +7,7 @@ import com.torrent4j.model.MseHandshakeMessage;
 import com.torrent4j.model.message.send.TorrentMessage;
 import com.torrent4j.server.message.PeerMessage;
 import com.torrent4j.server.message.PeerOutGoingHandshakeMessage;
+import com.torrent4j.utils.ByteUtils;
 import io.netty.buffer.ByteBuf;
 import io.netty.channel.ChannelDuplexHandler;
 import io.netty.channel.ChannelHandlerContext;
@@ -36,7 +37,7 @@ public class TcpMessageToByteConvertHandler extends ChannelDuplexHandler {
 
 
             } else if (msg instanceof PeerOutGoingHandshakeMessage peerOutGoingHandshakeMessage) {
-//                log.debug("发送握手消息:{}", ByteUtils.bytes2HexString(ByteUtils.copyByteBuf2Bytes(peerOutGoingHandshakeMessage.getBuf())));
+                log.debug("发送握手消息:{}", ByteUtils.bytes2HexString(ByteUtils.copyByteBuf2Bytes(peerOutGoingHandshakeMessage.getBuf())));
                 super.write(ctx, peerOutGoingHandshakeMessage.getBuf(), promise);
             } else if (msg instanceof MseHandshakeMessage mseHandshakeMessage) {
 //                log.debug("发送mse握手消息:{}", ByteUtils.bytes2HexString(ByteUtils.copyByteBuf2Bytes(mseHandshakeMessage.getBuf())));

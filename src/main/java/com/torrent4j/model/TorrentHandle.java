@@ -39,6 +39,17 @@ public class TorrentHandle {
         task.connectToPeer(peer);
     }
 
+    public void addAndConnectPeer(String ipAndPort) {
+
+        if (!ipAndPort.contains(":")) {
+            throw new RuntimeException("应该输入ip:port");
+        }
+        String[] split = ipAndPort.split(":");
+        String ip = split[0];
+        int port = Integer.parseInt(split[1]);
+        addAndConnectPeer(ip, port);
+    }
+
     public String infoHashHex() {
         return task.getInfoHash();
     }

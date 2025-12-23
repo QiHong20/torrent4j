@@ -43,6 +43,9 @@ public class PendingPeer {
     @Setter
     private PeerMessageEncryption peerMessageEncryption;
 
+    @Getter
+    private final long createTimestamp = System.currentTimeMillis();
+
 
     /**
      * 初始化加密处理器

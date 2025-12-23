@@ -209,6 +209,9 @@ public class Task {
                     if (isStopped()) {
                         break;
                     }
+                    if (!getTaskManager().getDhtManager().isRunning()) {
+                        continue;
+                    }
                     taskManager.getDhtManager().queryPeers(infoHash);
                     Thread.sleep(5000);
                 } catch (InterruptedException e) {

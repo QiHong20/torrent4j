@@ -432,7 +432,7 @@ public class TaskManager {
                     buf.readBytes(handshakeByte);
                     if (handshakeByte[0] == 0x13 && handshakeByte[1] == 0x42) {
                         //异常情况明文，此时直接将pendingpeer的加密器置空（明文模式
-                        log.error("异常情况,明文,peerId:{}", ByteUtils.bytes2HexString(Arrays.copyOfRange(handshakeByte, 48, 68)));
+                        log.error("异常情况,明文,peerId:{}", new String(Arrays.copyOfRange(handshakeByte, 48, 68)));
                         pendingPeer.setPeerMessageEncryption(null);
                         return onHandshakeMessage(channel, ip, port, Unpooled.wrappedBuffer(handshakeByte));
                     } else {
@@ -475,7 +475,7 @@ public class TaskManager {
         byte[] infoHashBytes = decode.getInfoHashBytes();
         String fileInfoHash = ByteUtils.bytes2HexString(infoHashBytes);
         log.info("对方文件 infoHash : {}", fileInfoHash);
-        log.info("对方Peer ID: {}", ByteUtils.bytes2HexString(decode.getPeerIdBytes()));
+        log.info("对方Peer ID: {},String:{}", ByteUtils.bytes2HexString(decode.getPeerIdBytes()), new String(decode.getPeerIdBytes()));
         log.info("对方地址: {}:{}", ip, port);
         //查找task
         Task task = getRunningTask(ByteUtils.bytes2HexString(decode.getInfoHashBytes()));

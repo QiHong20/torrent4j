@@ -157,6 +157,17 @@ public class TorrentUtils {
 
     }
 
+    public static byte[] randomId() {
+//        byte[] bytes = "-AZ2060-".getBytes();
+        byte[] bytes = "-UT355S-".getBytes();
+        byte[] reset = new byte[20 - bytes.length];
+        new Random().nextBytes(reset);
+
+        return ByteUtils.concat(bytes, reset);
+
+    }
+
+
 
     @Data
     public static class FileVerifyResult {

@@ -1,9 +1,6 @@
 package com.torrent4j.encryption;
 
-import com.torrent4j.utils.ByteUtils;
-
-import javax.crypto.Cipher;
-import javax.crypto.spec.SecretKeySpec;
+import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * RC4 流加密（适配 MSE/PE 协议，初始化后丢弃前 1024 字节）
@@ -13,12 +10,17 @@ public class Rc4Cipher {
     private int i = 0;
     private int j = 0;
 
+    private byte[] initKey;
+
+    private AtomicLong count = new AtomicLong(0);
+
     /**
      * 初始化 RC4 密钥流
      *
      * @param key 密钥（20 字节 SHA-1 哈希值）
      */
     public Rc4Cipher(byte[] key) {
+        this.initKey = key;
         // 初始化状态数组 S
         for (int i = 0; i < 256; i++) {
             S[i] = (byte) i;
@@ -34,36 +36,18 @@ public class Rc4Cipher {
         }
     }
 
-    public static void main(String[] args) throws Exception {
-        String a = "123456";
-        byte[] bytes = ByteUtils.hex2Bytes(a);
-//        byte[] key = ByteUtils.hex2Bytes("1234512345123451234512345123451234512345");
-        byte[] key = "1234512345123451234512345123451234512345".getBytes();
-        Rc4Cipher rc4Cipher = new Rc4Cipher(key);
-        byte[] encrypt = rc4Cipher.encrypt(bytes);
-        System.out.println(ByteUtils.bytes2HexString(encrypt));
-
-
-        // 1. 构建 RC4 密钥（原生 RC4 支持任意长度密钥，适配 MSE/PE 的 20 字节密钥）
-        SecretKeySpec secretKey = new SecretKeySpec(key, "RC4");
-
-        // 2. 初始化 RC4 加密器（禁用填充，因为 RC4 是流加密，无需填充）
-        Cipher rc4Cipher2 = Cipher.getInstance("RC4"); // 等价于 "RC4/ECB/NoPadding"（ECB 模式对 RC4 无影响）
-        rc4Cipher2.init(Cipher.ENCRYPT_MODE, secretKey);
-
-//        // 3. 跳过前 1024 字节：加密 1024 个空字节，丢弃结果（仅推进密钥流）
-        byte[] dummyData = new byte[MsePeConstants.RC4_DROP_BYTES]; // 1024 字节
-        rc4Cipher2.update(dummyData); // 消耗前 1024 字节密钥流，结果不使用
-
-        byte[] bytes1 = rc4Cipher2.doFinal(bytes);
-        System.out.println(ByteUtils.bytes2HexString(bytes1));
+    public Rc4Cipher copy() {
+        return new Rc4Cipher(initKey);
     }
 
-
+    public void clearInitKye() {
+        initKey = null;
+    }
     /**
      * 加密/解密字节（异或可逆，加密解密同一方法）
      */
     public byte encrypt(byte b) {
+        count.addAndGet(1);
         return (byte) (b ^ nextByte());
     }
 

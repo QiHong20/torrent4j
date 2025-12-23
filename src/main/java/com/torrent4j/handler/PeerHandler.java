@@ -163,8 +163,12 @@ public class PeerHandler {
 //                log.info("new peer:ip:{},port:{} ", pexMessageItem.getIp(), pexMessageItem.getPort());
 //            }
 //        }
+
         TaskManager taskManager = peer.getTask().getTaskManager();
 
+        if (!taskManager.getDhtManager().isRunning()) {
+            return;
+        }
         if (taskManager != null) {
             pexMessageItemList.stream()
                     .filter(v -> !v.isDropped())

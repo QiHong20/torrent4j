@@ -471,19 +471,37 @@ public class PeerMessageEncryption {
         // 1. 解密 Packet 4（使用 Client 入站加密器）
 //        byte[] encryptedData = new byte[data.readableBytes()];
         //RC4(VC + crypto_select + len(PadD) + PadD) 8+4+2+n
+
         byte[] encryptedData = new byte[8 + 4 + 2];
-        data.readBytes(encryptedData);
+        byte[] decryptedData;
+        Rc4Cipher temp;
+        while (true) {
+            temp = inboundCipher.copy();
+            data.markReaderIndex();
+            if (data.readableBytes() < 14) {
+                return;
+            }
+            data.readBytes(encryptedData);
 
-        byte[] decryptedData = inboundCipher.encrypt(encryptedData);
-        ByteBuf decryptedBuf = Unpooled.wrappedBuffer(decryptedData);
+            decryptedData = temp.encrypt(encryptedData);
 
-        // 2. 验证 VC（8 字节全 0）
-        byte[] vc = new byte[8];
-        decryptedBuf.readBytes(vc);
-        if (!Arrays.equals(vc, MsePeConstants.VC)) {
-            log.error("VC 验证失败:{}:{}", pendingPeer.getIp(), pendingPeer.getPort());
-            throw new MseVCVerifyException();
+
+            // 2. 验证 VC（8 字节全 0）
+            byte[] vc = Arrays.copyOfRange(decryptedData, 0, 8);
+            if (!Arrays.equals(vc, MsePeConstants.VC)) {
+//                log.error("VC 验证失败 vc is {}:{}:{}", ByteUtils.bytes2HexString(vc), pendingPeer.getIp(), pendingPeer.getPort());
+//            throw new MseVCVerifyException();
+                data.resetReaderIndex();
+                data.readByte();
+            } else {
+                log.info("vc验证成功");
+                break;
+            }
         }
+        data.markReaderIndex();
+        ByteBuf decryptedBuf = Unpooled.wrappedBuffer(Arrays.copyOfRange(decryptedData, 8, 14));
+        inboundCipher = temp;
+        inboundCipher.clearInitKye();
 
         // 3. 解析 crypto_select（Server 选定的加密模式）
         selectedCryptoMode = decryptedBuf.readInt();
@@ -503,6 +521,8 @@ public class PeerMessageEncryption {
 //            log.info("padding data is {}", ByteUtils.bytes2HexString(padding));
         }
         state = MseHandshakeState.HANDSHAKE_COMPLETED;
+        decryptedBuf.release();
+
     }
 
 
