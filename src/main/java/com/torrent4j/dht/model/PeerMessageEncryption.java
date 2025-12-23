@@ -486,7 +486,7 @@ public class PeerMessageEncryption {
             throw new RuntimeException("解密异常");
         }
 
-        log.debug("mse 握手完成，收到加密方式为:{}", selectedCryptoMode == 0x01 ? "明文" : "密文");
+        log.debug("mse 握手完成，收到加密方式为:{}：{}", selectedCryptoMode == 0x01 ? "明文" : "密文", selectedCryptoMode);
 
         // 4. 处理 PadD（仅同步密钥流，丢弃内容）
         int padDLength = decryptedBuf.readShort();
