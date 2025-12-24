@@ -12,6 +12,7 @@ import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
 import io.netty.channel.Channel;
 import lombok.Getter;
+import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
 
 import java.math.BigInteger;
@@ -63,6 +64,12 @@ public class PeerMessageEncryption {
      */
     @Getter
     private MseHandshakeState state;
+    /**
+     * 剩余的padding字节数
+     */
+    @Getter
+    @Setter
+    private int restPaddingLength = 0;
 
     /**
      * 全文
@@ -326,7 +333,7 @@ public class PeerMessageEncryption {
         }
         // 2. 校验 Packet 2 长度（协议要求：96 字节公钥 + 0~512 字节填充 → 总长度 96~608）
         if (dataLen < 96) {
-            log.error("{}:{}错误的 Packet 2 长度: {} (must be 96~608)", pendingPeer.getIp(), pendingPeer.getPort(), dataLen);
+//            log.warn("{}:{}错误的 Packet 2 长度: {} (must be 96~608),等待下次", pendingPeer.getIp(), pendingPeer.getPort(), dataLen);
             return;
         }
 
@@ -449,6 +456,9 @@ public class PeerMessageEncryption {
         // 8. 处理 PadC（仅同步密钥流，丢弃内容）
         int padCLength = decryptedBuf.readShort();
         if (padCLength > 0) {
+            if (padCLength > decryptedBuf.readableBytes()) {
+                log.error("异常情况，padding不足");
+            }
             decryptedBuf.skipBytes(padCLength);
         }
 
@@ -515,7 +525,13 @@ public class PeerMessageEncryption {
         // 4. 处理 PadD（仅同步密钥流，丢弃内容）
         int padDLength = decryptedBuf.readShort();
         if (padDLength > 0) {
-            byte[] padding = new byte[padDLength];
+            if (padDLength > data.readableBytes()) {
+                //不足
+            }
+
+
+            byte[] padding = new byte[Math.min(padDLength, data.readableBytes())];
+            this.restPaddingLength = padDLength - data.readableBytes();
             data.readBytes(padding);
             //读取pad并且解密
             inboundCipher.encrypt(padding);

@@ -411,6 +411,11 @@ public class TaskManager {
                 pendingPeer.initEncryption();
             }
         }
+        //检查是否有未padding的数据
+        this.checkPadding(buf, pendingPeer);
+        if (buf.readableBytes() <= 0) {
+            return null;
+        }
 
         //检测该pendingPeer是否加密发送的握手
         if (pendingPeer.getPeerMessageEncryption() != null) {
@@ -499,6 +504,20 @@ public class TaskManager {
 
     }
 
+    private void checkPadding(ByteBuf buf, PendingPeer pendingPeer) {
+        if (pendingPeer.getPeerMessageEncryption() == null) {
+            return;
+        }
+
+        int restPaddingLength = pendingPeer.getPeerMessageEncryption().getRestPaddingLength();
+        if (restPaddingLength > 0) {
+            byte[] padding = new byte[Math.min(restPaddingLength, buf.readableBytes())];
+            buf.readBytes(padding);
+            pendingPeer.getPeerMessageEncryption().decrypt(padding);
+            pendingPeer.getPeerMessageEncryption().setRestPaddingLength(restPaddingLength - padding.length);
+        }
+    }
+
     private List<byte[]> getTaskInfoHashList() {
         return tasks.values().stream().map(Task::getInfoHashBytes).toList();
     }
@@ -579,8 +598,6 @@ public class TaskManager {
 
     /**
      * 缓存元数据文件至本地
-     *
-     * @param metadataInfo
      */
     public void cacheMetadataFile(MetadataInfo metadataInfo) {
 

@@ -30,10 +30,16 @@ public abstract class TorrentMessage {
     }
 
     protected boolean isRc4() {
+        if (peer.getPeerMessageEncryption() == null) {
+            return false;
+        }
         return peer.getPeerMessageEncryption().isRc4();
     }
 
     protected boolean isPlainText() {
+        if (peer == null) {
+            return false;
+        }
         return peer.getPeerMessageEncryption().isPlainText();
     }
 
