@@ -113,7 +113,7 @@ public class UtpConnection {
                 }
                 if (state == State.CS_SYN_SENT) {
                     // 连接超时
-                    if (java.lang.System.currentTimeMillis() - sentStSynTime > 10 * 1000) {
+                    if (java.lang.System.currentTimeMillis() - sentStSynTime > 30 * 1000) {
                         isFinished = true;
                         taskManager.reConnectPeer(this.getPendingPeer());
                     }
@@ -123,7 +123,7 @@ public class UtpConnection {
                     isFinished = true;
                 }
                 try {
-                    Thread.sleep(1000);
+                    Thread.sleep(10000);
                     if (state == State.CS_SYN_SENT) {
                         //发送syn数据包
                         write(synPacket);
@@ -386,7 +386,7 @@ public class UtpConnection {
 
     private void write(UtpPacket utpPacket) {
         ByteBuf byteBuf = utpPacket.encode();
-        log.info("发送utp消息{}:{} :{}", ip, port, utpPacket);
+        log.debug("发送utp消息{}:{} :{}", ip, port, utpPacket);
 
         DatagramPacket packet = new DatagramPacket(byteBuf, new InetSocketAddress(ip, port));
         getChannel().writeAndFlush(packet);

@@ -4,9 +4,11 @@ import com.torrent4j.dht.model.Peer;
 import com.torrent4j.enums.PeerMessageTypeEnum;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
+import lombok.Getter;
 
 public class TorrentPieceMessage extends TorrentMessage {
 
+    @Getter
     private final int pieceIndex;
     private final int blockOffset;
     private final byte[] blockData;

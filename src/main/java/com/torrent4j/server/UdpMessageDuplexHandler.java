@@ -4,6 +4,7 @@ import com.torrent4j.dht.model.PeerDisconnectMessage;
 import com.torrent4j.manager.TaskManager;
 import com.torrent4j.model.MseHandshakeMessage;
 import com.torrent4j.model.message.send.TorrentMessage;
+import com.torrent4j.model.message.send.TorrentPieceMessage;
 import com.torrent4j.server.message.DhtReceivedMessage;
 import com.torrent4j.server.message.PeerMessage;
 import com.torrent4j.server.message.PeerOutGoingHandshakeMessage;
@@ -132,7 +133,11 @@ public class UdpMessageDuplexHandler extends ChannelDuplexHandler {
                     }
 
                     ByteBuf message = torrentMessage.toMessage();
-                    log.debug("发送{}消息:{}", torrentMessage.getType().getChineseDesc(), ByteUtils.bytes2HexString(ByteUtils.copyByteBuf2Bytes(message)));
+                    if (torrentMessage instanceof TorrentPieceMessage torrentPieceMessage) {
+                        log.debug("发送{}消息:{}", torrentMessage.getType().getChineseDesc(), torrentPieceMessage.getPieceIndex());
+                    } else {
+                        log.debug("发送{}消息:{}", torrentMessage.getType().getChineseDesc(), ByteUtils.bytes2HexString(ByteUtils.copyByteBuf2Bytes(message)));
+                    }
                     utpConnection.write(message);
                 }
 
