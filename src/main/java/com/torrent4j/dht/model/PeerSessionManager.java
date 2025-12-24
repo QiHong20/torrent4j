@@ -1,5 +1,6 @@
 package com.torrent4j.dht.model;
 
+import com.torrent4j.utils.NettyUtils;
 import io.netty.channel.Channel;
 import io.netty.util.AttributeKey;
 import io.netty.util.concurrent.ScheduledFuture;
@@ -40,17 +41,13 @@ public class PeerSessionManager {
 
     // 初始化新连接
     public static Peer initSession(Channel channel, Peer peer, PendingPeer pendingPeer) {
-        channel.attr(Keys.SESSION).set(peer);
-//        ConnectionStats stats = new ConnectionStats();
-//        stats.setConnectTime(System.currentTimeMillis());
-//        channel.attr(Keys.STATS).set(stats);
-        channel.attr(Keys.REMOTE_HAVE).set(new BitSet());
-        channel.attr(Keys.LOCAL_HAVE).set(new BitSet());
-        channel.attr(Keys.CHOKED_BY_PEER).set(true); // 默认被阻塞
-        channel.attr(Keys.INTERESTED_BY_PEER).set(false);
-
-//        channel.attr(Keys.REQUEST_QUEUE).set(new ConcurrentLinkedQueue<>());
-
+        if (NettyUtils.isTcp(channel)) {
+            channel.attr(Keys.SESSION).set(peer);
+            channel.attr(Keys.REMOTE_HAVE).set(new BitSet());
+            channel.attr(Keys.LOCAL_HAVE).set(new BitSet());
+            channel.attr(Keys.CHOKED_BY_PEER).set(true); // 默认被阻塞
+            channel.attr(Keys.INTERESTED_BY_PEER).set(false);
+        }
         // 初始化peer 会话
         peer.initSession(channel, pendingPeer);
         return peer;
@@ -58,7 +55,16 @@ public class PeerSessionManager {
 
 
     public static Peer getPeer(Channel channel) {
-        return channel.attr(Keys.SESSION).get();
+        if (NettyUtils.isTcp(channel)) {
+            return channel.attr(Keys.SESSION).get();
+        }
+        return null;
+    }
+
+    public static void clear(Channel channel) {
+        if (channel != null) {
+            channel.attr(Keys.SESSION).set(null);
+        }
     }
 
 }

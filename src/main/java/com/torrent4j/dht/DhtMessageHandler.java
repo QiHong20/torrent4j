@@ -213,19 +213,19 @@ public class DhtMessageHandler extends SimpleChannelInboundHandler<DhtReceivedMe
 
         switch (queryType) {
             case "ping":
-                log.info("收到ping: {}", message);
+                log.debug("收到ping: {}", message);
                 response = this.onPingRequest(message, sender);
                 break;
             case "find_node":
-                log.info("收到find_node: {}", message);
+                log.debug("收到find_node: {}", message);
                 response = this.onFindNodeRequest(message, sender);
                 break;
             case "get_peers":
-                log.info("收到get_peers: {}", message);
+                log.debug("收到get_peers: {}", message);
                 response = this.onGetPeersRequest(message, sender);
                 break;
             case "announce_peer":
-                log.info("收到announce_peer: {}", message);
+                log.debug("收到announce_peer: {}", message);
                 response = this.onAnnouncePeerRequest(message, sender);
                 break;
             default:

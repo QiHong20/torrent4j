@@ -28,13 +28,6 @@ public class TcpPeerHandshakeHandler extends ByteToMessageDecoder {
         this.tcpServer = tcpServer;
     }
 
-    /**
-     * 建立连接后立即出发
-     */
-    @Override
-    public void channelActive(ChannelHandlerContext ctx) throws Exception {
-        super.channelActive(ctx);
-    }
 
     @Override
     protected void decode(ChannelHandlerContext ctx, ByteBuf in, List<Object> out) throws Exception {
@@ -73,15 +66,5 @@ public class TcpPeerHandshakeHandler extends ByteToMessageDecoder {
     }
 
 
-    @Override
-    public void exceptionCaught(ChannelHandlerContext ctx, Throwable cause) {
-        log.error("握手处理器异常:{}", cause.getMessage());
-        ctx.close();
-    }
 
-    @Override
-    public void channelInactive(ChannelHandlerContext ctx) throws Exception {
-        log.info("连接关闭: {}", ctx.channel().remoteAddress());
-        super.channelInactive(ctx);
-    }
 }

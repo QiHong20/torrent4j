@@ -91,6 +91,7 @@ public class Peer {
     @Getter
     private final PeerHandler peerHandler;
 
+
     /**
      * 上一次交互的时间
      */
@@ -110,6 +111,9 @@ public class Peer {
     private final List<TorrentRequestMessage> cachedRequestDataList = new ArrayList<>();
 
     private final AtomicBoolean isPause = new AtomicBoolean(false);
+
+    @Getter
+    private final long connectionTime = System.currentTimeMillis();
 
 
     private Peer(byte[] fileNodeId, byte[] ipBytes, byte[] portBytes) {
@@ -160,6 +164,10 @@ public class Peer {
 
     public Integer getPort() {
         return NetUtils.convertPort(portBytes);
+    }
+
+    public String getIpPort() {
+        return getIp() + ":" + getPort();
     }
 
 
@@ -426,13 +434,8 @@ public class Peer {
             log.error("removeUtpConnection error ", e);
         }
         log.info("peer:{}断开连接", getIp());
-        if (this.getMetadataInfo() != null) {
-            for (int i = 0; i < this.pieceManager.getMetadataInfo().getPieceCount(); i++) {
-                if (this.havePiece(i) || this.haveAll()) {
-                    this.pieceManager.onPieceNotExist(i);
-                }
-            }
-        }
+
+        pieceManager.onPeerDisconnect(this);
         this.emitEvent(new PeerDisconnectedEvent(this, getTask()));
 
     }
@@ -640,9 +643,6 @@ public class Peer {
      * 关闭该peer的连接
      */
     public void closeConnection() {
-        if (session == null) {
-            return;
-        }
         //发送断开连接消息（tcp处理器会忽略并且直接断开，utp会发送ST_FIN消息
         writeAndFlush(new PeerDisconnectMessage(this));
         this.onDisconnect();
@@ -797,6 +797,7 @@ public class Peer {
         }
         return session.getPeerMessageEncryption();
     }
+
     public byte[] decrypt(byte[] lengthBytes) {
         if (getPeerMessageEncryption() == null) {
             return lengthBytes;

@@ -31,7 +31,6 @@ import io.netty.channel.Channel;
 import io.netty.channel.MultiThreadIoEventLoopGroup;
 import io.netty.channel.nio.NioIoHandler;
 import io.netty.channel.socket.SocketChannel;
-import io.netty.handler.traffic.GlobalTrafficShapingHandler;
 import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
 
@@ -82,12 +81,10 @@ public class TaskManager {
      * 全局限速器
      */
     @Getter
-    private final GlobalTrafficShapingHandler globalTrafficShapingHandler;
+    private final UdpTcpGlobalTrafficShapingHandler globalTrafficShapingHandler;
 
     @Getter
     private TaskManagerConfig taskManagerConfig = TaskManagerConfig.defaultConfig();
-
-
 
 
     /**
@@ -117,7 +114,11 @@ public class TaskManager {
     public TaskManager(int port, boolean startDhtNetwork) {
         this.port = port;
         this.dhtManager = new DhtManager(this);
-        globalTrafficShapingHandler = new UdpTcpGlobalTrafficShapingHandler(new MultiThreadIoEventLoopGroup(NioIoHandler.newFactory()), 0, 0);
+        globalTrafficShapingHandler = new UdpTcpGlobalTrafficShapingHandler(
+                this,
+                new MultiThreadIoEventLoopGroup(NioIoHandler.newFactory()),
+                0,
+                0);
         globalTrafficShapingHandler.trafficCounter().start();
         this.tcpServer = new TcpServer(dhtManager.getNodeId(), port, this);
         this.udpServer = new UdpServer(dhtManager.getNodeId(), port, this);
@@ -137,8 +138,12 @@ public class TaskManager {
 
     public void removePendingPeer(PendingPeer pendingPeer) {
         if (pendingPeer != null) {
-            this.pendingPeers.remove(PendingPeer.getMapKey(pendingPeer.getIp(), pendingPeer.getPort()));
+            removePendingPeer(pendingPeer.getIp(), pendingPeer.getPort());
         }
+    }
+
+    public void removePendingPeer(String ip, int port) {
+        this.pendingPeers.remove(PendingPeer.getMapKey(ip, port));
     }
 
     public void addPendingPeer(PendingPeer pendingPeer) {

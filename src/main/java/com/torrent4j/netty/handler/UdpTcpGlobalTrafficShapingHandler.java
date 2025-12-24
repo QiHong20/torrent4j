@@ -1,5 +1,10 @@
 package com.torrent4j.netty.handler;
 
+import com.torrent4j.dht.model.Peer;
+import com.torrent4j.dht.model.PeerSessionManager;
+import com.torrent4j.manager.TaskManager;
+import com.torrent4j.utils.NetUtils;
+import com.torrent4j.utils.NettyUtils;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.ByteBufHolder;
 import io.netty.channel.ChannelHandlerContext;
@@ -16,9 +21,11 @@ import java.util.concurrent.ScheduledExecutorService;
  */
 @Slf4j
 public class UdpTcpGlobalTrafficShapingHandler extends GlobalTrafficShapingHandler {
+    private final TaskManager taskManager;
 
-    public UdpTcpGlobalTrafficShapingHandler(ScheduledExecutorService executor, long writeLimit, long readLimit) {
+    public UdpTcpGlobalTrafficShapingHandler(TaskManager taskManager, ScheduledExecutorService executor, long writeLimit, long readLimit) {
         super(executor, writeLimit, readLimit);
+        this.taskManager = taskManager;
     }
 
     @Override
@@ -45,9 +52,35 @@ public class UdpTcpGlobalTrafficShapingHandler extends GlobalTrafficShapingHandl
         return -1;
     }
 
+
+    @Override
+    public void channelInactive(ChannelHandlerContext ctx) throws Exception {
+        super.channelInactive(ctx);
+
+        onDisconnect(ctx);
+
+    }
+
+    public void onDisconnect(ChannelHandlerContext ctx) {
+        Peer peer = PeerSessionManager.getPeer(ctx.channel());
+        if (peer != null) {
+            peer.onDisconnect();
+            PeerSessionManager.clear(ctx.channel());
+        }
+        if (NettyUtils.isTcp(ctx.channel())) {
+            String ip = NetUtils.getIp(ctx);
+            int port = NetUtils.getPort(ctx);
+
+            taskManager.removePendingPeer(ip, port);
+
+        }
+
+    }
+
     @Override
     public void exceptionCaught(ChannelHandlerContext ctx, Throwable cause) throws Exception {
-        log.error("UdpTcpGlobalTrafficShapingHandler error", cause);
         super.exceptionCaught(ctx, cause);
+        log.error("UdpTcpGlobalTrafficShapingHandler error", cause);
+        onDisconnect(ctx);
     }
 }

@@ -5,10 +5,13 @@ import com.torrent4j.enums.PeerMessageTypeEnum;
 import com.torrent4j.utils.TorrentUtils;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
+import lombok.Getter;
 
 public class TorrentRequestMessage extends TorrentMessage {
 
+    @Getter
     private final int pieceIndex;
+    @Getter
     private final int blockIndex;
     private final long totalLength;
     private final int pieceLength;

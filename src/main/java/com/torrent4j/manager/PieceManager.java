@@ -105,6 +105,10 @@ public class PieceManager {
 
     @Getter
     private final AtomicLong uploadedLength = new AtomicLong(0);
+    /**
+     *
+     */
+    private final Map<String, Map<Integer, Set<Integer>>> peer2RequestingPieceBlocks = new ConcurrentHashMap<>();
 
     @Getter
     private final Task task;
@@ -232,12 +236,10 @@ public class PieceManager {
      * @param pieceIndex pieceIndex
      */
     public void onPieceExist(int pieceIndex) {
-
         Piece piece = pieces.get(pieceIndex);
         if (piece != null) {
             piece.getPeersHaveAmount().incrementAndGet();
         }
-
     }
 
     /**
@@ -245,12 +247,35 @@ public class PieceManager {
      *
      * @param pieceIndex pieceIndex
      */
-    public void onPieceNotExist(int pieceIndex) {
+    private void onPieceNotExist(int pieceIndex) {
         Piece piece = pieces.get(pieceIndex);
         if (piece != null) {
             piece.getPeersHaveAmount().decrementAndGet();
         }
     }
+
+    public void onPeerDisconnect(Peer peer) {
+        if (getMetadataInfo() != null) {
+            for (int i = 0; i < this.getMetadataInfo().getPieceCount(); i++) {
+                if (peer.havePiece(i) || peer.haveAll()) {
+                    this.onPieceNotExist(i);
+                }
+            }
+        }
+        Map<Integer, Set<Integer>> requestingPieceBlock = peer2RequestingPieceBlocks.get(peer.getIpPort());
+        if (requestingPieceBlock == null) {
+            return;
+        }
+
+        for (Map.Entry<Integer, Set<Integer>> entry : requestingPieceBlock.entrySet()) {
+            Piece piece = pieces.get(entry.getKey());
+            for (Integer blockIndex : entry.getValue()) {
+                piece.setBlockNotRequest(blockIndex);
+            }
+        }
+
+    }
+
 
     public MetadataInfo getMetadataInfo() {
         if (getTask() == null) {
@@ -348,6 +373,7 @@ public class PieceManager {
         int blockIndex = offset / (16 * 1024);
         log.debug("收到{}:{}的分片 {} 的块数据, 偏移: {}, 大小: {},第{}/{}块,{}%", peer.getIp(), peer.getPort(), pieceIndex, offset, data.length, blockIndex, getMetadataInfo().getPieceLength() / (16 * 1024) - 1, piece.getCompletedRate() * 100);
         piece.storeBlock(offset, data);
+        this.onResponsePeerBlock(peer, pieceIndex, blockIndex);
         if (piece.isComplete()) {
             this.onPieceCompleted(pieceIndex);
             this.task.emitEvent(new PieceDownloadedEvent(task, pieceIndex, piece.getLength(), piece.getBlockAmount(getMetadataInfo().getPieceLength()), System.currentTimeMillis() - piece.getDownloadedTime().get()));
@@ -366,6 +392,24 @@ public class PieceManager {
 
     public boolean isVerified() {
         return getVerified().get();
+    }
+
+    /**
+     * 当向某个peer请求了某个piece的某个block 本地记录
+     */
+    public void onRequestPeerBlock(Peer peer, int pieceIndex, int blockIndex) {
+        Map<Integer, Set<Integer>> requestingPieceBlock = peer2RequestingPieceBlocks.computeIfAbsent(peer.getIpPort(), (v) -> new HashMap<>());
+        Set<Integer> orDefault = requestingPieceBlock.computeIfAbsent(pieceIndex, (v) -> new HashSet<>());
+        orDefault.add(blockIndex);
+    }
+
+    /**
+     * 当从某个peer返回了某个piece的某个block
+     */
+    public void onResponsePeerBlock(Peer peer, int pieceIndex, int blockIndex) {
+        Map<Integer, Set<Integer>> requestingPieceBlock = peer2RequestingPieceBlocks.computeIfAbsent(peer.getIpPort(), (v) -> new HashMap<>());
+        Set<Integer> orDefault = requestingPieceBlock.computeIfAbsent(pieceIndex, (v) -> new HashSet<>());
+        orDefault.remove(blockIndex);
     }
 
     /**
@@ -448,10 +492,11 @@ public class PieceManager {
                     bufList.add(new TorrentRequestMessage(peer, piece.getIndex(), nextDownloadBlockIndex, peer.getMetadataInfo().getTotalLength(), peer.getMetadataInfo().getPieceLength()));
                 }
             }
-
         }
+        bufList.forEach(v -> onRequestPeerBlock(peer, v.getPieceIndex(), v.getBlockIndex()));
         return bufList;
     }
+
 
     /**
      * 寻找下一个新的需要下载的piece

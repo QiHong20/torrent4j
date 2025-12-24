@@ -131,7 +131,7 @@ public class Piece {
                 continue;
             }
             if (!blockRequestedMap.containsKey(i)) {
-                blockRequestedMap.put(i, 0);
+                blockRequestedMap.put(i, 1);
                 return i;
             }
         }
@@ -139,11 +139,12 @@ public class Piece {
     }
 
     public synchronized void setBlockRequesting(Integer blockIndex) {
-        if (!blockRequestedMap.containsKey(blockIndex)) {
-            blockRequestedMap.put(blockIndex, 0);
-        } else {
-            blockRequestedMap.put(blockIndex, blockRequestedMap.get(blockIndex) + 1);
-        }
+        blockRequestedMap.put(blockIndex, 1);
+
+    }
+
+    public synchronized void setBlockNotRequest(Integer blockIndex) {
+        blockRequestedMap.remove(blockIndex);
     }
 
 //    /**
