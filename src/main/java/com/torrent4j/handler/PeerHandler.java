@@ -341,6 +341,11 @@ public class PeerHandler {
     public void onHaveAllMessage() {
         log.debug("收到peer:{}Have All消息", peer.getIp());
         peer.getFastExtendedInfo().setHaveAll(true);
+
+        for (int i = 0; i < peer.getMetadataInfo().getPieceCount(); i++) {
+            peer.markPieceAvailable(i);
+        }
+
     }
 
     public void onHaveNoneMessage() {

@@ -272,6 +272,14 @@ public class Task {
         return getTaskPeersManager().getPeer(ip, port);
     }
 
+    public Peer getPeer(String ipPort) {
+        String[] split = ipPort.split(":");
+        String ip = split[0];
+        int port = Integer.parseInt(split[1]);
+        return getPeer(ip, port);
+    }
+
+
 
     public boolean isValid() {
         return isValid.get();

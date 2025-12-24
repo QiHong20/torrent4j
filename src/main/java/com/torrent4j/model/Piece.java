@@ -1,5 +1,6 @@
 package com.torrent4j.model;
 
+import com.torrent4j.dht.model.Peer;
 import com.torrent4j.enums.PiecePriority;
 import lombok.Getter;
 import lombok.Setter;
@@ -81,6 +82,7 @@ public class Piece {
     /**
      * block 已经请求的map
      */
+    @Getter
     private final Map<Integer, String> blockRequestedMap = new ConcurrentHashMap<>();
 
     /**
@@ -131,15 +133,14 @@ public class Piece {
                 continue;
             }
             if (!blockRequestedMap.containsKey(i)) {
-                blockRequestedMap.put(i, 1);
                 return i;
             }
         }
         return null;
     }
 
-    public synchronized void setBlockRequesting(Integer blockIndex) {
-        blockRequestedMap.put(blockIndex, 1);
+    public synchronized void setBlockRequesting(Integer blockIndex, Peer peer) {
+        blockRequestedMap.put(blockIndex, peer.getIpPort());
 
     }
 

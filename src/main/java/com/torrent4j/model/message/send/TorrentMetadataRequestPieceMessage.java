@@ -3,7 +3,6 @@ package com.torrent4j.model.message.send;
 import com.torrent4j.dht.model.Peer;
 import com.torrent4j.enums.PeerMessageTypeEnum;
 import com.torrent4j.utils.BEncodeParser;
-import com.torrent4j.utils.ByteUtils;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
 import lombok.extern.slf4j.Slf4j;
@@ -59,10 +58,9 @@ public class TorrentMetadataRequestPieceMessage extends TorrentMessage {
             buf.writeBytes(requestBody); // Bencode 请求体
 
             // 发送请求
-            log.info("创建 Metadata 分片{}请求 | utMetadata={} | pieceIndex={} | Bencode={} | hex ={}", pieceIndex, utMetadata, pieceIndex, new String(requestBody),
-                    ByteUtils.bytes2HexString(ByteUtils.copyByteBuf2Bytes(buf))
-
-            );
+//            log.debug("创建 Metadata 分片{}请求 | utMetadata={} | pieceIndex={} | Bencode={} | hex ={}", pieceIndex, utMetadata, pieceIndex, new String(requestBody),
+//                    ByteUtils.bytes2HexString(ByteUtils.copyByteBuf2Bytes(buf))
+//            );
             return this.encrypt(buf);
     }
 }
