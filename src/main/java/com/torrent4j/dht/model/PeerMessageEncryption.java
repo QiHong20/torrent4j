@@ -281,6 +281,7 @@ public class PeerMessageEncryption {
             log.error("Invalid Packet 1 length: {}", dataLen);
             return;
         }
+        log.debug("服务端收到Packet1, length is {}", dataLen);
         // 2. 提取 Client 公钥（前 96 字节）
         byte[] clientPublicKey = new byte[96];
         data.readBytes(clientPublicKey);

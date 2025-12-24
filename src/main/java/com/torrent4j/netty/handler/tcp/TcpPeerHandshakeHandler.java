@@ -45,7 +45,7 @@ public class TcpPeerHandshakeHandler extends ByteToMessageDecoder {
         }
 
 
-        while (in.readableBytes() >= 68) {
+//        while (in.readableBytes() >= 68) {
             //通过任务管理器来接收握手消息并初始化peer对象
 //            tcpServer.getTaskManager().onHandshakeMessage(ctx.channel(), NetUtils.getIp(ctx), NetUtils.getPort(ctx), buf);
             Peer peer = tcpServer.getTaskManager().onFrontMessage(ctx.channel(), NetUtils.getIp(ctx), NetUtils.getPort(ctx), in);
@@ -54,8 +54,8 @@ public class TcpPeerHandshakeHandler extends ByteToMessageDecoder {
                 this.toMessageHandler(ctx, peer, in);
                 ctx.writeAndFlush(new TorrentHandshakeMessage(peer, peer.getTask().getTaskManager().getDhtManager().getNodeId()));
             }
-            break;
-        }
+//            break;
+//        }
     }
 
 

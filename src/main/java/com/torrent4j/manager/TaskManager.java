@@ -8,6 +8,7 @@ import com.torrent4j.dht.model.PendingPeer;
 import com.torrent4j.enums.ConnectionMode;
 import com.torrent4j.enums.ConnectionRole;
 import com.torrent4j.enums.EncryptionMode;
+import com.torrent4j.enums.MseHandshakeState;
 import com.torrent4j.exception.MseVCVerifyException;
 import com.torrent4j.manager.event.EventData;
 import com.torrent4j.manager.event.TaskManagerListener;
@@ -21,7 +22,6 @@ import com.torrent4j.server.UdpServer;
 import com.torrent4j.server.message.PeerMessage;
 import com.torrent4j.server.message.PeerOutGoingHandshakeMessage;
 import com.torrent4j.utils.ByteUtils;
-import com.torrent4j.utils.NettyUtils;
 import com.torrent4j.utils.PeerMessageDecode;
 import com.torrent4j.utils.PeerMessageEncode;
 import io.netty.buffer.ByteBuf;
@@ -407,15 +407,17 @@ public class TaskManager {
                         if (pendingPeer.getRole() == ConnectionRole.CLIENT) {
                             pendingPeer.getPeerMessageEncryption().onPacket4(buf, pendingPeer);
                         } else if (pendingPeer.getRole() == ConnectionRole.SERVER) {
-
-                            byte[] handshakeBytes = pendingPeer.getPeerMessageEncryption().onPacket3(channel, buf, this.getTaskInfoHashList(), pendingPeer, getDhtManager().getNodeId());
-                            if (handshakeBytes != null) {
-                                return onHandshakeMessage(channel, ip, port, Unpooled.wrappedBuffer(handshakeBytes));
+                            if (pendingPeer.getPeerMessageEncryption().getState() == MseHandshakeState.HANDSHAKE_COMPLETED) {
+                                log.error("已经完成了");
                             } else {
-                                if (NettyUtils.isTcp(channel)) {
-                                    channel.close();
+                                byte[] handshakeBytes = pendingPeer.getPeerMessageEncryption().onPacket3(channel, buf, this.getTaskInfoHashList(), pendingPeer, getDhtManager().getNodeId());
+                                if (handshakeBytes != null && handshakeBytes.length > 0) {
+                                    return onHandshakeMessage(channel, ip, port, Unpooled.wrappedBuffer(handshakeBytes));
                                 }
+                                return null;
                             }
+
+
                         }
                     } catch (MseVCVerifyException e) {
                         //TODO
