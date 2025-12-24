@@ -171,6 +171,8 @@ public class MetadataPieceManager {
                     metadataInfo.setFilePriorities(task.getTaskConfig().getFilePriorities());
                 }
                 peer.getPieceManager().init();
+                //缓存metadata至缓存目录
+                task.getTaskManager().cacheMetadataFile(metadataInfo);
                 task.emitEvent(new MetadataReceivedEvent(task));
             } else {
                 log.error("Metadata data 校验失败");

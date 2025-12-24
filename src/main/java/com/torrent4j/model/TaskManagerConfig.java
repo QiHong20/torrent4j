@@ -13,9 +13,14 @@ public class TaskManagerConfig {
     @Setter
     private File dhtRouteTableCache;
 
+    @Getter
+    @Setter
+    private File torrentCache;
+
     public static TaskManagerConfig defaultConfig() {
         TaskManagerConfig taskManagerConfig = new TaskManagerConfig();
         taskManagerConfig.setDhtRouteTableCache(new File("dht-route-table.cache"));
+        taskManagerConfig.setTorrentCache(new File("cache"));
         return taskManagerConfig;
     }
 }

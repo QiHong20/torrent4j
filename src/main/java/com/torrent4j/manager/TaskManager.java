@@ -21,10 +21,8 @@ import com.torrent4j.server.TcpServer;
 import com.torrent4j.server.UdpServer;
 import com.torrent4j.server.message.PeerMessage;
 import com.torrent4j.server.message.PeerOutGoingHandshakeMessage;
-import com.torrent4j.utils.ByteUtils;
-import com.torrent4j.utils.PeerMessageDecode;
-import com.torrent4j.utils.PeerMessageEncode;
-import com.torrent4j.utils.TorrentUtils;
+import com.torrent4j.utils.*;
+import com.torrent4j.utils.bencode.DirectEncodeBytesElement;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
 import io.netty.channel.Channel;
@@ -35,9 +33,12 @@ import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
 
 import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
-import java.util.Objects;
+import java.util.Map;
 import java.util.concurrent.*;
 
 @Slf4j
@@ -236,9 +237,17 @@ public class TaskManager {
     public TorrentHandle download(String magnetUrl, File savePath, TaskConfig taskConfig) {
         //TODO 暂时忽略tracker相关
         //获取任务infoHash
-        String infoHash = getMagnetInfoHash(magnetUrl).toUpperCase();
+        String infoHash = TorrentUtils.getMagnetInfoHash(magnetUrl).toUpperCase();
+        Task task;
+        if (existTorrentCache(infoHash)) {
+            MetadataInfo metadataInfo = getTorrentCache(infoHash);
+            task = new Task(this, metadataInfo, savePath);
 
-        Task task = new Task(this, infoHash, savePath);
+        } else {
+            task = new Task(this, infoHash, savePath);
+
+        }
+
         task.setTaskConfig(taskConfig);
         this.tasks.put(infoHash.toUpperCase(), task);
         task.start();
@@ -296,17 +305,6 @@ public class TaskManager {
     }
 
 
-    private static String getMagnetInfoHash(String magnetUrl) {
-        if (magnetUrl == null || magnetUrl.isEmpty()) {
-            throw new RuntimeException("magnetUrl is null");
-        }
-        if (Objects.equals(magnetUrl.length(), 40)) {
-            return magnetUrl;
-        }
-        return magnetUrl.substring(magnetUrl.indexOf("btih:") + 5, magnetUrl.indexOf("btih:") + 45).toUpperCase();
-    }
-
-
     public Task getTask(String infoHash) {
         return this.tasks.get(infoHash.toUpperCase());
     }
@@ -328,6 +326,12 @@ public class TaskManager {
      * @param timeout 超时时间 单位seconds
      */
     public MetadataInfo fetchMagnet(String url, int timeout) {
+
+        String infoHash = TorrentUtils.getMagnetInfoHash(url);
+        if (this.existTorrentCache(infoHash)) {
+            return this.getTorrentCache(infoHash);
+        }
+
         try {
             TorrentHandle torrentHandle = this.download(url, null);
             FetchMagnetResult fetchMagnetResult = new FetchMagnetResult();
@@ -348,6 +352,25 @@ public class TaskManager {
             return null;
         }
 
+    }
+
+    private MetadataInfo getTorrentCache(String infoHash) {
+        if (getTaskManagerConfig().getTorrentCache() == null) {
+            return null;
+        }
+        File file = new File(getTaskManagerConfig().getTorrentCache(), infoHash + ".torrent");
+        if (!file.exists()) {
+            return null;
+        }
+        return MetadataInfo.getMetadataInfo(file);
+    }
+
+    private boolean existTorrentCache(String infoHash) {
+        if (getTaskManagerConfig().getTorrentCache() == null) {
+            return false;
+        }
+        File file = new File(getTaskManagerConfig().getTorrentCache(), infoHash + ".torrent");
+        return file.exists();
     }
 
 
@@ -414,7 +437,8 @@ public class TaskManager {
                             pendingPeer.getPeerMessageEncryption().onPacket4(buf, pendingPeer);
                         } else if (pendingPeer.getRole() == ConnectionRole.SERVER) {
                             if (pendingPeer.getPeerMessageEncryption().getState() == MseHandshakeState.HANDSHAKE_COMPLETED) {
-                                log.error("已经完成了");
+//                                log.error("已经完成了");
+                                //donothing 比特彗星会进入该分支
                             } else {
                                 byte[] handshakeBytes = pendingPeer.getPeerMessageEncryption().onPacket3(channel, buf, this.getTaskInfoHashList(), pendingPeer, getDhtManager().getNodeId());
                                 if (handshakeBytes != null && handshakeBytes.length > 0) {
@@ -435,6 +459,9 @@ public class TaskManager {
 
                 case HANDSHAKE_COMPLETED -> {
                     log.info("加密链接握手请求：buf length:{}", buf.readableBytes());
+                    if (buf.readableBytes() < 68) {
+                        return null;
+                    }
                     // 解析握手数据
                     byte[] handshakeByte = new byte[68];
                     buf.readBytes(handshakeByte);
@@ -548,6 +575,31 @@ public class TaskManager {
         }
         //TODO 判断task当前状态
         task.connectToPeer(pendingPeer);
+    }
+
+    /**
+     * 缓存元数据文件至本地
+     *
+     * @param metadataInfo
+     */
+    public void cacheMetadataFile(MetadataInfo metadataInfo) {
+
+        File torrentFile = new File(getTaskManagerConfig().getTorrentCache(), metadataInfo.getInfoHashHex() + ".torrent");
+
+        if (!torrentFile.getAbsoluteFile().getParentFile().exists()) {
+            torrentFile.getAbsoluteFile().getParentFile().mkdirs();
+        }
+
+        try (FileOutputStream fos = new FileOutputStream(torrentFile)) {
+            Map<String, Object> map = new HashMap<>();
+            map.put("info", new DirectEncodeBytesElement(metadataInfo.getMetadataBytes()));
+            fos.write(BEncodeParser.encode(map));
+            fos.flush();
+            log.info("缓存文件成功: {}", torrentFile.getAbsolutePath());
+        } catch (IOException e) {
+            log.error("error is", e);
+        }
+
     }
 
 

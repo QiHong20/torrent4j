@@ -113,7 +113,7 @@ public class PeerHandler {
      */
     public void handleMetadataHandShakeMessage(byte[] data) {
         BEncodeElement decode = BEncodeParser.decode(data);
-        log.info("收到Metadata扩展握手消息: {}", decode);
+//        log.debug("收到Metadata扩展握手消息: {}", decode);
 
         // peer的metadata信息保存
         if (decode instanceof DictBEncodeElement dictBEncodeElement) {
@@ -128,15 +128,14 @@ public class PeerHandler {
 
 
             peer.getMetadataExtendInfo().setReqq(BEncodeParser.getInt(dictBEncodeElement, "reqq"));
-            log.info("peer 加密类型={},peer v={}", e, peer.getMetadataExtendInfo().getV());
 
-            log.info("peer metadata_size={},peer reqq={}", peer.getMetadataExtendInfo().getMetadataSize(), peer.getMetadataExtendInfo().getReqq());
+            log.debug("peer 加密类型={},peer v={} peer metadata_size={},peer reqq={}", e, peer.getMetadataExtendInfo().getV(), peer.getMetadataExtendInfo().getMetadataSize(), peer.getMetadataExtendInfo().getReqq());
 
 
             if (dictBEncodeElement.get("m") instanceof DictBEncodeElement mDictBEncodeElement) {
                 peer.getMetadataExtendInfo().setUtMetadata(BEncodeParser.getInt(mDictBEncodeElement, "ut_metadata"));
                 peer.getMetadataExtendInfo().setUtPex(BEncodeParser.getInt(mDictBEncodeElement, "ut_pex"));
-                log.info("peer utMetadata={},utPex={}", peer.getMetadataExtendInfo().getUtMetadata(), peer.getMetadataExtendInfo().getUtPex());
+//                log.debug("peer utMetadata={},utPex={}", peer.getMetadataExtendInfo().getUtMetadata(), peer.getMetadataExtendInfo().getUtPex());
             }
             peer.metadataHandShakeReceived();
             this.checkMetadataInfoAndSetStatus();

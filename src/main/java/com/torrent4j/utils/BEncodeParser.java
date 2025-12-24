@@ -302,6 +302,8 @@ public class BEncodeParser {
             encodeList((List<?>) obj, output);
         } else if (obj instanceof Map) {
             encodeDictionary((Map<?, ?>) obj, output);
+        } else if (obj instanceof DirectEncodeBytesElement objData) {
+            output.write(objData.getBytes());
         } else {
             throw new IOException("Unsupported type for bencoding: " + obj.getClass().getSimpleName());
         }

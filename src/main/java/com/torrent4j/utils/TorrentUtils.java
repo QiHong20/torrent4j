@@ -20,6 +20,16 @@ public class TorrentUtils {
             (byte) 0x13, 'B', 'i', 't', 'T', 'o', 'r', 'r', 'e', 'n', 't', ' ', 'p', 'r', 'o', 't', 'o', 'c', 'o', 'l'
     };
 
+    public static String getMagnetInfoHash(String magnetUrl) {
+        if (magnetUrl == null || magnetUrl.isEmpty()) {
+            throw new RuntimeException("magnetUrl is null");
+        }
+        if (Objects.equals(magnetUrl.length(), 40)) {
+            return magnetUrl;
+        }
+        return magnetUrl.substring(magnetUrl.indexOf("btih:") + 5, magnetUrl.indexOf("btih:") + 45).toUpperCase();
+    }
+
     public static boolean isPlainHandshake(byte[] bytes) {
         return Arrays.equals(Arrays.copyOfRange(bytes, 0, PLAIN_HANDSHAKE.length), PLAIN_HANDSHAKE);
     }

@@ -19,6 +19,7 @@ import java.util.*;
 @Slf4j
 public class MetadataInfo {
     private DictBEncodeElement torrentInfo;
+    @Getter
     private DictBEncodeElement metadata;
 
     private final byte[] infoHash;
@@ -135,6 +136,7 @@ public class MetadataInfo {
                     this.metadata = info;
                 } else {
                     throw new RuntimeException("未解析出metadata");
+
                 }
                 this.infoHash = calculateInfoHash(this.metadata.getData());
                 this.announce = BEncodeParser.getString(this.metadata, "announce", StandardCharsets.UTF_8);

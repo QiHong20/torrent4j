@@ -8,7 +8,6 @@ import com.torrent4j.utils.NettyUtils;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.ByteBufHolder;
 import io.netty.channel.ChannelHandlerContext;
-import io.netty.channel.ChannelPromise;
 import io.netty.channel.FileRegion;
 import io.netty.channel.socket.DatagramPacket;
 import io.netty.handler.traffic.GlobalTrafficShapingHandler;
@@ -28,10 +27,6 @@ public class UdpTcpGlobalTrafficShapingHandler extends GlobalTrafficShapingHandl
         this.taskManager = taskManager;
     }
 
-    @Override
-    public void write(ChannelHandlerContext ctx, Object msg, ChannelPromise promise) throws Exception {
-        super.write(ctx, msg, promise);
-    }
 
 
     @Override
@@ -56,9 +51,7 @@ public class UdpTcpGlobalTrafficShapingHandler extends GlobalTrafficShapingHandl
     @Override
     public void channelInactive(ChannelHandlerContext ctx) throws Exception {
         super.channelInactive(ctx);
-
         onDisconnect(ctx);
-
     }
 
     public void onDisconnect(ChannelHandlerContext ctx) {
@@ -79,8 +72,8 @@ public class UdpTcpGlobalTrafficShapingHandler extends GlobalTrafficShapingHandl
 
     @Override
     public void exceptionCaught(ChannelHandlerContext ctx, Throwable cause) throws Exception {
-        super.exceptionCaught(ctx, cause);
-        log.error("UdpTcpGlobalTrafficShapingHandler error", cause);
+//        super.exceptionCaught(ctx, cause);
+        log.error("UdpTcpGlobalTrafficShapingHandler error {}", cause.getMessage());
         onDisconnect(ctx);
     }
 }
