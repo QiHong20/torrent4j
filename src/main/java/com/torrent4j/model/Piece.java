@@ -81,7 +81,7 @@ public class Piece {
     /**
      * block 已经请求的map
      */
-    private final Map<Integer, Integer> blockRequestedMap = new ConcurrentHashMap<>();
+    private final Map<Integer, String> blockRequestedMap = new ConcurrentHashMap<>();
 
     /**
      * 是否属于该文件
@@ -164,6 +164,12 @@ public class Piece {
      * 返回完成度
      */
     public double getCompletedRate() {
+        if (isComplete()) {
+            return 1.0;
+        }
+        if (data == null) {
+            return 0.0;
+        }
         return receivedBlocks.cardinality() * 1.0 / getBlockAmount(data.length);
     }
 
