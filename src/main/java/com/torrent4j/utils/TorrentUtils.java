@@ -16,6 +16,14 @@ import java.util.concurrent.atomic.AtomicInteger;
 @Slf4j
 public class TorrentUtils {
 
+    public static final byte[] PLAIN_HANDSHAKE = new byte[]{
+            (byte) 0x13, 'B', 'i', 't', 'T', 'o', 'r', 'r', 'e', 'n', 't', ' ', 'p', 'r', 'o', 't', 'o', 'c', 'o', 'l'
+    };
+
+    public static boolean isPlainHandshake(byte[] bytes) {
+        return Arrays.equals(Arrays.copyOfRange(bytes, 0, PLAIN_HANDSHAKE.length), PLAIN_HANDSHAKE);
+    }
+
     public static boolean verify(List<byte[]> metadataBytes, String infoHash) {
         try {
             // 3. 计算 metadata 字节数组的 SHA-1 哈希（核心步骤）

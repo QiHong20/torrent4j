@@ -53,8 +53,7 @@ public class BitfieldUtils {
             index++;
         }
         // 6. 日志输出（可选，便于调试）
-        log.info("Bitfield 转 BitSet 完成 | 原始字节数={}, 总 Piece 数={}, 拥有 Piece 数={}",
-                bitfield.length, pieceCount, bitSet.cardinality());
+//        log.debug("Bitfield 转 BitSet 完成 | 原始字节数={}, 总 Piece 数={}, 拥有 Piece 数={}", bitfield.length, pieceCount, bitSet.cardinality());
         return bitSet;
     }
 

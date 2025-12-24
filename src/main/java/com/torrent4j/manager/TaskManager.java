@@ -24,6 +24,7 @@ import com.torrent4j.server.message.PeerOutGoingHandshakeMessage;
 import com.torrent4j.utils.ByteUtils;
 import com.torrent4j.utils.PeerMessageDecode;
 import com.torrent4j.utils.PeerMessageEncode;
+import com.torrent4j.utils.TorrentUtils;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
 import io.netty.channel.Channel;
@@ -378,7 +379,7 @@ public class TaskManager {
         if (pendingPeer == null) {
             pendingPeer = new PendingPeer(ConnectionRole.SERVER, ip, port);
             this.addPendingPeer(pendingPeer);
-            if (getEncryptionMode() != EncryptionMode.NOT_ENCRYPTION && ByteUtils.copyByteBuf2Bytes(buf)[0] != 0x13) {
+            if (getEncryptionMode() != EncryptionMode.NOT_ENCRYPTION && TorrentUtils.isPlainHandshake(ByteUtils.copyByteBuf2Bytes(buf))) {
                 pendingPeer.initEncryption();
             }
         }
@@ -432,7 +433,7 @@ public class TaskManager {
                     // 解析握手数据
                     byte[] handshakeByte = new byte[68];
                     buf.readBytes(handshakeByte);
-                    if (handshakeByte[0] == 0x13 && handshakeByte[1] == 0x42) {
+                    if (TorrentUtils.isPlainHandshake(handshakeByte)) {
                         //异常情况明文，此时直接将pendingpeer的加密器置空（明文模式
                         log.error("异常情况,明文,peerId:{}", new String(Arrays.copyOfRange(handshakeByte, 48, 68)));
                         pendingPeer.setPeerMessageEncryption(null);
@@ -456,7 +457,7 @@ public class TaskManager {
 
             }
         } else {
-            if (ByteUtils.copyByteBuf2Bytes(buf)[0] != 0x13) {
+            if (!TorrentUtils.isPlainHandshake(ByteUtils.copyByteBuf2Bytes(buf))) {
                 channel.close();
                 return null;
             }

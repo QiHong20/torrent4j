@@ -758,7 +758,7 @@ public class Peer {
         //保存对方的peerId
         this.setPeerId(decode.getPeerIdBytes());
         this.setPeerExtendedSupportInfo(decode.getExtensionBytes());
-        log.info("握手成功! 协议: {}", protocol);
+//        log.debug("握手成功! 协议: {}", protocol);
 //        if (!this.isHandshakeSent()) {
 //            this.sendHandshakeMessage();
 //        }
