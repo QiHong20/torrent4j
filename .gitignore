@@ -44,5 +44,4 @@ build/
 /logs/
 /src/test/java/myTests/
 /dht-route-table.cache
-/dht-route-table.cache
 /cache/
