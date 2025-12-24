@@ -31,9 +31,6 @@ public class PeerHandler {
     }
 
 
-
-
-
     /**
      * 处理接受到的 Metadata 操作请求（请求、数据、reject) <br>
      * metadata 获取到后 metadatainfo !=null
@@ -228,7 +225,7 @@ public class PeerHandler {
     }
 
     public void onUnchokeMessage() {
-        log.debug("收到peer:{} Unchoke消息, 节点非阻塞", peer.getIp());
+        log.debug("收到peer:{}:{} Unchoke消息, 节点非阻塞", peer.getIp(), peer.getPort());
 
         peer.getPeerSessionInfo().setIsChoked(false);
         //尝试请求
@@ -290,7 +287,6 @@ public class PeerHandler {
     }
 
 
-
     /**
      * 处理piece消息
      */
@@ -299,7 +295,7 @@ public class PeerHandler {
             log.error("还未检测完文件数据");
             return;
         }
-        log.debug("收到peer:{} piece数据消息", peer.getIp());
+        log.debug("收到peer:{}:{} piece数据消息", peer.getIp(), peer.getPort());
 
         peer.onReceivedPieceBlock(pieceIndex, offset / (16 * 1024), blockData.length);
         peer.getPieceManager().onBlockReceived(peer, pieceIndex, offset, blockData);
@@ -338,8 +334,6 @@ public class PeerHandler {
     }
 
 
-
-
     public void onSuggest(int pieceIndex) {
         //TODO 提高优先级
         log.debug("收到peer:{} suggest消息，推荐的pieceIndex:{}", peer.getIp(), pieceIndex);
@@ -357,14 +351,11 @@ public class PeerHandler {
     }
 
 
-
     public void onReject(int pieceIndex, int blockOffset, int length) {
         log.debug("收到peer:{} 拒绝请求 | pieceIndex={}, blockIndex={}, length={}", peer.getIp(), pieceIndex, blockOffset / length, length);
 
         //TODO
     }
-
-
 
 
     public void onAllowFast(int pieceIndex) {

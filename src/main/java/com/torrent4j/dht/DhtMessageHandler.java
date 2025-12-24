@@ -130,11 +130,14 @@ public class DhtMessageHandler extends SimpleChannelInboundHandler<DhtReceivedMe
         if (dhtManager.getRoutingTable().addNode(node)) {
 //            log.debug("添加节点成功: {}", node);
         }
-        DhtNode containDhtNode = dhtManager.isContainDhtNode(new NodeId(nodeId));
-        //检测路由表大小是否需要find_node
-        if (dhtManager.getNodeAmount() < 100) {
-            dhtManager.findNode(containDhtNode, dhtManager.getNodeId());
+        if (dhtManager.isRunning()) {
+            DhtNode containDhtNode = dhtManager.isContainDhtNode(new NodeId(nodeId));
+            //检测路由表大小是否需要find_node
+            if (dhtManager.getNodeAmount() < 100) {
+                dhtManager.findNode(containDhtNode, dhtManager.getNodeId());
+            }
         }
+
     }
 
 

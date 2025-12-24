@@ -71,7 +71,9 @@ public class ByteUtils {
 
     public static byte[] copyByteBuf2Bytes(ByteBuf buf) {
         byte[] bytes = new byte[buf.readableBytes()];
-        buf.copy().readBytes(bytes);
+        ByteBuf copy = buf.copy();
+        copy.readBytes(bytes);
+        copy.release();
         return bytes;
     }
 

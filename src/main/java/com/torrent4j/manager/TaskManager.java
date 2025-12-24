@@ -378,7 +378,7 @@ public class TaskManager {
         if (pendingPeer == null) {
             pendingPeer = new PendingPeer(ConnectionRole.SERVER, ip, port);
             this.addPendingPeer(pendingPeer);
-            if (getEncryptionMode() != EncryptionMode.NOT_ENCRYPTION) {
+            if (getEncryptionMode() != EncryptionMode.NOT_ENCRYPTION && ByteUtils.copyByteBuf2Bytes(buf)[0] != 0x13) {
                 pendingPeer.initEncryption();
             }
         }
@@ -454,6 +454,10 @@ public class TaskManager {
 
             }
         } else {
+            if (ByteUtils.copyByteBuf2Bytes(buf)[0] != 0x13) {
+                channel.close();
+                return null;
+            }
             return onHandshakeMessage(channel, ip, port, buf);
         }
 
@@ -504,6 +508,8 @@ public class TaskManager {
                 }
             }
             task.addPeer(peer);
+            //收到握手后初始化会话
+            PeerSessionManager.initSession(channel, peer, pendingPeer);
             this.returnHandshakeMessage(channel, peer, getDhtManager().getNodeId());
         } else {
             // 存在则生成peer并挂载到Task对象中，并且删除待连接对象
@@ -512,15 +518,11 @@ public class TaskManager {
                 peer = Peer.from(pendingPeer);
             }
             task.addPeer(peer);
+            //收到握手后初始化会话
+            PeerSessionManager.initSession(channel, peer, pendingPeer);
         }
         task.emitEvent(new PeerHandshakeSuccessEvent(peer, task));
-
-
-        //收到握手后初始化会话
-        PeerSessionManager.initSession(channel, peer, pendingPeer);
-
         peer.onHandshakeDone(decode);
-
         return peer;
 
 
