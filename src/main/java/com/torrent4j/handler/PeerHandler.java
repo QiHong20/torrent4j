@@ -12,8 +12,6 @@ import com.torrent4j.utils.BEncodeParser;
 import com.torrent4j.utils.PeerMessageDecode;
 import com.torrent4j.utils.bencode.BEncodeElement;
 import com.torrent4j.utils.bencode.DictBEncodeElement;
-import io.netty.buffer.ByteBuf;
-import io.netty.buffer.Unpooled;
 import lombok.extern.slf4j.Slf4j;
 
 import java.nio.ByteBuffer;
@@ -29,40 +27,6 @@ public class PeerHandler {
     public PeerHandler(Peer peer) {
         this.peer = peer;
     }
-
-
-    /**
-     * 处理接受到的 Metadata 操作请求（请求、数据、reject) <br>
-     * metadata 获取到后 metadatainfo !=null
-     *
-     * @param data 数据Bencode包
-     */
-    public void onMetadataExtendOperationMessage(byte[] data) {
-
-        BEncodeElement decode = BEncodeParser.decode(data);
-        if (decode instanceof DictBEncodeElement infoMap) {
-            if (infoMap.containsKey("msg_type")) {
-                Integer msgType = BEncodeParser.getInt(infoMap, "msg_type");
-                Integer pieceIndex = BEncodeParser.getInt(infoMap, "piece");
-                //参考资料https://www.bittorrent.org/beps/bep_0009.html
-                switch (msgType) {
-                    // 请求 request
-                    case 0 -> this.onMetadataPieceRequestMessage(pieceIndex);
-                    case 1 -> this.onMetadataPieceDataMessage(infoMap, pieceIndex);
-                    case 2 -> {
-                        // 拒绝 reject
-                        log.info("收到拒绝 Metadata请求: piece: {}，bencode :{}", pieceIndex, new String(data));
-                    }
-                    default -> log.info("收到未知的 Metadata请求: {}", decode);
-                }
-            } else {
-                log.info("收到未知的 Metadata请求: {}", decode);
-            }
-        } else {
-            log.info("收到未知的 Metadata请求: {}", decode);
-        }
-    }
-
     /**
      * 收到metadata pieceData 消息
      */
@@ -165,12 +129,10 @@ public class PeerHandler {
         if (!taskManager.getDhtManager().isRunning()) {
             return;
         }
-        if (taskManager != null) {
-            pexMessageItemList.stream()
-                    .filter(v -> !v.isDropped())
-                    .forEach(v -> taskManager.getDhtManager()
-                            .addPendingPeer(new PendingPeer(ConnectionRole.CLIENT, peer.getFileNodeId(), v.getIpBytes(), v.getPortBytes())));
-        }
+        pexMessageItemList.stream()
+                .filter(v -> !v.isDropped())
+                .forEach(v -> taskManager.getDhtManager()
+                        .addPendingPeer(new PendingPeer(ConnectionRole.CLIENT, peer.getFileNodeId(), v.getIpBytes(), v.getPortBytes())));
 
     }
 
@@ -242,10 +204,6 @@ public class PeerHandler {
         peer.getPeerSessionInfo().setIsInterested(false);
     }
 
-    public void onHaveMessage(byte[] payload) {
-        int pieceIndex = ByteBuffer.wrap(payload).getInt();
-        this.onHave(pieceIndex);
-    }
 
     public void onHave(int pieceIndex) {
         log.debug("收到peer:{} Have 消息: {}", peer.getIp(), pieceIndex);
@@ -253,9 +211,6 @@ public class PeerHandler {
         peer.sendInitMessage();
     }
 
-    public void onBitfieldMessage(byte[] payload) {
-        this.onBitfield(payload);
-    }
 
     public void onBitfield(byte[] bitfieldData) {
         log.debug("收到peer:{} Bitfield消息", peer.getIp());
@@ -264,20 +219,6 @@ public class PeerHandler {
         peer.sendInitMessage();
     }
 
-    /**
-     * 处理该peer 请求分片消息
-     */
-    public void onRequestMessage(byte[] payload) {
-        log.debug("收到peer:{} request消息", peer.getIp());
-
-        ByteBuf buf = Unpooled.wrappedBuffer(payload);
-        int pieceIndex = buf.readInt();
-        int blockOffset = buf.readInt();
-        int blockLength = buf.readInt();
-
-        this.onRequest(pieceIndex, blockOffset, blockLength);
-
-    }
 
     public void onRequest(int pieceIndex, int blockOffset, int blockLength) {
         log.debug("peer:{},请求分片:{},分片块索引:{},分片块长度:{}", peer.getIp(), pieceIndex, blockOffset, blockLength);
@@ -356,8 +297,10 @@ public class PeerHandler {
 
 
     public void onReject(int pieceIndex, int blockOffset, int length) {
-        log.debug("收到peer:{} 拒绝请求 | pieceIndex={}, blockIndex={}, length={}", peer.getIp(), pieceIndex, blockOffset / length, length);
-
+        int blockIndex = blockOffset / length;
+        log.debug("收到peer:{} 拒绝请求 | pieceIndex={}, blockIndex={}, length={}", peer.getIp(), pieceIndex, blockIndex, length);
+        peer.getPieceManager().onPeerBlockReject(peer, pieceIndex, blockIndex);
+        peer.onRejectPieceBlock(pieceIndex, blockIndex);
         //TODO
     }
 

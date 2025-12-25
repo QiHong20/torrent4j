@@ -374,7 +374,7 @@ public class PieceManager {
         log.debug("收到{}:{}的分片 {} 的块数据, 偏移: {}, 大小: {},第{}/{}块,{}%", peer.getIp(), peer.getPort(), pieceIndex, offset, data.length, blockIndex, getMetadataInfo().getPieceLength() / (16 * 1024) - 1, piece.getCompletedRate() * 100);
         piece.storeBlock(offset, data);
         this.onResponsePeerBlock(peer, pieceIndex, blockIndex);
-        if (!this.checkInValidPeer().isEmpty()) {
+        if (!this.checkInvalidPeer().isEmpty()) {
             log.error("异常情况");
         }
         if (piece.isComplete()) {
@@ -384,7 +384,7 @@ public class PieceManager {
 
     }
 
-    private List<Integer> checkInValidPeer() {
+    private List<Integer> checkInvalidPeer() {
         List<Integer> blockIndexArr = new ArrayList<>();
         for (Piece piece : pieces.values()) {
             if (piece.isComplete()) {
@@ -429,6 +429,16 @@ public class PieceManager {
         Set<Integer> orDefault = requestingPieceBlock.computeIfAbsent(pieceIndex, (v) -> new HashSet<>());
         orDefault.remove(blockIndex);
     }
+
+    /**
+     * 当从某个peer返回了某个piece的某个block 的reject响应
+     */
+    public void onPeerBlockReject(Peer peer, int pieceIndex, int blockIndex) {
+        Map<Integer, Set<Integer>> requestingPieceBlock = peer2RequestingPieceBlocks.computeIfAbsent(peer.getIpPort(), (v) -> new HashMap<>());
+        Set<Integer> orDefault = requestingPieceBlock.computeIfAbsent(pieceIndex, (v) -> new HashSet<>());
+        orDefault.remove(blockIndex);
+    }
+
 
     /**
      * 获取几个 piece  请求分片数组 <br>

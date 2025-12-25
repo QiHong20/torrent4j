@@ -233,6 +233,15 @@ public class Peer {
         this.getTask().emitDownloadData(blockLength);
     }
 
+    /**
+     * 请求pieceBlock 被reject
+     */
+    public void onRejectPieceBlock(int pieceIndex, int blockIndex) {
+        session.pieceBlockRequestTimestampMap.remove((long) pieceIndex << 32 | blockIndex);
+    }
+
+
+
     public Task getTask() {
         return pieceManager.getTask();
     }
