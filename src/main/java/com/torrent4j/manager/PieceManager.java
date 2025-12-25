@@ -443,6 +443,7 @@ public class PieceManager {
         Map<Integer, Set<Integer>> requestingPieceBlock = peer2RequestingPieceBlocks.computeIfAbsent(peer.getIpPort(), (v) -> new HashMap<>());
         Set<Integer> orDefault = requestingPieceBlock.computeIfAbsent(pieceIndex, (v) -> new HashSet<>());
         orDefault.remove(blockIndex);
+        pieces.get(pieceIndex).setBlockNotRequest(blockIndex);
     }
 
 
