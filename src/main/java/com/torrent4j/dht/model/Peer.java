@@ -223,16 +223,16 @@ public class Peer {
      * 请求pieceBlock
      */
     public void onRequestPieceBlock(int pieceIndex, int blockIndex) {
-        session.pieceBlockRequestTimestampMap.put((long) pieceIndex << 32 | blockIndex, System.currentTimeMillis());
+        session.pieceBlockRequestTimestampMap.put(pieceIndex + ":" + blockIndex, System.currentTimeMillis());
         this.emitEvent(new BlockRequestedEvent(this, getTask(), pieceIndex, blockIndex));
     }
 
 
     /**
-     * 请求pieceBlock完成
+     * 请求 pieceBlock完成
      */
     public void onReceivedPieceBlock(int pieceIndex, int blockIndex, int blockLength) {
-        session.pieceBlockRequestTimestampMap.remove((long) pieceIndex << 32 | blockIndex);
+        session.pieceBlockRequestTimestampMap.remove(pieceIndex + ":" + blockIndex);
         this.emitEvent(new BlockReceivedEvent(this, getTask(), pieceIndex, blockIndex));
         this.getTask().emitDownloadData(blockLength);
     }
@@ -241,7 +241,7 @@ public class Peer {
      * 请求pieceBlock 被reject
      */
     public void onRejectPieceBlock(int pieceIndex, int blockIndex) {
-        session.pieceBlockRequestTimestampMap.remove((long) pieceIndex << 32 | blockIndex);
+        session.pieceBlockRequestTimestampMap.remove(pieceIndex + ":" + blockIndex);
     }
 
 
@@ -251,6 +251,8 @@ public class Peer {
 
     public void checkPieceBlockRequestTimeout() {
         session.pieceBlockRequestTimestampMap.entrySet().removeIf(entry -> {
+            String[] split = entry.getKey().split(":");
+            pieceManager.onPeerBlockRemove(this, Integer.parseInt(split[0]), Integer.parseInt(split[1]));
             long timestamp = entry.getValue();
             return System.currentTimeMillis() - timestamp > 15 * 1000;
         });

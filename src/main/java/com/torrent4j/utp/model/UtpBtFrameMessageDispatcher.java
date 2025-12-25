@@ -10,6 +10,9 @@ import lombok.Getter;
 import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
 
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
 /**
  * utp消息，转换成peer能够处理的消息
  * 消息的组合和分割
@@ -19,6 +22,7 @@ import lombok.extern.slf4j.Slf4j;
 public class UtpBtFrameMessageDispatcher {
 
     @Setter
+    @Getter
     private Peer peer;
     private final TaskManager taskManager;
 
@@ -32,6 +36,9 @@ public class UtpBtFrameMessageDispatcher {
 
     @Getter
     private final UtpConnection utpConnection;
+
+    private final ExecutorService messageReceive = Executors.newSingleThreadExecutor();
+
 
     private volatile boolean isRelease = false;
 
@@ -49,18 +56,18 @@ public class UtpBtFrameMessageDispatcher {
      * 接收到数据后处理，内部主要完成了 消息的切分和组合
      *
      */
-    public synchronized void dispatcherData(byte[] data) {
-        if (isRelease) {
-            return;
-        }
-        cache.writeBytes(data);
+    public void dispatcherData(byte[] data) {
+        messageReceive.submit(() -> {
+            if (isRelease) {
+                return;
+            }
+            cache.writeBytes(data);
 //        log.info("转发给peer处理的真实数据,{}", ByteUtils.bytes2HexString(data));
-        this._dispatcherData();
-
-
+            this._dispatcherData();
+        });
     }
 
-    private synchronized void _dispatcherData() {
+    private void _dispatcherData() {
 
         while (true) {
             if (cache.readableBytes() <= 0) {
@@ -116,7 +123,6 @@ public class UtpBtFrameMessageDispatcher {
     public void closeConnection() {
         if (peer != null) {
             peer.closeConnection();
-
         }
     }
 
@@ -125,5 +131,6 @@ public class UtpBtFrameMessageDispatcher {
         this.isRelease = true;
         this.cache.skipBytes(cache.readableBytes());
         this.cache.release();
+        this.messageReceive.shutdown();
     }
 }

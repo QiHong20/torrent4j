@@ -38,7 +38,7 @@ public class UdpMessageDuplexHandler extends ChannelDuplexHandler {
      * @see UtpMessageHandler
      */
     @Override
-    public void channelRead(ChannelHandlerContext ctx, Object msg) throws Exception {
+    public void channelRead(ChannelHandlerContext ctx, Object msg) {
         if (msg instanceof DatagramPacket packet) {
             try {
                 // 1. 从 DatagramPacket 中获取数据（Netty 自动管理 ByteBuf，无复用污染）
@@ -98,7 +98,7 @@ public class UdpMessageDuplexHandler extends ChannelDuplexHandler {
                 UtpConnection utpConnection = taskManager
                         .getUdpServer()
                         .getUtpConnectionManager().getUtpConnection(peerOutGoingHandshakeMessage.getIp(), peerOutGoingHandshakeMessage.getPort());
-                //创建一个新的utp连接
+                //创建一个新的 UTP连接
                 if (utpConnection == null) {
                     utpConnection = taskManager
                             .getUdpServer()
@@ -126,7 +126,7 @@ public class UdpMessageDuplexHandler extends ChannelDuplexHandler {
                     UtpConnection utpConnection = taskManager
                             .getUdpServer()
                             .getUtpConnectionManager().getUtpConnection(peerMessage.getPeer().getIp(), peerMessage.getPeer().getPort());
-                    //创建一个新的utp连接
+                    //创建一个新的 utp 连接
                     if (utpConnection == null) {
                         utpConnection = taskManager
                                 .getUdpServer()

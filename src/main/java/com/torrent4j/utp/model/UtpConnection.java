@@ -2,6 +2,7 @@ package com.torrent4j.utp.model;
 
 import com.torrent4j.dht.model.PendingPeer;
 import com.torrent4j.enums.ConnectionRole;
+import com.torrent4j.enums.UtpConnectionState;
 import com.torrent4j.manager.TaskManager;
 import com.torrent4j.server.message.UtpMessage;
 import io.netty.buffer.ByteBuf;
@@ -12,11 +13,11 @@ import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
 
 import java.net.InetSocketAddress;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * utp 连接管理
@@ -42,7 +43,7 @@ public class UtpConnection {
     private final int port;
 
     @Getter
-    private volatile State state = State.CONNECTING;
+    private volatile UtpConnectionState state = UtpConnectionState.CONNECTING;
 
     @Getter
     private final ConnectionRole role;
@@ -84,8 +85,10 @@ public class UtpConnection {
 
     private final TaskManager taskManager;
 
+    // 序列号 保持自增，用于唯一标识数据包
+    private final AtomicLong serialNumber = new AtomicLong(0);
 
-    private final ExecutorService messageCheck = Executors.newSingleThreadExecutor();
+//    private final ExecutorService sendExecutor = Executors.newSingleThreadExecutor();
 
 
     @Setter
@@ -114,13 +117,20 @@ public class UtpConnection {
         this.port = port;
         this.taskManager = taskManager;
         this.utpBtFrameMessageDispatcher = new UtpBtFrameMessageDispatcher(taskManager, ip, port, this);
-        messageCheck.submit(() -> {
+
+        new Thread(() -> {
             while (true) {
+
+
                 try {
+                    Thread.sleep(10000);
+                    if (System.currentTimeMillis() - lastResponseTime < 5 * 1000) {
+                        continue;
+                    }
                     if (finished.get()) {
                         return;
                     }
-                    if (state == State.CS_SYN_SENT) {
+                    if (state == UtpConnectionState.CS_SYN_SENT) {
                         // 连接超时
                         if (System.currentTimeMillis() - sentStSynTime > 30 * 1000) {
                             finished();
@@ -128,46 +138,56 @@ public class UtpConnection {
                         }
                     }
                     //一分钟未响应也断开连接
-                    if (System.currentTimeMillis() - lastResponseTime > 60 * 1000) {
+                    if (System.currentTimeMillis() - lastResponseTime > 120 * 1000) {
                         //TODO 断开连接回调
                         log.debug("utp {}:{} 超时未响应，断开连接", ip, port);
                         finished();
                     }
-
-                    Thread.sleep(10000);
-                    if (state == State.CS_SYN_SENT) {
+                    if (state == UtpConnectionState.CS_SYN_SENT) {
                         //发送syn数据包
-                        write(synPacket);
-                    } else if (state == State.CS_CONNECTED) {
+                        if (synPacket != null) {
+                            write(synPacket);
+                        }
+                    } else if (state == UtpConnectionState.CS_CONNECTED) {
                         // 重发消息
+//                        if(cacheSendUtpPacket.isEmpty()){
+//                            log.error("没有待发送的了");
+//                            if (utpBtFrameMessageDispatcher.getPeer() != null) {
+//                                utpBtFrameMessageDispatcher.getPeer().sendInitMessage();
+//                                utpBtFrameMessageDispatcher.getPeer().requestMorePiece();
+//                            }
+//                            return;
+//                        }
+
                         checkSendData();
                     }
                 } catch (Exception e) {
                     log.error("error is ", e);
                 }
             }
-        });
+        }).start();
+
 
     }
 
     /**
      * 检测是否发送数据
-     * TODO 同步锁的问题
      */
     public synchronized void checkSendData() {
         //发送了 syn，但是没有返回 syn ack
-        if (state == State.CS_SYN_SENT) {
+        if (state == UtpConnectionState.CS_SYN_SENT) {
             return;
         }
+        List<UtpPacket> cacheSendPacketList = cacheSendUtpPacket.values().stream().sorted((a, b) -> Math.toIntExact(a.get_serialNumber() - b.get_serialNumber())).toList();
 
-
-        for (Short seqNr : cacheSendUtpPacket.keySet()) {
+        for (UtpPacket utpPacket : cacheSendPacketList) {
+            short seqNr = utpPacket.getSeqNr();
 
             if (seqNr <= ackedSeqNr && !((ackedSeqNr - seqNr) >= 32768)) {
                 continue;
             }
             //按照窗口大小发送
-            UtpPacket utpPacket = cacheSendUtpPacket.get(seqNr);
+//            UtpPacket utpPacket = cacheSendUtpPacket.get(seqNr);
             //已经发送过的重发的.或者没发过的需要计算剩余窗口
             if (utpPacket.getLastSendTime() > 0L || canSendData(utpPacket.getData().length)) {
                 //初始化ack值
@@ -177,7 +197,6 @@ public class UtpConnection {
                     }
                     utpPacket.setAckNr(receiveAckNr);
                 }
-
 
                 if (utpPacket.canSend()) {
                     if (utpPacket.getLastSendTime() > 0) {
@@ -197,7 +216,6 @@ public class UtpConnection {
 
             }
         }
-
     }
 
 
@@ -219,14 +237,14 @@ public class UtpConnection {
      * 当收到被ack的消息,删除缓存的发送数据
      */
     private void onAckNr(short ackNr) {
-        lastResponseTime = System.currentTimeMillis();
         ackedSeqNr = ackNr;
-        //去除缓存中的小于ackNr的缓存数据
+        //去除缓存中的小于 ackNr的缓存数据
         cacheSendUtpPacket.entrySet().removeIf(entry -> (entry.getKey() <= ackNr || entry.getKey() - ackNr >= 32768));
     }
 
 
     public void onMessage(UtpMessage msg) {
+        lastResponseTime = System.currentTimeMillis();
         try {
             UtpPacket packet = msg.getPacket();
             this.timestampDifferenceMicroseconds = ((int) (System.nanoTime() / 1000 & 0x0000ffffffffL)) - packet.getTimestampMicroseconds();
@@ -240,12 +258,12 @@ public class UtpConnection {
                 }
                 //数据帧
                 case ST_DATA -> {
-                    if (state == State.CONNECTING) {
+                    if (state == UtpConnectionState.CONNECTING) {
                         log.error("异常情况");
                         return;
                     }
-                    if (state == State.CS_SYN_RECV) {
-                        state = State.CS_CONNECTED;
+                    if (state == UtpConnectionState.CS_SYN_RECV) {
+                        state = UtpConnectionState.CS_CONNECTED;
                     }
                     short seqNr = packet.getSeqNr();
 
@@ -264,9 +282,9 @@ public class UtpConnection {
                 case ST_STATE -> {
                     this.onAckNr(packet.getAckNr());
                     //状态改为已连接
-                    if (state == State.CS_SYN_SENT) {
+                    if (state == UtpConnectionState.CS_SYN_SENT) {
                         log.debug("与 {}:{} 成功建立utp连接", this.ip, this.port);
-                        state = State.CS_CONNECTED;
+                        state = UtpConnectionState.CS_CONNECTED;
                         this.receiveAckNr = (short) (packet.getSeqNr() - 1);
                     }
 
@@ -279,7 +297,7 @@ public class UtpConnection {
                     ackedSeqNr = Integer.MIN_VALUE;
                     cacheSendUtpPacket.clear();
                     cacheReceivedUtpPacket.clear();
-                    state = State.CS_SYN_RECV;
+                    state = UtpConnectionState.CS_SYN_RECV;
                     utpBtFrameMessageDispatcher.setPeer(null);
                     sendStateFrame();
                 }
@@ -291,9 +309,9 @@ public class UtpConnection {
     }
 
     /**
-     * 检测并发送state帧
+     * 检测并发送 state帧
      */
-    private synchronized void checkSendState() {
+    private void checkSendState() {
         short handleSeqData = (short) (receiveAckNr + 1);
         UtpPacket utpPacket = cacheReceivedUtpPacket.get(handleSeqData);
         if (utpPacket == null) {
@@ -322,7 +340,7 @@ public class UtpConnection {
 
     private void sendStateFrame() {
         //发送状态帧
-        UtpPacket utpPacket = new UtpPacket();
+        UtpPacket utpPacket = new UtpPacket(serialNumber.getAndIncrement());
         utpPacket.setType(UtpPacket.PacketType.ST_STATE);
         utpPacket.setConnectionId(connectionId);
         utpPacket.setWndSize(DEFAULT_WINDOW_SIZE);
@@ -341,7 +359,7 @@ public class UtpConnection {
             }
             byte[] data = new byte[Math.min(buf.readableBytes(), 1200)];
             buf.readBytes(data);
-            UtpPacket utpPacket = new UtpPacket();
+            UtpPacket utpPacket = new UtpPacket(serialNumber.getAndIncrement());
             utpPacket.setType(UtpPacket.PacketType.ST_DATA);
             utpPacket.setData(data);
             utpPacket.setTimestampDifferenceMicroseconds(this.timestampDifferenceMicroseconds);
@@ -365,9 +383,9 @@ public class UtpConnection {
             //判断当前状态
             switch (state) {
                 case CONNECTING -> {
-                    state = State.CS_SYN_SENT;
+                    state = UtpConnectionState.CS_SYN_SENT;
                     sentStSynTime = System.currentTimeMillis();
-                    UtpPacket utpPacket = new UtpPacket();
+                    UtpPacket utpPacket = new UtpPacket(serialNumber.getAndIncrement());
                     utpPacket.setType(UtpPacket.PacketType.ST_SYN);
                     utpPacket.setSeqNr(nextSeqNr++);
                     utpPacket.setConnectionId((this.connectionId));
@@ -406,7 +424,7 @@ public class UtpConnection {
     }
 
     public boolean isConnected() {
-        return state == State.CS_CONNECTED;
+        return state == UtpConnectionState.CS_CONNECTED;
     }
 
     /**
@@ -414,7 +432,7 @@ public class UtpConnection {
      */
     public void disconnect() {
         //发送ST_FIN 消息，并且清理数据
-        UtpPacket utpPacket = new UtpPacket();
+        UtpPacket utpPacket = new UtpPacket(serialNumber.getAndIncrement());
         utpPacket.setType(UtpPacket.PacketType.ST_FIN);
         utpPacket.setSeqNr(nextSeqNr++);
         utpPacket.setConnectionId((this.connectionId));
@@ -431,6 +449,7 @@ public class UtpConnection {
      */
     private void release() {
         this.utpBtFrameMessageDispatcher.release();
+//        this.sendExecutor.shutdown();
     }
 
 
@@ -457,27 +476,5 @@ public class UtpConnection {
 //    }
 //
 
-
-    /**
-     * 连接状态
-     */
-    public enum State {
-        /**
-         * 未连接
-         */
-        CONNECTING,
-        /**
-         * 发送syn
-         */
-        CS_SYN_SENT,
-        /**
-         * 接收syn
-         */
-        CS_SYN_RECV,
-        /**
-         * 已连接
-         */
-        CS_CONNECTED
-    }
 
 }

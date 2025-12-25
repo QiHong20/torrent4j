@@ -372,7 +372,7 @@ public class PieceManager {
         Piece piece = pieces.get(pieceIndex);
 
         int blockIndex = offset / (16 * 1024);
-        log.debug("收到{}:{}的分片 {} 的块数据, 偏移: {}, 大小: {},第{}/{}块,{}%", peer.getIp(), peer.getPort(), pieceIndex, offset, data.length, blockIndex, getMetadataInfo().getPieceLength() / (16 * 1024) - 1, piece.getCompletedRate() * 100);
+        log.debug("收到{}:{}的分片数据 {}:{}  大小: {},第{}/{}块,{}%", peer.getIp(), peer.getPort(), pieceIndex, offset / (16 * 1024), data.length, blockIndex, getMetadataInfo().getPieceLength() / (16 * 1024) - 1, piece.getCompletedRate() * 100);
         piece.storeBlock(offset, data);
         this.onResponsePeerBlock(peer, pieceIndex, blockIndex);
         if (!this.checkInvalidPeer().isEmpty()) {
@@ -444,6 +444,13 @@ public class PieceManager {
         Set<Integer> orDefault = requestingPieceBlock.computeIfAbsent(pieceIndex, (v) -> new HashSet<>());
         orDefault.remove(blockIndex);
         pieces.get(pieceIndex).setBlockNotRequest(blockIndex);
+    }
+
+    /**
+     * 当某个peer不下载某个piece block
+     */
+    public void onPeerBlockRemove(Peer peer, int pieceIndex, int blockIndex) {
+        this.onPeerBlockReject(peer, pieceIndex, blockIndex);
     }
 
 

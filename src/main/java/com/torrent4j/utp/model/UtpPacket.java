@@ -4,6 +4,7 @@ import com.torrent4j.utils.ByteUtils;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
 import lombok.Data;
+import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
 
 import java.util.concurrent.atomic.AtomicInteger;
@@ -61,7 +62,15 @@ public class UtpPacket {
 
     private long lastSendTime = 0L;
 
-    public synchronized boolean canSend() {
+    @Getter
+    private final long _serialNumber;
+
+    public UtpPacket(long _serialNumber) {
+
+        this._serialNumber = _serialNumber;
+    }
+
+    public boolean canSend() {
         //TODO 通过重试次数及上一次发送时间来判断是否可以发送
         int andIncrement = retryCount.getAndIncrement();
         if (andIncrement <= 0) {
@@ -154,7 +163,7 @@ public class UtpPacket {
             throw new IllegalArgumentException("UTP 包长度不足 20 字节（头长度）");
         }
         ByteBuf buffer = Unpooled.wrappedBuffer(bytes);
-        UtpPacket packet = new UtpPacket();
+        UtpPacket packet = new UtpPacket(-1);
 
         // 1. type + version
         byte typeVersion = buffer.readByte();

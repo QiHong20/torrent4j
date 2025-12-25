@@ -97,11 +97,11 @@ public class PeerSession {
      * 当前正在请求的pieceIndex+blockIndex的请求时间
      * 15秒则清除
      */
-    public ConcurrentHashMap<Long, Long> pieceBlockRequestTimestampMap = new ConcurrentHashMap<>();
+    public ConcurrentHashMap<String, Long> pieceBlockRequestTimestampMap = new ConcurrentHashMap<>();
 
 
     /**
-     * 是否发送过fast扩展消息
+     * 是否发送过 fast扩展消息
      */
     public AtomicBoolean isSendFastMessage = new AtomicBoolean(false);
     public AtomicBoolean isSendBitFieldMessage = new AtomicBoolean(false);

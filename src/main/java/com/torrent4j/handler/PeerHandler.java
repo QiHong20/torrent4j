@@ -235,7 +235,7 @@ public class PeerHandler {
             log.error("还未检测完文件数据");
             return;
         }
-        log.debug("收到peer:{}:{} piece数据消息", peer.getIp(), peer.getPort());
+//        log.debug("收到peer:{}:{} piece数据消息", peer.getIp(), peer.getPort());
 
         peer.onReceivedPieceBlock(pieceIndex, offset / (16 * 1024), blockData.length);
         peer.getPieceManager().onBlockReceived(peer, pieceIndex, offset, blockData);
