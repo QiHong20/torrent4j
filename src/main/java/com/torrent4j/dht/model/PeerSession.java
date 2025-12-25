@@ -150,7 +150,6 @@ public class PeerSession {
             if (!channel.isActive()) {
                 log.debug("peer:{}连接已关闭", peer.getIp());
                 PeerSessionManager.getTimer(channel).cancel(true);
-                channel.close();
                 return;
 
             }

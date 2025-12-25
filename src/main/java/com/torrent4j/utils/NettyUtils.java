@@ -19,4 +19,10 @@ public class NettyUtils {
         }
         return channel instanceof DatagramChannel;
     }
+
+    public static void closeChannel(Channel channel) {
+        if (isTcp(channel)) {
+            channel.close();
+        }
+    }
 }

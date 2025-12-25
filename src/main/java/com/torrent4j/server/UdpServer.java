@@ -2,7 +2,7 @@ package com.torrent4j.server;
 
 import com.torrent4j.dht.DhtMessageHandler;
 import com.torrent4j.manager.TaskManager;
-import com.torrent4j.utp.handler.UtpMessageHandler;
+import com.torrent4j.netty.handler.udp.UtpMessageHandler;
 import com.torrent4j.utp.manager.UtpConnectionManager;
 import io.netty.bootstrap.Bootstrap;
 import io.netty.channel.*;

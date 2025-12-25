@@ -5,6 +5,7 @@ import com.torrent4j.enums.ConnectionMode;
 import com.torrent4j.model.message.send.TorrentHandshakeMessage;
 import com.torrent4j.server.TcpServer;
 import com.torrent4j.utils.NetUtils;
+import com.torrent4j.utils.NettyUtils;
 import io.netty.buffer.ByteBuf;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.handler.codec.ByteToMessageDecoder;
@@ -33,7 +34,7 @@ public class TcpPeerHandshakeHandler extends ByteToMessageDecoder {
     protected void decode(ChannelHandlerContext ctx, ByteBuf in, List<Object> out) throws Exception {
         // UTP 模式下，不处理握手消息
         if (tcpServer.getTaskManager().getConnectionMode() == ConnectionMode.UTP) {
-            ctx.close();
+            NettyUtils.closeChannel(ctx.channel());
             return;
         }
 

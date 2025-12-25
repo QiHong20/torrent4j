@@ -28,7 +28,6 @@ import io.netty.buffer.Unpooled;
 import io.netty.channel.Channel;
 import io.netty.channel.MultiThreadIoEventLoopGroup;
 import io.netty.channel.nio.NioIoHandler;
-import io.netty.channel.socket.SocketChannel;
 import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
 
@@ -407,7 +406,7 @@ public class TaskManager {
         if (pendingPeer == null) {
             pendingPeer = new PendingPeer(ConnectionRole.SERVER, ip, port);
             this.addPendingPeer(pendingPeer);
-            if (getEncryptionMode() != EncryptionMode.NOT_ENCRYPTION && TorrentUtils.isPlainHandshake(ByteUtils.copyByteBuf2Bytes(buf))) {
+            if (getEncryptionMode() != EncryptionMode.NOT_ENCRYPTION && !TorrentUtils.isPlainHandshake(ByteUtils.copyByteBuf2Bytes(buf))) {
                 pendingPeer.initEncryption();
             }
         }
@@ -495,7 +494,7 @@ public class TaskManager {
             }
         } else {
             if (!TorrentUtils.isPlainHandshake(ByteUtils.copyByteBuf2Bytes(buf))) {
-                channel.close();
+                NettyUtils.closeChannel(channel);
                 return null;
             }
             return onHandshakeMessage(channel, ip, port, buf);
@@ -540,9 +539,7 @@ public class TaskManager {
         PendingPeer pendingPeer = getPendingPeer(ip, port);
         if (task == null) {
             log.error("未找到任务");
-            if (channel instanceof SocketChannel) {
-                channel.close();
-            }
+            NettyUtils.closeChannel(channel);
             throw new RuntimeException("未找到任务");
         }
         this.removePendingPeer(pendingPeer);

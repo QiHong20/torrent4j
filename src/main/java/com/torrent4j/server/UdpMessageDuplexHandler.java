@@ -5,6 +5,7 @@ import com.torrent4j.manager.TaskManager;
 import com.torrent4j.model.MseHandshakeMessage;
 import com.torrent4j.model.message.send.TorrentMessage;
 import com.torrent4j.model.message.send.TorrentPieceMessage;
+import com.torrent4j.netty.handler.udp.UtpMessageHandler;
 import com.torrent4j.server.message.DhtReceivedMessage;
 import com.torrent4j.server.message.PeerMessage;
 import com.torrent4j.server.message.PeerOutGoingHandshakeMessage;
@@ -33,7 +34,7 @@ public class UdpMessageDuplexHandler extends ChannelDuplexHandler {
      * DHT数据包
      *
      * @see com.torrent4j.dht.DhtMessageHandler
-     * @see com.torrent4j.utp.handler.UtpMessageHandler
+     * @see UtpMessageHandler
      */
     @Override
     public void channelRead(ChannelHandlerContext ctx, Object msg) throws Exception {

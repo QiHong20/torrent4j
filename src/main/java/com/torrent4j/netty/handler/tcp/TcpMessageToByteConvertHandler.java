@@ -6,6 +6,7 @@ import com.torrent4j.model.message.send.TorrentMessage;
 import com.torrent4j.server.message.PeerMessage;
 import com.torrent4j.server.message.PeerOutGoingHandshakeMessage;
 import com.torrent4j.utils.ByteUtils;
+import com.torrent4j.utils.NettyUtils;
 import io.netty.buffer.ByteBuf;
 import io.netty.channel.ChannelDuplexHandler;
 import io.netty.channel.ChannelHandlerContext;
@@ -25,7 +26,7 @@ public class TcpMessageToByteConvertHandler extends ChannelDuplexHandler {
                 TorrentMessage torrentMessage = peerMessage.getTorrentMessage();
                 if (torrentMessage instanceof PeerDisconnectMessage) {
                     //断开连接
-                    ctx.close();
+                    NettyUtils.closeChannel(ctx.channel());
                 } else {
                     ByteBuf message = torrentMessage.toMessage();
 //                    log.debug("发送{}消息:{}", torrentMessage.getType().getChineseDesc(), ByteUtils.bytes2HexString(ByteUtils.copyByteBuf2Bytes(message)));
