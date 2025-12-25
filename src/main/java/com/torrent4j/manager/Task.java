@@ -12,6 +12,7 @@ import com.torrent4j.manager.taskevent.TorrentUploadSpeedEvent;
 import com.torrent4j.model.MetadataInfo;
 import com.torrent4j.model.TaskConfig;
 import com.torrent4j.utils.ByteUtils;
+import com.torrent4j.utils.NetUtils;
 import com.torrent4j.utils.SlidingWindowSpeedCalculator;
 import lombok.Getter;
 import lombok.Setter;
@@ -273,10 +274,9 @@ public class Task {
     }
 
     public Peer getPeer(String ipPort) {
-        String[] split = ipPort.split(":");
-        String ip = split[0];
-        int port = Integer.parseInt(split[1]);
-        return getPeer(ip, port);
+        NetUtils.IpPort ipPortEntity = NetUtils.convertIpPort(ipPort);
+
+        return getPeer(ipPortEntity.getIp(), ipPortEntity.getPort());
     }
 
 

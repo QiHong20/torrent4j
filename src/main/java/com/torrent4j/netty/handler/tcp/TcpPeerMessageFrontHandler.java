@@ -42,6 +42,8 @@ public class TcpPeerMessageFrontHandler extends ByteToMessageDecoder {
                 out.add(new TorrentKeepAliveMessage(peer));
                 length = null;
                 continue;
+            } else if (length < 0) {
+                log.error("peer:{}:{}异常情况，长度小于0", peer.getIp(), peer.getPort());
             }
 
             if (in.readableBytes() < length) {

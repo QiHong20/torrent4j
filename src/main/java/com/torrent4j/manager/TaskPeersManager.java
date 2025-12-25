@@ -6,6 +6,7 @@ import com.torrent4j.enums.ConnectionMode;
 import com.torrent4j.enums.EncryptionMode;
 import com.torrent4j.server.TcpServer;
 import com.torrent4j.server.UdpServer;
+import com.torrent4j.utils.NetUtils;
 import io.netty.channel.Channel;
 import io.netty.channel.ChannelFuture;
 import lombok.Getter;
@@ -179,7 +180,7 @@ public class TaskPeersManager {
     }
 
     private String peerMapKey(String ip, int port) {
-        return ip + ":" + port;
+        return NetUtils.convertIpPort(ip, port);
     }
 
     private String peerMapKey(Peer peer) {

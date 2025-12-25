@@ -10,6 +10,7 @@ import com.torrent4j.kad.RoutingTable;
 import com.torrent4j.manager.TaskManager;
 import com.torrent4j.utils.BEncodeParser;
 import com.torrent4j.utils.ByteUtils;
+import com.torrent4j.utils.NetUtils;
 import com.torrent4j.utils.TorrentUtils;
 import com.torrent4j.utils.bencode.BEncodeElement;
 import com.torrent4j.utils.bencode.DictBEncodeElement;
@@ -358,13 +359,14 @@ public class DhtManager {
         ByteBuf byteBuf = Unpooled.wrappedBuffer(findNodeQueryData);
         for (String node : DHT_NODES) {
             try {
-                String[] parts = node.split(":");
-                String ip = parts[0];
-                String port = parts[1];
-                DatagramPacket packet = new DatagramPacket(byteBuf.copy(), new InetSocketAddress(ip, Integer.parseInt(port)));
+                com.torrent4j.utils.NetUtils.IpPort ipPort = NetUtils.convertIpPort(node);
+
+                String ip = ipPort.getIp();
+                int port = ipPort.getPort();
+                DatagramPacket packet = new DatagramPacket(byteBuf.copy(), new InetSocketAddress(ip, port));
                 taskManager.getUdpServer().getChannel().writeAndFlush(packet);
                 log.debug("发送查询节点ping: {}:{}", ip, port);
-                this.asyncPing(ip, Integer.parseInt(port));
+                this.asyncPing(ip, port);
             } catch (Exception e) {
                 log.error("startFindNode error is {}", e.getMessage());
             }

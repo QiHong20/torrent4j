@@ -60,7 +60,7 @@ public class UtpConnectionManager {
     }
 
     public String connectId(String ip, Integer port) {
-        return ip + ":" + port;
+        return NetUtils.convertIpPort(ip, port);
     }
 
     public void removeUtpConnection(String ip, int port) {

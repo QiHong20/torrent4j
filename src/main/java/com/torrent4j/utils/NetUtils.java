@@ -1,6 +1,7 @@
 package com.torrent4j.utils;
 
 import io.netty.channel.ChannelHandlerContext;
+import lombok.Data;
 import lombok.extern.slf4j.Slf4j;
 
 import java.net.InetAddress;
@@ -86,5 +87,74 @@ public class NetUtils {
 
     }
 
+    @Data
+    public static class IpPort {
+        private final String ip;
+        private final int port;
+
+        public IpPort(String ip, int port) {
+            this.ip = ip;
+            this.port = port;
+        }
+
+        public String toString() {
+            return ip + ":" + port;
+        }
+    }
+
+    public static IpPort convertIpPort(String ipPort) {
+        //最后一个冒号分隔兼容ipv6
+        // 空值校验
+        if (ipPort == null || ipPort.trim().isEmpty()) {
+            throw new IllegalArgumentException("IP端口字符串不能为空");
+        }
+
+        String trimIpPort = ipPort.trim();
+        int lastColonIndex = trimIpPort.lastIndexOf(':');
+
+        // 没有找到冒号，格式错误
+        if (lastColonIndex == -1) {
+            throw new IllegalArgumentException("IP端口格式错误，缺少端口分隔符: " + ipPort);
+        }
+
+        // 提取端口部分并校验
+        String portStr = trimIpPort.substring(lastColonIndex + 1);
+        int port;
+        try {
+            port = Integer.parseInt(portStr);
+        } catch (NumberFormatException e) {
+            throw new IllegalArgumentException("端口号不是有效数字: " + portStr, e);
+        }
+
+        // 校验端口范围
+        if (port < 0 || port > 65535) {
+            throw new IllegalArgumentException("端口号超出有效范围(0-65535): " + port);
+        }
+
+        // 提取IP部分
+        String ip = trimIpPort.substring(0, lastColonIndex);
+
+        // 处理IPv6带[]的情况，例如 [2001:0db8:85a3:0000:0000:8a2e:0370:7334]:8080
+        if (ip.startsWith("[") && ip.endsWith("]")) {
+            ip = ip.substring(1, ip.length() - 1);
+        }
+
+        // 校验IP非空
+        if (ip.isEmpty()) {
+            throw new IllegalArgumentException("IP地址不能为空: " + ipPort);
+        }
+
+        return new IpPort(ip, port);
+
+    }
+
+
+    public static String convertIpPort(String ip, int port) {
+        return ip + ":" + port;
+    }
+
+    public static String convertIpPort(IpPort ipPort) {
+        return ipPort.getIp() + ":" + ipPort.getPort();
+    }
 
 }

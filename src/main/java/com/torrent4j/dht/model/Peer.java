@@ -167,7 +167,7 @@ public class Peer {
     }
 
     public String getIpPort() {
-        return getIp() + ":" + getPort();
+        return NetUtils.convertIpPort(getIp(), getPort());
     }
 
 

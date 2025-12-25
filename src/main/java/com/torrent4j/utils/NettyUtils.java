@@ -13,6 +13,7 @@ public class NettyUtils {
 
         return channel instanceof SocketChannel;
     }
+
     public static boolean isUdp(Channel channel) {
         if (channel == null) {
             return false;
@@ -25,4 +26,6 @@ public class NettyUtils {
             channel.close();
         }
     }
+
+
 }

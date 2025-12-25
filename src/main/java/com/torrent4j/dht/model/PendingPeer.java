@@ -81,7 +81,7 @@ public class PendingPeer {
     }
 
     public static String getMapKey(String ip, int port) {
-        return ip + ":" + port;
+        return NetUtils.convertIpPort(ip, port);
     }
 
     public String getIp() {
