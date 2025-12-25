@@ -273,6 +273,7 @@ public class PieceManager {
                 piece.setBlockNotRequest(blockIndex);
             }
         }
+        peer2RequestingPieceBlocks.remove(peer.getIpPort());
 
     }
 
@@ -384,8 +385,13 @@ public class PieceManager {
 
     }
 
-    private List<Integer> checkInvalidPeer() {
-        List<Integer> blockIndexArr = new ArrayList<>();
+    /**
+     * 检测是否有正在请求的block的peer已经断线了，（用于检测逃逸的block
+     *
+     * @return
+     */
+    private List<String> checkInvalidPeer() {
+        List<String> blockIndexArr = new ArrayList<>();
         for (Piece piece : pieces.values()) {
             if (piece.isComplete()) {
                 continue;
@@ -393,7 +399,7 @@ public class PieceManager {
             for (Map.Entry<Integer, String> integerStringEntry : piece.getBlockRequestedMap().entrySet()) {
 
                 if (!task.getPeer(integerStringEntry.getValue()).isConnecting()) {
-                    blockIndexArr.add(integerStringEntry.getKey());
+                    blockIndexArr.add(piece.getIndex() + ":" + integerStringEntry.getKey());
                 }
             }
         }

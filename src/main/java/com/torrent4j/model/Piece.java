@@ -174,6 +174,19 @@ public class Piece {
         return receivedBlocks.cardinality() * 1.0 / getBlockAmount(data.length);
     }
 
+    /**
+     * 返回完成度
+     */
+    public long getCompletedBytes() {
+        if (isComplete()) {
+            return receivedBlocks.length();
+        }
+        if (data == null) {
+            return 0;
+        }
+        return receivedBlocks.cardinality() * 16L * 1024L;
+    }
+
 
     /**
      * 存储块数据
