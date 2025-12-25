@@ -117,7 +117,7 @@ public class PeerMessageEncryption {
         //=========================== 2. 发送 Packet 1（公钥 + 随机填充）
         byte[] pad = MsePeConstants.generatePadData();
         ByteBuf packet1 = this.buildPublicKeyPacket(Ya, pad);
-        log.info("发送cilent packet1 消息{}:{}", pendingPeer.getIp(), pendingPeer.getPort());
+        log.info("发送{}:{} cilent packet1 消息 :{}", pendingPeer.getIp(), pendingPeer.getPort(), ByteUtils.bytes2HexString(ByteUtils.copyByteBuf2Bytes(packet1)));
         MseHandshakeMessage msg = new MseHandshakeMessage(packet1, peerId, pendingPeer);
         channel.writeAndFlush(msg);
         state = MseHandshakeState.WAITING_FOR_PUBLIC_KEY;

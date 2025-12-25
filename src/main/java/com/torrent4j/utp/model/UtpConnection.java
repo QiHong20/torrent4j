@@ -16,6 +16,7 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * utp 连接管理
@@ -90,12 +91,19 @@ public class UtpConnection {
     @Setter
     @Getter
     private PendingPeer pendingPeer;
-    @Getter
-    private boolean isFinished = false;
+    private AtomicBoolean finished = new AtomicBoolean(false);
 
     private long sentStSynTime = 0;
 
     private UtpPacket synPacket;
+
+    private void finished() {
+        this.finished.set(true);
+    }
+
+    public boolean isFinished() {
+        return finished.get();
+    }
 
     // 数据重组缓存（如果业务数据被 UTP 分片，需缓存分片数据）
     // 简化版：假设业务数据不分片，直接透传；如需分片重组，可扩展为 Map<Short, ByteBuf> 缓存分片
@@ -108,21 +116,24 @@ public class UtpConnection {
         this.utpBtFrameMessageDispatcher = new UtpBtFrameMessageDispatcher(taskManager, ip, port, this);
         messageCheck.submit(() -> {
             while (true) {
-                if (isFinished) {
-                    return;
-                }
-                if (state == State.CS_SYN_SENT) {
-                    // 连接超时
-                    if (java.lang.System.currentTimeMillis() - sentStSynTime > 30 * 1000) {
-                        isFinished = true;
-                        taskManager.reConnectPeer(this.getPendingPeer());
-                    }
-                }
-                //一分钟未响应也断开连接
-                if (System.currentTimeMillis() - lastResponseTime > 60 * 1000) {
-                    isFinished = true;
-                }
                 try {
+                    if (finished.get()) {
+                        return;
+                    }
+                    if (state == State.CS_SYN_SENT) {
+                        // 连接超时
+                        if (System.currentTimeMillis() - sentStSynTime > 30 * 1000) {
+                            finished();
+                            taskManager.reConnectPeer(this.getPendingPeer());
+                        }
+                    }
+                    //一分钟未响应也断开连接
+                    if (System.currentTimeMillis() - lastResponseTime > 60 * 1000) {
+                        //TODO 断开连接回调
+                        log.debug("utp {}:{} 超时未响应，断开连接", ip, port);
+                        finished();
+                    }
+
                     Thread.sleep(10000);
                     if (state == State.CS_SYN_SENT) {
                         //发送syn数据包
@@ -131,8 +142,8 @@ public class UtpConnection {
                         // 重发消息
                         checkSendData();
                     }
-                } catch (InterruptedException e) {
-
+                } catch (Exception e) {
+                    log.error("error is ", e);
                 }
             }
         });
@@ -141,6 +152,7 @@ public class UtpConnection {
 
     /**
      * 检测是否发送数据
+     * TODO 同步锁的问题
      */
     public synchronized void checkSendData() {
         //发送了 syn，但是没有返回 syn ack
@@ -223,7 +235,7 @@ public class UtpConnection {
                 // 终止
                 case ST_FIN -> {
                     utpBtFrameMessageDispatcher.closeConnection();
-                    isFinished = true;
+                    finished();
                     taskManager.getUdpServer().getUtpConnectionManager().removeUtpConnection(this.ip, this.port);
                 }
                 //数据帧
@@ -253,6 +265,7 @@ public class UtpConnection {
                     this.onAckNr(packet.getAckNr());
                     //状态改为已连接
                     if (state == State.CS_SYN_SENT) {
+                        log.debug("与 {}:{} 成功建立utp连接", this.ip, this.port);
                         state = State.CS_CONNECTED;
                         this.receiveAckNr = (short) (packet.getSeqNr() - 1);
                     }
@@ -408,7 +421,7 @@ public class UtpConnection {
         utpPacket.setAckNr(receiveAckNr);
         utpPacket.setWndSize(0);
         this.write(utpPacket);
-        isFinished = true;
+        finished();
         this.release();
 
     }

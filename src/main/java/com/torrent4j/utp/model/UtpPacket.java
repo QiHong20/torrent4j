@@ -76,11 +76,10 @@ public class UtpPacket {
 
     @Override
     public String toString() {
-        return "UtpPacket{" +
+        return "{" +
                 "type=" + type +
                 ", seq_nr=" + seqNr +
                 ", ack_nr=" + ackNr +
-                ", ver=" + ver +
                 ", extension=" + extension +
                 ", connection_id=" + connectionId +
                 ", timestamp_microseconds=" + timestampMicroseconds +
@@ -88,6 +87,7 @@ public class UtpPacket {
                 ", wnd_size=" + wndSize +
 
                 (data != null && type == PacketType.ST_FIN ? ", data=" + ByteUtils.bytes2HexString(data) : "") +
+//                (data != null  ? ", data=" + ByteUtils.bytes2HexString(data) : "") +
                 '}';
     }
 

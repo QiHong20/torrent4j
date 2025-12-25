@@ -205,6 +205,9 @@ public class Peer {
 
             this.session.havePieces = new BitSet(pieceCount);
             this.session.havePieces.set(1, pieceCount);
+            for (int i = 0; i < this.getMetadataInfo().getPieceCount(); i++) {
+                this.markPieceAvailable(i);
+            }
         } else if (this.session.fastExtendedInfo.getHaveNone()) {
             this.session.havePieces = new BitSet(pieceCount);
         } else if (this.session.bitfield != null) {
@@ -212,6 +215,7 @@ public class Peer {
         }
 
         this.session.bitfield = null;
+
 
     }
 
@@ -239,7 +243,6 @@ public class Peer {
     public void onRejectPieceBlock(int pieceIndex, int blockIndex) {
         session.pieceBlockRequestTimestampMap.remove((long) pieceIndex << 32 | blockIndex);
     }
-
 
 
     public Task getTask() {

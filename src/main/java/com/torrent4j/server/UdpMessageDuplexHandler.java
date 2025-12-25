@@ -5,6 +5,7 @@ import com.torrent4j.manager.TaskManager;
 import com.torrent4j.model.MseHandshakeMessage;
 import com.torrent4j.model.message.send.TorrentMessage;
 import com.torrent4j.model.message.send.TorrentPieceMessage;
+import com.torrent4j.model.message.send.TorrentRequestMessage;
 import com.torrent4j.netty.handler.udp.UtpMessageHandler;
 import com.torrent4j.server.message.DhtReceivedMessage;
 import com.torrent4j.server.message.PeerMessage;
@@ -135,9 +136,12 @@ public class UdpMessageDuplexHandler extends ChannelDuplexHandler {
 
                     ByteBuf message = torrentMessage.toMessage();
                     if (torrentMessage instanceof TorrentPieceMessage torrentPieceMessage) {
-                        log.debug("发送{}消息:{}", torrentMessage.getType().getChineseDesc(), torrentPieceMessage.getPieceIndex());
+                        log.debug("发送{}，{}消息:{}", torrentMessage.getPeer().getIpPort(), torrentMessage.getType().getChineseDesc(), torrentPieceMessage.getPieceIndex());
+                    } else if (torrentMessage instanceof TorrentRequestMessage torrentRequestMessage) {
+                        log.debug("发送{}，{}消息:{}:{},message:{}", torrentMessage.getPeer().getIpPort(), torrentMessage.getType().getChineseDesc(), torrentRequestMessage.getPieceIndex(), torrentRequestMessage.getBlockIndex(), ByteUtils.bytes2HexString(ByteUtils.copyByteBuf2Bytes(message)));
+
                     } else {
-                        log.debug("发送{}消息:{}", torrentMessage.getType().getChineseDesc(), ByteUtils.bytes2HexString(ByteUtils.copyByteBuf2Bytes(message)));
+                        log.debug("发送{}，{}消息:{}", torrentMessage.getPeer().getIpPort(), torrentMessage.getType().getChineseDesc(), ByteUtils.bytes2HexString(ByteUtils.copyByteBuf2Bytes(message)));
                     }
                     utpConnection.write(message);
                 }
