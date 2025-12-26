@@ -51,71 +51,81 @@ public class UtpBtFrameMessageDispatcher {
     }
 
 
-
     /**
      * 接收到数据后处理，内部主要完成了 消息的切分和组合
      *
      */
-    public void dispatcherData(byte[] data) {
+    public synchronized void dispatcherData(byte[] data) {
         messageReceive.submit(() -> {
-            if (isRelease) {
-                return;
-            }
-            cache.writeBytes(data);
+            try {
+                if (isRelease) {
+                    return;
+                }
+                cache.writeBytes(data);
 //        log.info("转发给peer处理的真实数据,{}", ByteUtils.bytes2HexString(data));
-            this._dispatcherData();
+                this._dispatcherData();
+            } catch (Exception e) {
+                log.error("dispatcher error", e);
+                throw e;
+            }
+
         });
     }
 
     private void _dispatcherData() {
 
-        while (true) {
-            if (cache.readableBytes() <= 0) {
+        if (cache.readableBytes() <= 0) {
+            return;
+        }
+        if (peer == null) {
+            if (cache.readableBytes() < 68) {
                 return;
             }
+            this.peer = taskManager.onFrontMessage(taskManager.getUdpServer().getChannel(), ip, port, cache);
             if (peer == null) {
-                if (cache.readableBytes() < 68) {
-                    return;
-                }
-                this.peer = taskManager.onFrontMessage(taskManager.getUdpServer().getChannel(), ip, port, cache);
-                if (peer == null) {
-                    return;
-                }
+                return;
             }
-           else {
+        } else {
 
-                while (cache.readableBytes() >= 4) {
-                    if (length == null) {
-                        // 读取消息长度
-                        byte[] lengthBytes = new byte[4];
-                        cache.readBytes(lengthBytes);
-                        lengthBytes = peer.decrypt(lengthBytes);
-                        length = ByteUtils.bytes2Int(lengthBytes);
-                    }
-
-                    cache.markReaderIndex();
-                    if (length == 0) {
-                        // Keep-alive消息，忽略
-                        peer.onHeartBeat();
-                        log.debug("收到peer:{} keep-alive消息", peer.getIp());
-                        length = null;
-                        continue;
-                    }
-
-                    if (cache.readableBytes() < length) {
-                        // 数据不完整，重置并等待更多数据
-                        cache.resetReaderIndex();
-                        return;
-                    }
-
-                    byte[] payload = new byte[length];
-                    cache.readBytes(payload);
-
-                    TorrentReceiveMessage receiveMessage = TorrentReceiveMessage.decodeMessage(peer, payload);
-                    peer.onMessage(receiveMessage);
-                    length = null;
+            while (cache.readableBytes() >= 4) {
+                if (length == null) {
+                    // 读取消息长度
+                    byte[] lengthBytes = new byte[4];
+                    cache.readBytes(lengthBytes);
+                    lengthBytes = peer.decrypt(lengthBytes);
+                    length = ByteUtils.bytes2Int(lengthBytes);
                 }
 
+                cache.markReaderIndex();
+                if (length == 0) {
+                    // Keep-alive消息，忽略
+                    peer.onHeartBeat();
+                    log.debug("收到peer:{} keep-alive消息", peer.getIp());
+                    length = null;
+                    continue;
+                }
+                if (length > 20000) {
+                    log.error("异常情况");
+                    throw new RuntimeException("异常情况");
+                }
+                if (length < 0) {
+                    log.error("异常情况");
+                    throw new RuntimeException("异常情况");
+                }
+
+                if (cache.readableBytes() < length) {
+                    // 数据不完整，重置并等待更多数据
+                    cache.resetReaderIndex();
+                    return;
+                }
+
+                byte[] payload = new byte[length];
+                cache.readBytes(payload);
+
+                TorrentReceiveMessage receiveMessage = TorrentReceiveMessage.decodeMessage(peer, payload);
+                log.info("dispatcherData 收到消息:{}", receiveMessage.getType().getChineseDesc());
+                peer.onMessage(receiveMessage);
+                length = null;
             }
         }
     }

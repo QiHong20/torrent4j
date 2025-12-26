@@ -5,6 +5,7 @@ import com.torrent4j.enums.ConnectionRole;
 import com.torrent4j.enums.UtpConnectionState;
 import com.torrent4j.manager.TaskManager;
 import com.torrent4j.server.message.UtpMessage;
+import com.torrent4j.utils.UtpBaseDelayCalculator;
 import com.torrent4j.utils.UtpUtils;
 import io.netty.buffer.ByteBuf;
 import io.netty.channel.Channel;
@@ -99,6 +100,8 @@ public class UtpConnection {
     private long sentStSynTime = 0;
 
     private UtpPacket synPacket;
+
+    private UtpBaseDelayCalculator delayCalculator = new UtpBaseDelayCalculator();
 
     private void finished() {
         this.finished.set(true);
@@ -277,13 +280,13 @@ public class UtpConnection {
     private synchronized void onAckNr(short ackNr) {
 
         if (ackNr < ackedSeqNr && !((ackedSeqNr - ackNr) >= 32768)) {
-            log.debug("过时的消息，跳过 ackNr is {},ackedSeqNr is {}", ackNr, ackedSeqNr);
+//             log.debug("过时的消息，跳过 ackNr is {},ackedSeqNr is {}", ackNr, ackedSeqNr);
             return;
         } else if (ackNr < ackedSeqNr) {
-            log.debug("循环了，ackNr is {},ackedSeqNr is {}", ackNr, ackedSeqNr);
+//            log.debug("循环了，ackNr is {},ackedSeqNr is {}", ackNr, ackedSeqNr);
         }
         ackedSeqNr = ackNr;
-        log.info("当前被ackNr:{}，ackedSeqNr is{}", ackNr, ackedSeqNr);
+//        log.debug("当前被ackNr:{}，ackedSeqNr is{}", ackNr, ackedSeqNr);
         //去除缓存中的小于 ackNr的缓存数据
         cacheSendUtpPacket.entrySet().removeIf(entry -> (entry.getKey() <= ackNr || entry.getKey() - ackNr >= 32768));
     }
@@ -294,6 +297,14 @@ public class UtpConnection {
         try {
             UtpPacket packet = msg.getPacket();
             this.timestampDifferenceMicroseconds = UtpUtils.getTimestampDifferenceMicroseconds(packet.getTimestampMicroseconds());
+            delayCalculator.addDiff(this.timestampDifferenceMicroseconds);
+            long ourDelay = delayCalculator.calculateOurDelay(this.timestampDifferenceMicroseconds);
+            log.debug("当前差值：{} 微秒，基准延迟：{} 微秒，缓冲延迟：{} 微秒", this.timestampDifferenceMicroseconds, delayCalculator.getBaseDelayUs(), ourDelay);
+            log.debug("当前ackedSeqNr（被ack的seq ={},nextSeqNr(下一个序列号)={},缓存的中的待发送数据数量={}", ackedSeqNr, nextSeqNr, cacheSendUtpPacket.size());
+//            if (utpBtFrameMessageDispatcher.getPeer() != null) {
+//                log.debug("待响应的分片数量={}", utpBtFrameMessageDispatcher.getPeer().getRequestingLength());
+//            }
+
             //初始化
             switch (packet.getType()) {
                 // 终止
@@ -363,6 +374,7 @@ public class UtpConnection {
         if (utpPacket == null) {
             return;
         }
+//        log.info("dispatcher packet ,seqNr={}", utpPacket.getSeqNr());
         this.utpBtFrameMessageDispatcher.dispatcherData(utpPacket.getData());
         cacheReceivedUtpPacket.remove(handleSeqData);
 
@@ -373,6 +385,7 @@ public class UtpConnection {
             if (utpPacket == null) {
                 break;
             } else {
+//                log.debug("dispatcher pakcet ,seqNr={}", utpPacket.getSeqNr());
                 this.utpBtFrameMessageDispatcher.dispatcherData(utpPacket.getData());
                 cacheReceivedUtpPacket.remove(handleSeqData);
                 receiveAckNr = handleSeqData;
