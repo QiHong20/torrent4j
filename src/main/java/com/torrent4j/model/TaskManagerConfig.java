@@ -16,6 +16,12 @@ public class TaskManagerConfig {
     @Getter
     @Setter
     private File torrentCache;
+    /**
+     * Peer同时并发请求Block的基础数量（动态调整的基准值）
+     */
+    @Getter
+    @Setter
+    private Integer peerBaseConcurrentBlockRequests = 16;
 
     public static TaskManagerConfig defaultConfig() {
         TaskManagerConfig taskManagerConfig = new TaskManagerConfig();

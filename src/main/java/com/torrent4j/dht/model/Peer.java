@@ -239,7 +239,7 @@ public class Peer {
     }
 
     private void setNotRequestPieceBlock(int pieceIndex, int blockIndex, String reason) {
-        log.info("{}:{} 设置没有正在下载分片,{}:{},reason:{}", getIp(), getPort(), pieceIndex, blockIndex, reason);
+//        log.info("{}:{} 设置没有正在下载分片,{}:{},reason:{}", getIp(), getPort(), pieceIndex, blockIndex, reason);
         session.pieceBlockRequestTimestampMap.remove(pieceIndex + ":" + blockIndex);
         pieceManager.onPeerBlockRemove(this, pieceIndex, blockIndex);
     }
@@ -280,10 +280,11 @@ public class Peer {
     }
 
     /**
-     * 获取该peer剩余能获取的数量（目前设置了16个并发
+     * 获取该peer剩余能获取的数量
+     * //TODO 考虑动态扩容 本地环境 utp协议16个并发，单per大约295KB/s
      */
     public int getRestPieceBlockRequestCount() {
-        int size = 16 - session.pieceBlockRequestTimestampMap.size();
+        int size = getTask().getTaskManager().getTaskManagerConfig().getPeerBaseConcurrentBlockRequests() - session.pieceBlockRequestTimestampMap.size();
         return Math.max(size, 0);
     }
 
@@ -298,19 +299,7 @@ public class Peer {
         return null;
     }
 
-    public boolean isIpv4() {
-        return ipBytes.length == 4;
-    }
 
-    public boolean isIpv6() {
-        return ipBytes.length == 16;
-    }
-
-
-    public int compareTo(Peer o) {
-        //对比ip和port
-        return getIp().compareTo(o.getIp()) + getPort().compareTo(o.getPort());
-    }
 
     public String toString() {
         return String.format("%s:%s,infoHash:%s", getIp(), getPort(), ByteUtils.bytes2HexString(fileNodeId));

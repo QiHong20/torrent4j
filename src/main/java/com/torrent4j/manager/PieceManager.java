@@ -76,12 +76,6 @@ public class PieceManager {
     private final File savePath;
 
     /**
-     * 最大同时请求的分片数量
-     */
-    private final int MAX_ACTIVE_PIECES = 16;
-
-
-    /**
      * 单线程池 用于文件的写入/校验文件 (文件相关的所有操作)
      */
     private final ExecutorService fileOperationSingleThreadPool = Executors.newSingleThreadExecutor();
