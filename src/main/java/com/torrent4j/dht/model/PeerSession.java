@@ -9,7 +9,6 @@ import com.torrent4j.model.PeerSessionInfo;
 import com.torrent4j.model.message.send.TorrentHaveMessage;
 import com.torrent4j.model.message.send.TorrentKeepAliveMessage;
 import com.torrent4j.model.message.send.TorrentMessage;
-import com.torrent4j.model.message.send.TorrentRequestMessage;
 import com.torrent4j.server.message.PeerMessage;
 import com.torrent4j.utils.NettyUtils;
 import io.netty.channel.Channel;
@@ -19,7 +18,6 @@ import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
 
 import java.util.BitSet;
-import java.util.List;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -177,8 +175,6 @@ public class PeerSession {
             //检测是否需要获取。
 
             peer.checkPieceBlockRequestTimeout();
-            List<TorrentRequestMessage> requestPieceMessages = peer.getPieceManager().getRequestPieceMessages(peer);
-            peer.addRequestData(requestPieceMessages);
             boolean pushed = peer.requestMorePiece();
 
 

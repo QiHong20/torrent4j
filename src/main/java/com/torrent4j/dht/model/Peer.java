@@ -223,6 +223,7 @@ public class Peer {
      * 请求pieceBlock
      */
     public void onRequestPieceBlock(int pieceIndex, int blockIndex) {
+        log.info("{}:{} 设置正在下载分片,{}:{}", getIp(), getPort(), pieceIndex, blockIndex);
         session.pieceBlockRequestTimestampMap.put(pieceIndex + ":" + blockIndex, System.currentTimeMillis());
         this.emitEvent(new BlockRequestedEvent(this, getTask(), pieceIndex, blockIndex));
     }
@@ -232,16 +233,22 @@ public class Peer {
      * 请求 pieceBlock完成
      */
     public void onReceivedPieceBlock(int pieceIndex, int blockIndex, int blockLength) {
-        session.pieceBlockRequestTimestampMap.remove(pieceIndex + ":" + blockIndex);
+        this.setNotRequestPieceBlock(pieceIndex, blockIndex, "received");
         this.emitEvent(new BlockReceivedEvent(this, getTask(), pieceIndex, blockIndex));
         this.getTask().emitDownloadData(blockLength);
+    }
+
+    private void setNotRequestPieceBlock(int pieceIndex, int blockIndex, String reason) {
+        log.info("{}:{} 设置没有正在下载分片,{}:{},reason:{}", getIp(), getPort(), pieceIndex, blockIndex, reason);
+        session.pieceBlockRequestTimestampMap.remove(pieceIndex + ":" + blockIndex);
+        pieceManager.onPeerBlockRemove(this, pieceIndex, blockIndex);
     }
 
     /**
      * 请求pieceBlock 被reject
      */
     public void onRejectPieceBlock(int pieceIndex, int blockIndex) {
-        session.pieceBlockRequestTimestampMap.remove(pieceIndex + ":" + blockIndex);
+        setNotRequestPieceBlock(pieceIndex, blockIndex, "reject");
     }
 
 
@@ -250,12 +257,26 @@ public class Peer {
     }
 
     public void checkPieceBlockRequestTimeout() {
-        session.pieceBlockRequestTimestampMap.entrySet().removeIf(entry -> {
-            String[] split = entry.getKey().split(":");
-            pieceManager.onPeerBlockRemove(this, Integer.parseInt(split[0]), Integer.parseInt(split[1]));
+
+        Set<Map.Entry<String, Long>> entries = session.pieceBlockRequestTimestampMap.entrySet();
+        Iterator<Map.Entry<String, Long>> iterator = entries.iterator();
+        while (iterator.hasNext()) {
+            Map.Entry<String, Long> entry = iterator.next();
             long timestamp = entry.getValue();
-            return System.currentTimeMillis() - timestamp > 15 * 1000;
-        });
+            if (System.currentTimeMillis() - timestamp > 15 * 1000) {
+                String[] split = entry.getKey().split(":");
+                int pieceIndex = Integer.parseInt(split[0]);
+                int blockIndex = Integer.parseInt(split[1]);
+                log.info("{}:{} 设置没有正在下载分片,{}:{},reason:{}", getIp(), getPort(), pieceIndex, blockIndex, "timeout");
+
+                pieceManager.onPeerBlockRemove(this, pieceIndex, blockIndex);
+                iterator.remove();
+            }
+        }
+
+
+
+
     }
 
     /**
@@ -513,13 +534,12 @@ public class Peer {
      *
      * @return 是否push（flush
      */
-    public boolean requestMorePiece() {
-
+    public synchronized boolean requestMorePiece() {
         if (!isConnecting() || isPause.get()) {
             return false;
         }
 
-        //尝试请求
+        //获取请求piece的消息
         List<TorrentRequestMessage> requestPieceMessages = this.getPieceManager().getRequestPieceMessages(this);
         this.cachedRequestDataList.addAll(requestPieceMessages);
 
@@ -665,59 +685,66 @@ public class Peer {
 
 
     public void onMessage(TorrentReceiveMessage torrentReceiveMessage) {
-        PeerMessageTypeEnum messageTypeEnum = torrentReceiveMessage.getType();
-        switch (messageTypeEnum) {
-            case CHOKE -> peerHandler.onChokeMessage();
-            case UNCHOKE -> peerHandler.onUnchokeMessage();
-            case INTERESTED -> peerHandler.onInterestedMessage();
-            case NOT_INTERESTED -> peerHandler.onNotInterestedMessage();
-            case HAVE -> peerHandler.onHave(((TorrentReceiveHaveMessage) torrentReceiveMessage).getPieceIndex());
-            case BITFIELD ->
-                    peerHandler.onBitfield(((TorrentReceiveBitfieldMessage) torrentReceiveMessage).getBitfieldData());
-            case REQUEST ->
-                    peerHandler.onRequest(((TorrentReceiveRequestMessage) torrentReceiveMessage).getPieceIndex(),
-                            ((TorrentReceiveRequestMessage) torrentReceiveMessage).getBlockOffset(),
-                            ((TorrentReceiveRequestMessage) torrentReceiveMessage).getBlockLength());
-            case PIECE -> peerHandler.onPiece(((TorrentReceivePieceMessage) torrentReceiveMessage).getPieceIndex(),
-                    ((TorrentReceivePieceMessage) torrentReceiveMessage).getBlockOffset(),
-                    ((TorrentReceivePieceMessage) torrentReceiveMessage).getBlockData());
-            case CANCEL -> peerHandler.onCancel(((TorrentReceiveCancelMessage) torrentReceiveMessage).getPieceIndex());
-            //Peers supporting the DHT set the last bit of the 8-byte reserved flags exchanged in the BitTorrent protocol handshake. Peer receiving a handshake indicating the remote peer supports the DHT should send a PORT message. It begins with byte 0x09 and has a two byte payload containing the UDP port of the DHT node in network byte order. Peers that receive this message should attempt to ping the node on the received port and IP address of the remote peer. If a response to the ping is recieved, the node should attempt to insert the new contact information into their routing table according to the usual rules.
-            //https://www.bittorrent.org/beps/bep_0005.html#bittorrent-protocol-extension
-            case PORT -> peerHandler.onDhtPort(((TorrentReceivePortMessage) torrentReceiveMessage).getPort());
-            //https://www.bittorrent.org/beps/bep_0004.html
-            case SUGGEST ->
-                    peerHandler.onSuggest(((TorrentReceiveSuggestMessage) torrentReceiveMessage).getPieceIndex());
-            //https://www.bittorrent.org/beps/bep_0006.html
-            case HAVE_ALL -> peerHandler.onHaveAllMessage();
-            //https://www.bittorrent.org/beps/bep_0006.html
-            case HAVE_NONE -> peerHandler.onHaveNoneMessage();
-            //https://www.bittorrent.org/beps/bep_0004.html
-            case REJECT -> peerHandler.onReject(((TorrentReceiveRejectMessage) torrentReceiveMessage).getPieceIndex(),
-                    ((TorrentReceiveRejectMessage) torrentReceiveMessage).getBlockOffset(),
-                    ((TorrentReceiveRejectMessage) torrentReceiveMessage).getBlockLength());
-            //https://www.bittorrent.org/beps/bep_0006.html
-            //https://www.bittorrent.org/beps/bep_0004.html
-            case ALLOWED_FAST ->
-                    peerHandler.onAllowFast(((TorrentReceiveAllowFastMessage) torrentReceiveMessage).getPieceIndex());
+        try {
+            PeerMessageTypeEnum messageTypeEnum = torrentReceiveMessage.getType();
+            switch (messageTypeEnum) {
+                case CHOKE -> peerHandler.onChokeMessage();
+                case UNCHOKE -> peerHandler.onUnchokeMessage();
+                case INTERESTED -> peerHandler.onInterestedMessage();
+                case NOT_INTERESTED -> peerHandler.onNotInterestedMessage();
+                case HAVE -> peerHandler.onHave(((TorrentReceiveHaveMessage) torrentReceiveMessage).getPieceIndex());
+                case BITFIELD ->
+                        peerHandler.onBitfield(((TorrentReceiveBitfieldMessage) torrentReceiveMessage).getBitfieldData());
+                case REQUEST ->
+                        peerHandler.onRequest(((TorrentReceiveRequestMessage) torrentReceiveMessage).getPieceIndex(),
+                                ((TorrentReceiveRequestMessage) torrentReceiveMessage).getBlockOffset(),
+                                ((TorrentReceiveRequestMessage) torrentReceiveMessage).getBlockLength());
+                case PIECE -> peerHandler.onPiece(((TorrentReceivePieceMessage) torrentReceiveMessage).getPieceIndex(),
+                        ((TorrentReceivePieceMessage) torrentReceiveMessage).getBlockOffset(),
+                        ((TorrentReceivePieceMessage) torrentReceiveMessage).getBlockData());
+                case CANCEL ->
+                        peerHandler.onCancel(((TorrentReceiveCancelMessage) torrentReceiveMessage).getPieceIndex());
+                //Peers supporting the DHT set the last bit of the 8-byte reserved flags exchanged in the BitTorrent protocol handshake. Peer receiving a handshake indicating the remote peer supports the DHT should send a PORT message. It begins with byte 0x09 and has a two byte payload containing the UDP port of the DHT node in network byte order. Peers that receive this message should attempt to ping the node on the received port and IP address of the remote peer. If a response to the ping is recieved, the node should attempt to insert the new contact information into their routing table according to the usual rules.
+                //https://www.bittorrent.org/beps/bep_0005.html#bittorrent-protocol-extension
+                case PORT -> peerHandler.onDhtPort(((TorrentReceivePortMessage) torrentReceiveMessage).getPort());
+                //https://www.bittorrent.org/beps/bep_0004.html
+                case SUGGEST ->
+                        peerHandler.onSuggest(((TorrentReceiveSuggestMessage) torrentReceiveMessage).getPieceIndex());
+                //https://www.bittorrent.org/beps/bep_0006.html
+                case HAVE_ALL -> peerHandler.onHaveAllMessage();
+                //https://www.bittorrent.org/beps/bep_0006.html
+                case HAVE_NONE -> peerHandler.onHaveNoneMessage();
+                //https://www.bittorrent.org/beps/bep_0004.html
+                case REJECT ->
+                        peerHandler.onReject(((TorrentReceiveRejectMessage) torrentReceiveMessage).getPieceIndex(),
+                                ((TorrentReceiveRejectMessage) torrentReceiveMessage).getBlockOffset(),
+                                ((TorrentReceiveRejectMessage) torrentReceiveMessage).getBlockLength());
+                //https://www.bittorrent.org/beps/bep_0006.html
+                //https://www.bittorrent.org/beps/bep_0004.html
+                case ALLOWED_FAST ->
+                        peerHandler.onAllowFast(((TorrentReceiveAllowFastMessage) torrentReceiveMessage).getPieceIndex());
 //            //参考资料https://www.bittorrent.org/beps/bep_0010.html
-            case METADATA_EXTENSION -> {
-                if (torrentReceiveMessage instanceof TorrentReceiveMetadataHandshakeMessage torrentReceiveMetadataHandshakeMessage) {
-                    // 保存metadata握手信息
-                    peerHandler.handleMetadataHandShakeMessage(torrentReceiveMetadataHandshakeMessage.getHandshakeData());
-                } else if (torrentReceiveMessage instanceof TorrentReceiveMetadataRequestPieceMessage torrentReceiveMetadataRequestPieceMessage) {
-                    peerHandler.onMetadataPieceRequestMessage(torrentReceiveMetadataRequestPieceMessage.getPieceIndex());
-                } else if (torrentReceiveMessage instanceof TorrentReceiveMetadataPieceDataMessage torrentReceiveMetadataPieceDataMessage) {
-                    peerHandler.onMetadataPieceDataMessage(torrentReceiveMetadataPieceDataMessage.getInfoMap(), torrentReceiveMetadataPieceDataMessage.getPieceIndex());
-                } else if (torrentReceiveMessage instanceof TorrentReceiveMetadataRejectMessage torrentReceiveMetadataRejectMessage) {
-                    peerHandler.onMetadataRejectMessage(torrentReceiveMetadataRejectMessage.getPieceIndex());
-                } else if (torrentReceiveMessage instanceof TorrentReceiveMetadataUtPexMessage torrentReceiveMetadataUtPexMessage) {
-                    peerHandler.onMetadataUtPexMessage(torrentReceiveMetadataUtPexMessage.getUtPexData());
-                } else {
-                    log.error("未知metadata消息类型: {}", torrentReceiveMessage);
+                case METADATA_EXTENSION -> {
+                    if (torrentReceiveMessage instanceof TorrentReceiveMetadataHandshakeMessage torrentReceiveMetadataHandshakeMessage) {
+                        // 保存metadata握手信息
+                        peerHandler.handleMetadataHandShakeMessage(torrentReceiveMetadataHandshakeMessage.getHandshakeData());
+                    } else if (torrentReceiveMessage instanceof TorrentReceiveMetadataRequestPieceMessage torrentReceiveMetadataRequestPieceMessage) {
+                        peerHandler.onMetadataPieceRequestMessage(torrentReceiveMetadataRequestPieceMessage.getPieceIndex());
+                    } else if (torrentReceiveMessage instanceof TorrentReceiveMetadataPieceDataMessage torrentReceiveMetadataPieceDataMessage) {
+                        peerHandler.onMetadataPieceDataMessage(torrentReceiveMetadataPieceDataMessage.getInfoMap(), torrentReceiveMetadataPieceDataMessage.getPieceIndex());
+                    } else if (torrentReceiveMessage instanceof TorrentReceiveMetadataRejectMessage torrentReceiveMetadataRejectMessage) {
+                        peerHandler.onMetadataRejectMessage(torrentReceiveMetadataRejectMessage.getPieceIndex());
+                    } else if (torrentReceiveMessage instanceof TorrentReceiveMetadataUtPexMessage torrentReceiveMetadataUtPexMessage) {
+                        peerHandler.onMetadataUtPexMessage(torrentReceiveMetadataUtPexMessage.getUtPexData());
+                    } else {
+                        log.error("未知metadata消息类型: {}", torrentReceiveMessage);
+                    }
                 }
+                default -> log.error("未知消息类型: {}", torrentReceiveMessage.getType());
             }
-            default -> log.error("未知消息类型: {}", torrentReceiveMessage.getType());
+        } catch (Exception e) {
+            log.error("处理消息异常:", e);
+            throw e;
         }
 
     }
@@ -818,5 +845,9 @@ public class Peer {
         } else {
             return getPeerMessageEncryption().decrypt(lengthBytes);
         }
+    }
+
+    public int getRequestingLength() {
+        return session.pieceBlockRequestTimestampMap.size();
     }
 }

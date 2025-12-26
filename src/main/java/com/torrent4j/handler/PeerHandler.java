@@ -27,6 +27,7 @@ public class PeerHandler {
     public PeerHandler(Peer peer) {
         this.peer = peer;
     }
+
     /**
      * 收到metadata pieceData 消息
      */
@@ -39,10 +40,10 @@ public class PeerHandler {
         peer.getMetadataPieceManager().onMetadataPieceData(pieceIndex, pieceBytes, peer);
         if (peer.getMetadataInfo() != null) {
             //发送请求piece消息
-            List<TorrentRequestMessage> requestPieceMessages = peer.getPieceManager().getRequestPieceMessages(peer);
-            requestPieceMessages.forEach(this::writeAndFlush);
-            flush();
-
+            boolean b = peer.requestMorePiece();
+            if (b) {
+                flush();
+            }
 
         }
     }
