@@ -123,45 +123,27 @@ public class UtpConnection {
 
         new Thread(() -> {
             while (true) {
-
-
                 try {
-                    Thread.sleep(10000);
+                    Thread.sleep(500);
+                    //下面是检测重发
+                    this.checkConnection();
                     if (System.currentTimeMillis() - lastResponseTime < 5 * 1000) {
                         continue;
                     }
                     if (finished.get()) {
+                        //TODO 判断是否需要重连？
+                        taskManager.reConnectPeer(this.getPendingPeer());
                         return;
                     }
-                    if (state == UtpConnectionState.CS_SYN_SENT) {
-                        // 连接超时
-                        if (System.currentTimeMillis() - sentStSynTime > 30 * 1000) {
-                            finished();
-                            taskManager.reConnectPeer(this.getPendingPeer());
-                        }
-                    }
+
                     //一分钟未响应也断开连接
                     if (System.currentTimeMillis() - lastResponseTime > 120 * 1000) {
                         //TODO 断开连接回调
                         log.debug("utp {}:{} 超时未响应，断开连接", ip, port);
                         finished();
                     }
-                    if (state == UtpConnectionState.CS_SYN_SENT) {
-                        //发送syn数据包
-                        if (synPacket != null) {
-                            write(synPacket);
-                        }
-                    } else if (state == UtpConnectionState.CS_CONNECTED) {
+                    if (state == UtpConnectionState.CS_CONNECTED) {
                         // 重发消息
-//                        if(cacheSendUtpPacket.isEmpty()){
-//                            log.error("没有待发送的了");
-//                            if (utpBtFrameMessageDispatcher.getPeer() != null) {
-//                                utpBtFrameMessageDispatcher.getPeer().sendInitMessage();
-//                                utpBtFrameMessageDispatcher.getPeer().requestMorePiece();
-//                            }
-//                            return;
-//                        }
-
                         checkSendData();
                     }
                 } catch (Exception e) {
@@ -170,6 +152,21 @@ public class UtpConnection {
             }
         }).start();
 
+
+    }
+
+    private void checkConnection() {
+        if (state == UtpConnectionState.CS_SYN_SENT) {
+            // 连接超时
+            if (System.currentTimeMillis() - sentStSynTime > 5 * 1000) {
+                finished();
+                taskManager.reConnectPeer(this.getPendingPeer());
+            }
+            //发送syn数据包
+            else if (synPacket != null) {
+                write(synPacket);
+            }
+        }
 
     }
 

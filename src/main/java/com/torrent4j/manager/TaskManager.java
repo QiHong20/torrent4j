@@ -579,6 +579,9 @@ public class TaskManager {
 
     }
 
+    /**
+     * 重连阶段
+     */
     public void reConnectPeer(PendingPeer pendingPeer) {
         if (connectionMode != ConnectionMode.UTP_TCP) {
             removePendingPeer(pendingPeer);
@@ -590,6 +593,7 @@ public class TaskManager {
             return;
         }
         //TODO 判断task当前状态
+        //TODO 重连逻辑优化
         task.connectToPeer(pendingPeer);
     }
 
