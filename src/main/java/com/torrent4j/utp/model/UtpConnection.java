@@ -52,7 +52,7 @@ public class UtpConnection {
     /**
      * 下一个序列号
      */
-    private Short nextSeqNr = 32763;       // 下一个要发送的序列号（初始随机）
+    private Short nextSeqNr = 10;       // 下一个要发送的序列号（初始随机）
     /**
      * 已经接收到的 来自peer序列号
      */

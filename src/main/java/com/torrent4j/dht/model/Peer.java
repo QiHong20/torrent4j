@@ -223,7 +223,7 @@ public class Peer {
      * 请求pieceBlock
      */
     public void onRequestPieceBlock(int pieceIndex, int blockIndex) {
-        log.info("{}:{} 设置正在下载分片,{}:{}", getIp(), getPort(), pieceIndex, blockIndex);
+//        log.debug("{}:{} 设置正在下载分片,{}:{}", getIp(), getPort(), pieceIndex, blockIndex);
         session.pieceBlockRequestTimestampMap.put(pieceIndex + ":" + blockIndex, System.currentTimeMillis());
         this.emitEvent(new BlockRequestedEvent(this, getTask(), pieceIndex, blockIndex));
     }
@@ -361,7 +361,7 @@ public class Peer {
         }
         if (!session.isSendBitFieldMessage.get() /*&& isHandshakeDone()*/) {
 //            ByteBuf bitfieldMessage = PeerMessageEncode.createBitfieldMessage(pieceManager);
-            log.info("发送至peer:{},bitfield 消息", getIp());
+//            log.debug("发送至peer:{},bitfield 消息", getIp());
 //            write(bitfieldMessage);
             write(new TorrentBitfieldMessage(this));
             session.isSendBitFieldMessage.set(true);
@@ -369,7 +369,7 @@ public class Peer {
 
         // 自身有数据则unchoke
         if (this.session.mySessionInfo.getIsChoked() && pieceManager.getDownloadedPieces().get() > 0 && !isPause.get()) {
-            log.info("发送 peer:{} unchoke message", getIp());
+//            log.debug("发送 peer:{} unchoke message", getIp());
 //            write(PeerMessageEncode.createUnchokeMessage());
             write(new TorrentUnchokeMessage(this));
             this.session.mySessionInfo.setIsChoked(false);
