@@ -274,13 +274,13 @@ public class UtpConnection {
     /**
      * 当收到被ack的消息,删除缓存的发送数据
      */
-    private void onAckNr(short ackNr) {
+    private synchronized void onAckNr(short ackNr) {
 
         if (ackNr < ackedSeqNr && !((ackedSeqNr - ackNr) >= 32768)) {
-            log.debug("过时的消息，跳过");
+            log.debug("过时的消息，跳过 ackNr is {},ackedSeqNr is {}", ackNr, ackedSeqNr);
             return;
         } else if (ackNr < ackedSeqNr) {
-            log.debug("循环了，通过");
+            log.debug("循环了，ackNr is {},ackedSeqNr is {}", ackNr, ackedSeqNr);
         }
         ackedSeqNr = ackNr;
         log.info("当前被ackNr:{}，ackedSeqNr is{}", ackNr, ackedSeqNr);
