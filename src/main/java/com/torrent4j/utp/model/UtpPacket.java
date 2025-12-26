@@ -1,6 +1,7 @@
 package com.torrent4j.utp.model;
 
 import com.torrent4j.utils.ByteUtils;
+import com.torrent4j.utils.UtpUtils;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
 import lombok.Data;
@@ -38,7 +39,7 @@ public class UtpPacket {
      * 发送时间戳 32bit
      * 32 bit  四字节
      */
-    private int timestampMicroseconds = (int) (System.nanoTime() / 1000 & 0x0000ffffffffL);
+    private int timestampMicroseconds = UtpUtils.getTimestampMicroseconds();
     /**
      * 时间戳差 32bit
      */
@@ -124,7 +125,7 @@ public class UtpPacket {
 
     // 序列化：UTP 包 → 字节数组（用于 Netty 发送）
     public ByteBuf encode() {
-        timestampMicroseconds = (int) (System.nanoTime() / 1000 & 0x0000ffffffffL);
+        timestampMicroseconds = UtpUtils.getTimestampMicroseconds();
 
         // UTP 头长度：4+4+8+16+32+32+32+16+16 = 160bit = 20字节
         int headerLength = 20;
@@ -191,7 +192,6 @@ public class UtpPacket {
 
         return packet;
     }
-
 
 
 }

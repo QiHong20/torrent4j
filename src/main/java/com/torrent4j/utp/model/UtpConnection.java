@@ -5,6 +5,7 @@ import com.torrent4j.enums.ConnectionRole;
 import com.torrent4j.enums.UtpConnectionState;
 import com.torrent4j.manager.TaskManager;
 import com.torrent4j.server.message.UtpMessage;
+import com.torrent4j.utils.UtpUtils;
 import io.netty.buffer.ByteBuf;
 import io.netty.channel.Channel;
 import io.netty.channel.socket.DatagramPacket;
@@ -13,7 +14,6 @@ import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
 
 import java.net.InetSocketAddress;
-import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -178,17 +178,14 @@ public class UtpConnection {
         if (state == UtpConnectionState.CS_SYN_SENT) {
             return;
         }
-        List<UtpPacket> cacheSendPacketList = cacheSendUtpPacket.values().stream().sorted((a, b) -> Math.toIntExact(a.get_serialNumber() - b.get_serialNumber())).toList();
-
-        for (UtpPacket utpPacket : cacheSendPacketList) {
-            short seqNr = utpPacket.getSeqNr();
-
-            if (seqNr <= ackedSeqNr && !((ackedSeqNr - seqNr) >= 32768)) {
-                continue;
+        int temp = 0;
+        while (true) {
+            temp++;
+            short curSeqNr = (short) (ackedSeqNr + temp);
+            UtpPacket utpPacket = cacheSendUtpPacket.get(curSeqNr);
+            if (utpPacket == null) {
+                break;
             }
-            //按照窗口大小发送
-//            UtpPacket utpPacket = cacheSendUtpPacket.get(seqNr);
-            //已经发送过的重发的.或者没发过的需要计算剩余窗口
             if (utpPacket.getLastSendTime() > 0L || canSendData(utpPacket.getData().length)) {
                 //初始化ack值
                 if (utpPacket.getAckNr() == null) {
@@ -197,7 +194,6 @@ public class UtpConnection {
                     }
                     utpPacket.setAckNr(receiveAckNr);
                 }
-
                 if (utpPacket.canSend()) {
                     if (utpPacket.getLastSendTime() > 0) {
                         log.info("重发数据包{}", utpPacket);
@@ -215,7 +211,49 @@ public class UtpConnection {
                 }
 
             }
+
+
         }
+
+//
+//        List<UtpPacket> cacheSendPacketList = cacheSendUtpPacket.values().stream().sorted((a, b) -> Math.toIntExact(a.get_serialNumber() - b.get_serialNumber())).toList();
+//
+//        for (UtpPacket utpPacket : cacheSendPacketList) {
+//            short seqNr = utpPacket.getSeqNr();
+//
+//            if (seqNr <= ackedSeqNr && !((ackedSeqNr - seqNr) >= 32768)) {
+//                continue;
+//            }
+//            //按照窗口大小发送
+////            UtpPacket utpPacket = cacheSendUtpPacket.get(seqNr);
+//            //已经发送过的重发的.或者没发过的需要计算剩余窗口
+//            if (utpPacket.getLastSendTime() > 0L || canSendData(utpPacket.getData().length)) {
+//                //初始化ack值
+//                if (utpPacket.getAckNr() == null) {
+//                    if (receiveAckNr == null) {
+//                        throw new RuntimeException("异常，nextAckNr还未初始化");
+//                    }
+//                    utpPacket.setAckNr(receiveAckNr);
+//                }
+//
+//                if (utpPacket.canSend()) {
+//                    if (utpPacket.getLastSendTime() > 0) {
+//                        log.info("重发数据包{}", utpPacket);
+//                    }
+//                    utpPacket.setLastSendTime(System.currentTimeMillis());
+//                    if (utpPacket.getTimestampDifferenceMicroseconds() == null) {
+//                        utpPacket.setTimestampDifferenceMicroseconds(this.timestampDifferenceMicroseconds);
+//                    }
+//                    if (utpPacket.getWndSize() == null) {
+//                        //TODO 获取窗口大小
+//                        utpPacket.setWndSize(this.sendWindowSize);
+//                    }
+//                    this.write(utpPacket);
+//
+//                }
+//
+//            }
+//        }
     }
 
 
@@ -237,7 +275,15 @@ public class UtpConnection {
      * 当收到被ack的消息,删除缓存的发送数据
      */
     private void onAckNr(short ackNr) {
+
+        if (ackNr < ackedSeqNr && !((ackedSeqNr - ackNr) >= 32768)) {
+            log.debug("过时的消息，跳过");
+            return;
+        } else if (ackNr < ackedSeqNr) {
+            log.debug("循环了，通过");
+        }
         ackedSeqNr = ackNr;
+        log.info("当前被ackNr:{}，ackedSeqNr is{}", ackNr, ackedSeqNr);
         //去除缓存中的小于 ackNr的缓存数据
         cacheSendUtpPacket.entrySet().removeIf(entry -> (entry.getKey() <= ackNr || entry.getKey() - ackNr >= 32768));
     }
@@ -247,7 +293,7 @@ public class UtpConnection {
         lastResponseTime = System.currentTimeMillis();
         try {
             UtpPacket packet = msg.getPacket();
-            this.timestampDifferenceMicroseconds = ((int) (System.nanoTime() / 1000 & 0x0000ffffffffL)) - packet.getTimestampMicroseconds();
+            this.timestampDifferenceMicroseconds = UtpUtils.getTimestampDifferenceMicroseconds(packet.getTimestampMicroseconds());
             //初始化
             switch (packet.getType()) {
                 // 终止
