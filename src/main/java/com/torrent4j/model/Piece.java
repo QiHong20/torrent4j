@@ -4,6 +4,7 @@ import com.torrent4j.dht.model.Peer;
 import com.torrent4j.enums.PiecePriority;
 import lombok.Getter;
 import lombok.Setter;
+import lombok.extern.slf4j.Slf4j;
 
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
@@ -14,8 +15,8 @@ import java.util.concurrent.atomic.AtomicLong;
 /**
  * piece对象
  * TODO 防止piece下载中途没资源，导致内存占着， 后面加上缓存byte至本地，添加pause和resume方法，用于暂停和恢复
- *
  */
+@Slf4j
 public class Piece {
     /**
      * piece索引
@@ -129,22 +130,28 @@ public class Piece {
         }
 
         for (int i = 0; i < getBlockAmount(data.length); i++) {
+            //已经接收跳过
             if (receivedBlocks.get(i)) {
                 continue;
             }
-            if (!blockRequestedMap.containsKey(i)) {
-                return i;
+            //正在请求跳过
+            if (isBlockRequesting(i)) {
+                continue;
             }
+            return i;
         }
         return null;
     }
 
-    public synchronized void setBlockRequesting(Integer blockIndex, Peer peer) {
+    public void setBlockRequesting(Integer blockIndex, Peer peer) {
         blockRequestedMap.put(blockIndex, peer.getIpPort());
-
     }
 
-    public synchronized void setBlockNotRequest(Integer blockIndex) {
+    public boolean isBlockRequesting(Integer blockIndex) {
+        return blockRequestedMap.containsKey(blockIndex);
+    }
+
+    public void setBlockNotRequest(Integer blockIndex) {
         blockRequestedMap.remove(blockIndex);
     }
 
@@ -195,6 +202,10 @@ public class Piece {
      * @param blockData 块数据
      */
     public synchronized void storeBlock(int offset, byte[] blockData) {
+        if (isComplete()) {
+            log.error("piece：{}:{} 已经完成，异常重复下载：", this.getIndex(), offset / (16 * 1024));
+            return;
+        }
         System.arraycopy(blockData, 0, data, offset, blockData.length);
         // 标记16KB块为已接收
         receivedBlocks.set(offset / (16 * 1024));
