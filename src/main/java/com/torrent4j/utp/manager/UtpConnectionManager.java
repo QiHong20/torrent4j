@@ -54,7 +54,7 @@ public class UtpConnectionManager {
      * 通过外部传入connectionId
      */
     private UtpConnection getNewUtpConnection(ConnectionRole role, Short connectionId, String ip, Integer port) {
-        UtpConnection utpConnection = new UtpConnection(role, connectionId, ip, port, taskManager);
+        UtpConnection utpConnection = new UtpConnection(role, connectionId, ip, port, taskManager, this);
         activeConnections.put(connectId(ip, port), utpConnection);
         return utpConnection;
     }

@@ -58,7 +58,7 @@ public class UdpMessageDuplexHandler extends ChannelDuplexHandler {
                     ctx.fireChannelRead(new DhtReceivedMessage(BEncodeParser.decode(data), packet.sender()));
                 } else {
                     UtpPacket decode = UtpPacket.decode(data);
-                    // 接下来是UtpMessageHandler处理
+                    // 接下来是 UtpMessageHandler处理
                     ctx.fireChannelRead(new UtpMessage(decode, packet.sender()));
                 }
             } catch (Exception e) {

@@ -1,14 +1,16 @@
 package com.torrent4j.dht.model;
 
+import com.torrent4j.enums.ClientConnectEncryptionMode;
 import com.torrent4j.enums.ConnectionMode;
 import com.torrent4j.enums.ConnectionRole;
+import com.torrent4j.manager.TaskManager;
 import com.torrent4j.utils.ByteUtils;
 import com.torrent4j.utils.NetUtils;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
 
-import java.util.Arrays;
+import java.util.*;
 
 /**
  * 待连接待确认的peer（peer的初始状态
@@ -16,6 +18,11 @@ import java.util.Arrays;
 @Slf4j
 public class PendingPeer {
 
+
+    /**
+     * 连接尝试记录
+     */
+    private final Map<ConnectionAttempt, Integer> connectionAttempts = new HashMap<>();
 
     @Getter
     @Setter
@@ -30,13 +37,11 @@ public class PendingPeer {
 
 
     /**
-     * 连接的模式<br>
-     * 混合模式时 UTP=>UTP&TCP=>终止
-     * 单一模式时 set后=>终止
+     * 当前的连接模式
      */
     @Getter
-    @Setter
-    private ConnectionMode connectionMode;
+    private ConnectionAttempt connectionAttempt;
+
 
 
     @Getter
@@ -75,6 +80,64 @@ public class PendingPeer {
         this(role, fileNodeId, NetUtils.parseIpToBytes(ip), NetUtils.parsePortToBytes(port));
     }
 
+    /**
+     * 准备进行下一次连接
+     * 进行初始化
+     */
+    public boolean canToNextConnect(TaskManager taskManager) {
+        // 对比当前已经进行过得尝试，按照taskmanager配置 切换下一种尝试
+        //UTP,TCP,加密，非加密
+        this.peerMessageEncryption = null;
+
+        ConnectionAttempt nextConnectionAttempt = selectNextConnectionAttempt(taskManager);
+        if (nextConnectionAttempt == null) {
+            return false;
+        } else {
+            this.connectionAttempt = nextConnectionAttempt;
+            if (this.connectionAttempt.isEncrypted()) {
+                this.initEncryption();
+            }
+        }
+        return true;
+    }
+
+    /**
+     * 是否可以连接个 pendingPeer<br>
+     * 检查是否还有可以连接的模式
+     */
+    private ConnectionAttempt selectNextConnectionAttempt(TaskManager taskManager) {
+        // 检查是否可以再继续进行连接
+        List<ConnectionMode> connectionModes = new ArrayList<>();
+        List<ClientConnectEncryptionMode> serverEncryptionModes = new ArrayList<>();
+        switch (taskManager.getConnectionMode()) {
+            case TCP -> connectionModes.add(ConnectionMode.TCP);
+            case UTP -> connectionModes.add(ConnectionMode.UTP);
+            case UTP_TCP -> {
+                connectionModes.add(ConnectionMode.UTP);
+                connectionModes.add(ConnectionMode.TCP);
+            }
+        }
+        switch (taskManager.getServerEncryptionMode()) {
+            case NOT_ENCRYPTION -> serverEncryptionModes.add(ClientConnectEncryptionMode.NOT_ENCRYPTION);
+            case ENCRYPTION_ONLY -> serverEncryptionModes.add(ClientConnectEncryptionMode.ENCRYPTION);
+            default -> {
+                serverEncryptionModes.add(ClientConnectEncryptionMode.ENCRYPTION);
+                serverEncryptionModes.add(ClientConnectEncryptionMode.NOT_ENCRYPTION);
+            }
+        }
+
+
+        for (ConnectionMode connectionMode : connectionModes) {
+            for (ClientConnectEncryptionMode serverEncryptionMode : serverEncryptionModes) {
+                //组合
+                ConnectionAttempt connectionAttempt = new ConnectionAttempt(connectionMode, serverEncryptionMode == ClientConnectEncryptionMode.ENCRYPTION);
+                if (!connectionAttempts.containsKey(connectionAttempt)) {
+                    return connectionAttempt;
+                }
+            }
+        }
+        return null;
+    }
 
     public String getInfoHashHex() {
         return ByteUtils.bytes2HexString(fileNodeId);
@@ -100,5 +163,13 @@ public class PendingPeer {
             return new PendingPeer(ConnectionRole.CLIENT, infoHashBytes, Arrays.copyOfRange(nodeData, 0, 16), Arrays.copyOfRange(nodeData, 16, 18));
 
         }
+    }
+
+    public void finishThisAttempt() {
+        if (this.connectionAttempt != null) {
+            this.connectionAttempts.put(this.connectionAttempt, 1);
+            this.connectionAttempt = null;
+        }
+        this.peerMessageEncryption = null;
     }
 }

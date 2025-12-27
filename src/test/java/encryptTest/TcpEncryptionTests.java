@@ -1,6 +1,7 @@
 package encryptTest;
 
 import com.torrent4j.enums.ConnectionMode;
+import com.torrent4j.enums.ServerEncryptionMode;
 import com.torrent4j.manager.TaskManager;
 import com.torrent4j.model.TorrentHandle;
 import lombok.extern.slf4j.Slf4j;
@@ -40,7 +41,7 @@ public class TcpEncryptionTests {
         TaskManager taskManager = new TaskManager(port, false);
 //        taskManager.setWriteLimit(1024 * 1024);
         taskManager.setConnectionMode(ConnectionMode.TCP);
-        taskManager.setEncryptionMode(com.torrent4j.enums.EncryptionMode.PLAINTEXT_ENCRYPTION);
+        taskManager.setServerEncryptionMode(ServerEncryptionMode.WHATEVER);
         TorrentHandle torrentHandle = taskManager.download(new File("D://111.torrent"), new File("D://testDownloadSelf1220"));
 //        torrentHandle.addAndConnectPeer("127.0.0.1", 33333);
         torrentHandle.addAndConnectPeer("127.0.0.1", port + 1);

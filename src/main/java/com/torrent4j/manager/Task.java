@@ -259,18 +259,18 @@ public class Task {
      */
     public void addPeer(Peer peer) {
         taskPeersManager.addPeer(peer);
-        // 注入pieceManager
+        // 注入 pieceManager
         peer.setPieceManager(this.getPieceManager());
-        // 注入metadataPieceManager
+        // 注入 metadataPieceManager
         peer.setMetadataPieceManager(this.getMetadataPieceManager());
     }
 
     public void connectToPeer(PendingPeer pendingPeer) {
-        getTaskPeersManager().connectToPeer(pendingPeer);
+        this.getTaskPeersManager().connectToPeer(pendingPeer);
     }
 
     public Peer getPeer(String ip, int port) {
-        return getTaskPeersManager().getPeer(ip, port);
+        return this.getTaskPeersManager().getPeer(ip, port);
     }
 
     public Peer getPeer(String ipPort) {
@@ -278,7 +278,6 @@ public class Task {
 
         return getPeer(ipPortEntity.getIp(), ipPortEntity.getPort());
     }
-
 
 
     public boolean isValid() {

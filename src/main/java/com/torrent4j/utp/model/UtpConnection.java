@@ -7,6 +7,7 @@ import com.torrent4j.manager.TaskManager;
 import com.torrent4j.server.message.UtpMessage;
 import com.torrent4j.utils.UtpBaseDelayCalculator;
 import com.torrent4j.utils.UtpUtils;
+import com.torrent4j.utp.manager.UtpConnectionManager;
 import io.netty.buffer.ByteBuf;
 import io.netty.channel.Channel;
 import io.netty.channel.socket.DatagramPacket;
@@ -103,8 +104,12 @@ public class UtpConnection {
 
     private UtpBaseDelayCalculator delayCalculator = new UtpBaseDelayCalculator();
 
+    private final UtpConnectionManager utpConnectionManager;
+
     private void finished() {
         this.finished.set(true);
+        this.release();
+        utpConnectionManager.removeUtpConnection(ip, port);
     }
 
     public boolean isFinished() {
@@ -113,9 +118,10 @@ public class UtpConnection {
 
     // 数据重组缓存（如果业务数据被 UTP 分片，需缓存分片数据）
     // 简化版：假设业务数据不分片，直接透传；如需分片重组，可扩展为 Map<Short, ByteBuf> 缓存分片
-    public UtpConnection(ConnectionRole role, short connectionId, String ip, int port, TaskManager taskManager) {
+    public UtpConnection(ConnectionRole role, short connectionId, String ip, int port, TaskManager taskManager, UtpConnectionManager utpConnectionManager) {
         this.role = role;
         this.connectionId = connectionId;
+        this.utpConnectionManager = utpConnectionManager;
         this.ip = ip;
         this.port = port;
         this.taskManager = taskManager;
@@ -160,7 +166,6 @@ public class UtpConnection {
             // 连接超时
             if (System.currentTimeMillis() - sentStSynTime > 5 * 1000) {
                 finished();
-                taskManager.reConnectPeer(this.getPendingPeer());
             }
             //发送syn数据包
             else if (synPacket != null) {
@@ -496,7 +501,6 @@ public class UtpConnection {
         utpPacket.setWndSize(0);
         this.write(utpPacket);
         finished();
-        this.release();
 
     }
 

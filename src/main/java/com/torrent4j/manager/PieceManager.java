@@ -248,6 +248,9 @@ public class PieceManager {
         }
     }
 
+    /**
+     * peer 断开连接时的后置操作
+     */
     public void onPeerDisconnect(Peer peer) {
         if (getMetadataInfo() != null) {
             for (int i = 0; i < this.getMetadataInfo().getPieceCount(); i++) {

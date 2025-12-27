@@ -7,8 +7,8 @@ import com.torrent4j.dht.model.PeerSessionManager;
 import com.torrent4j.dht.model.PendingPeer;
 import com.torrent4j.enums.ConnectionMode;
 import com.torrent4j.enums.ConnectionRole;
-import com.torrent4j.enums.EncryptionMode;
 import com.torrent4j.enums.MseHandshakeState;
+import com.torrent4j.enums.ServerEncryptionMode;
 import com.torrent4j.exception.MseVCVerifyException;
 import com.torrent4j.manager.event.EventData;
 import com.torrent4j.manager.event.TaskManagerListener;
@@ -64,7 +64,7 @@ public class TaskManager {
      * 加密模式
      */
     @Getter
-    private EncryptionMode encryptionMode = EncryptionMode.PLAINTEXT;
+    private ServerEncryptionMode serverEncryptionMode = ServerEncryptionMode.WHATEVER;
 
     /**
      * 连接模式
@@ -142,6 +142,12 @@ public class TaskManager {
         }
     }
 
+    public void finishedPendingPeer(PendingPeer pendingPeer) {
+        if (pendingPeer != null) {
+            removePendingPeer(pendingPeer.getIp(), pendingPeer.getPort());
+        }
+    }
+
     public void removePendingPeer(String ip, int port) {
         this.pendingPeers.remove(PendingPeer.getMapKey(ip, port));
     }
@@ -184,8 +190,8 @@ public class TaskManager {
         //TODO 对于已连接的连接，需要重新设置连接模式
     }
 
-    public void setEncryptionMode(EncryptionMode encryptionMode) {
-        this.encryptionMode = encryptionMode;
+    public void setServerEncryptionMode(ServerEncryptionMode serverEncryptionMode) {
+        this.serverEncryptionMode = serverEncryptionMode;
         //TODo 对于已连接的连接，需要重新设置加密模式
     }
 
@@ -406,7 +412,7 @@ public class TaskManager {
         if (pendingPeer == null) {
             pendingPeer = new PendingPeer(ConnectionRole.SERVER, ip, port);
             this.addPendingPeer(pendingPeer);
-            if (getEncryptionMode() != EncryptionMode.NOT_ENCRYPTION && !TorrentUtils.isPlainHandshake(ByteUtils.copyByteBuf2Bytes(buf))) {
+            if (getServerEncryptionMode() != ServerEncryptionMode.NOT_ENCRYPTION && !TorrentUtils.isPlainHandshake(ByteUtils.copyByteBuf2Bytes(buf))) {
                 pendingPeer.initEncryption();
             }
         }
@@ -454,8 +460,9 @@ public class TaskManager {
 
                         }
                     } catch (MseVCVerifyException e) {
-                        //TODO
-                        removePendingPeer(pendingPeer);
+
+                        //TODO 确认这个分支是否有问题
+                        this.reConnectPeer(pendingPeer);
                         throw e;
                     }
                     return null;
@@ -534,7 +541,7 @@ public class TaskManager {
         log.info("对方文件 infoHash : {}", fileInfoHash);
         log.info("对方Peer ID: {},String:{}", ByteUtils.bytes2HexString(decode.getPeerIdBytes()), new String(decode.getPeerIdBytes()));
         log.info("对方地址: {}:{}", ip, port);
-        //查找task
+        //查找 task
         Task task = getRunningTask(ByteUtils.bytes2HexString(decode.getInfoHashBytes()));
         PendingPeer pendingPeer = getPendingPeer(ip, port);
         if (task == null) {
@@ -542,7 +549,7 @@ public class TaskManager {
             NettyUtils.closeChannel(channel);
             throw new RuntimeException("未找到任务");
         }
-        this.removePendingPeer(pendingPeer);
+        this.finishedPendingPeer(pendingPeer);
 
         Peer peer;
 
@@ -583,11 +590,12 @@ public class TaskManager {
      * 重连阶段
      */
     public void reConnectPeer(PendingPeer pendingPeer) {
-        if (connectionMode != ConnectionMode.UTP_TCP) {
-            removePendingPeer(pendingPeer);
+        log.debug("准备重连: {}:{}", pendingPeer.getIp(), pendingPeer.getPort());
+        //结束这次尝试，重新连接
+        pendingPeer.finishThisAttempt();
+        if (pendingPeer.getFileNodeId() == null) {
             return;
         }
-
         Task task = getTask(pendingPeer.getInfoHashHex());
         if (task == null) {
             return;

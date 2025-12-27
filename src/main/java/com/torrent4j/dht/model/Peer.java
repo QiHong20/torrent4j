@@ -455,7 +455,7 @@ public class Peer {
         try {
             getTask().getTaskManager().getUdpServer().getUtpConnectionManager().removeUtpConnection(this.getIp(), this.getPort());
         } catch (Exception e) {
-            log.error("removeUtpConnection error ", e);
+            log.error("remove Utp Connection error ", e);
         }
         log.info("peer:{}断开连接", getIp());
 
@@ -838,5 +838,19 @@ public class Peer {
 
     public int getRequestingLength() {
         return session.pieceBlockRequestTimestampMap.size();
+    }
+
+    /**
+     * 判断是否能连这个 peer
+     */
+    public boolean canConnect() {
+
+
+        if (this.isConnecting()) {
+            return false;
+        }
+        //TODO 判断连接几次了。超时后需要延长连接间隔
+        //TODO 判断是否需要尝试其他连接
+        return true;
     }
 }

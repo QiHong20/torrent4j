@@ -2,8 +2,6 @@ package com.torrent4j.manager;
 
 import com.torrent4j.dht.model.Peer;
 import com.torrent4j.dht.model.PendingPeer;
-import com.torrent4j.enums.ConnectionMode;
-import com.torrent4j.enums.EncryptionMode;
 import com.torrent4j.server.TcpServer;
 import com.torrent4j.server.UdpServer;
 import com.torrent4j.utils.NetUtils;
@@ -52,12 +50,14 @@ public class TaskPeersManager {
 
     /**
      * 主动 连接 一个节点 <br>
+     * utp&Tcp 混合模式都由该方法统一检测并尝试
      */
     public void connectToPeer(PendingPeer pendingPeer) {
         Peer peer = peerMap.get(peerMapKey(pendingPeer.getIp(), pendingPeer.getPort()));
         //已连接或者TODO 黑名单
         if (peer != null) {
-            if (!this.canConnectThisPeer(peer)) {
+            //判断是否连接该 peer
+            if (!peer.canConnect()) {
                 return;
             }
         }
@@ -65,57 +65,24 @@ public class TaskPeersManager {
         //添加至 pendingPeer
         PendingPeer pendingPeerExist = getTaskManager().getPendingPeer(pendingPeer.getIp(), pendingPeer.getPort());
         if (pendingPeerExist != null) {
+            if (pendingPeerExist != pendingPeer) {
+                log.error("异常情况");
+            }
+
+        } else {
+            getTaskManager().addPendingPeer(pendingPeer);
+        }
+        //判断是否可以连接并且切换成下一次要连接的模式
+        if (!pendingPeer.canToNextConnect(getTaskManager())) {
+            getTaskManager().removePendingPeer(pendingPeer);
             return;
         }
-
-
-        getTaskManager().addPendingPeer(pendingPeer);
-        if (getTaskManager().getEncryptionMode() != EncryptionMode.NOT_ENCRYPTION) {
-            pendingPeer.initEncryption();
-        }
-
-        switch (getTaskManager().getConnectionMode()) {
-            case TCP -> {
-                if (pendingPeer.getConnectionMode() != null) {
-                    getTaskManager().removePendingPeer(pendingPeer);
-                    return;
-                }
-                pendingPeer.setConnectionMode(ConnectionMode.TCP);
-                //发起 tcp 连接
-                this.tcpConnect(pendingPeer);
-            }
-            case UTP -> {
-                if (pendingPeer.getConnectionMode() != null) {
-                    getTaskManager().removePendingPeer(pendingPeer);
-                    return;
-                }
-                pendingPeer.setConnectionMode(ConnectionMode.UTP);
-
-                //发起 utp 连接
-                this.utpConnect(pendingPeer);
-
-            }
-
-            case UTP_TCP -> {
-                // tcp+UDP 混合模式
-                //先尝试utp，然后再尝试tcp
-                //已经是tcp_utp 则终止尝试
-                if (pendingPeer.getConnectionMode() == ConnectionMode.UTP_TCP) {
-                    getTaskManager().removePendingPeer(pendingPeer);
-                }
-                //已经是utp 则尝试tcp
-                else if (pendingPeer.getConnectionMode() == ConnectionMode.UTP) {
-                    pendingPeer.setConnectionMode(ConnectionMode.UTP_TCP);
-                    //发起tcp连接
+        log.debug("准备连接{}:{},连接模式：{}，是否加密:{}", pendingPeer.getIp(), pendingPeer.getPort(), pendingPeer.getConnectionAttempt().getMode(), pendingPeer.getConnectionAttempt().isEncrypted());
+        switch (pendingPeer.getConnectionAttempt().getMode()) {
+            case TCP -> //发起 tcp 连接
                     this.tcpConnect(pendingPeer);
-                }
-                //初始化状态尝试utp
-                else {
-                    pendingPeer.setConnectionMode(ConnectionMode.UTP);
-                    //发起utp连接
+            case UTP -> //发起 utp 连接
                     this.utpConnect(pendingPeer);
-                }
-            }
         }
 
 
@@ -133,25 +100,13 @@ public class TaskPeersManager {
                     if (future.isSuccess()) {
                         //发送握手
                         getTaskManager().sendHandshakeMessage(future.channel(), pendingPeer, task.getTaskManager().getDhtManager().getNodeId());
-
                     } else {
-                        task.getTaskManager().removePendingPeer(pendingPeer);
+                        task.getTaskManager().reConnectPeer(pendingPeer);
 //                        log.debug("连接peer失败: {}, 原因: {},now PeerSize={}", pendingPeer, future.cause().getMessage(), peerMap.size());
                     }
                 });
     }
 
-
-    /**
-     * 判断是否能连这个peer
-     */
-    private boolean canConnectThisPeer(Peer peer) {
-        if (peer.isConnecting()) {
-            return false;
-        }
-        return true;
-        //TODO 判断连接几次了。超时后需要延长连接间隔
-    }
 
     protected void addPeer(Peer peer) {
         this.peerMap.put(peerMapKey(peer), peer);
