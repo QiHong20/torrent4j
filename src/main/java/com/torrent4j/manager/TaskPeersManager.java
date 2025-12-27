@@ -66,7 +66,8 @@ public class TaskPeersManager {
         PendingPeer pendingPeerExist = getTaskManager().getPendingPeer(pendingPeer.getIp(), pendingPeer.getPort());
         if (pendingPeerExist != null) {
             if (pendingPeerExist != pendingPeer) {
-                log.error("异常情况");
+                log.debug("已有该PendingPeer:{}:{}，退出", pendingPeerExist.getIp(), pendingPeerExist.getPort());
+                return;
             }
 
         } else {
@@ -74,7 +75,8 @@ public class TaskPeersManager {
         }
         //判断是否可以连接并且切换成下一次要连接的模式
         if (!pendingPeer.canToNextConnect(getTaskManager())) {
-            getTaskManager().removePendingPeer(pendingPeer);
+            //不允许则退出。
+//            getTaskManager().removePendingPeer(pendingPeer);
             return;
         }
         log.debug("准备连接{}:{},连接模式：{}，是否加密:{}", pendingPeer.getIp(), pendingPeer.getPort(), pendingPeer.getConnectionAttempt().getMode(), pendingPeer.getConnectionAttempt().isEncrypted());

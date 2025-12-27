@@ -136,7 +136,10 @@ public class UtpBtFrameMessageDispatcher {
         }
     }
 
-    public void release() {
+    public synchronized void release() {
+        if (isRelease) {
+            return;
+        }
         this.isRelease = true;
         this.cache.release();
         this.messageReceive.shutdown();
