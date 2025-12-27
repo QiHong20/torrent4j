@@ -39,7 +39,7 @@ public class PeerHandler {
         //缓存分片数据
         peer.getMetadataPieceManager().onMetadataPieceData(pieceIndex, pieceBytes, peer);
         if (peer.getMetadataInfo() != null) {
-            //发送请求piece消息
+            //发送请求 piece消息
             boolean b = peer.requestMorePiece();
             if (b) {
                 flush();

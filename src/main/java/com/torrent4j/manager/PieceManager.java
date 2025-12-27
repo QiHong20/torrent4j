@@ -456,15 +456,13 @@ public class PieceManager {
      * 内部维护缺少哪些piece 没有则返回空数组，表示已经全部获取
      * TODO 待优化
      *
-     * @param peer 当前需要获取的peer
+     * @param peer 当前需要获取的 peer
      */
     public List<TorrentRequestMessage> getRequestPieceMessages(Peer peer) {
         List<TorrentRequestMessage> bufList = new ArrayList<>();
 
         // 判断是否被阻塞
-        if (peer.getPeerSessionInfo().getIsChoked()) {
-            return bufList;
-        }
+
         // 判断元数据是否初始化
         if (this.getMetadataInfo() == null) {
             return bufList;
@@ -473,6 +471,10 @@ public class PieceManager {
             return bufList;
         }
         if (task.isPaused() || task.isStopped()) {
+            return bufList;
+        }
+        //TODO 考虑Fast Allow,（因为unchoke 数量不多，很多peer都是给fast allow保持连接试探）
+        if (peer.getPeerSessionInfo().getIsChoked()) {
             return bufList;
         }
         //下载首先是选择正在下载中的并且当前peer存在的

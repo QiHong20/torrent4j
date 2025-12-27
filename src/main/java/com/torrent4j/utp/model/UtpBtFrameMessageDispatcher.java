@@ -100,11 +100,11 @@ public class UtpBtFrameMessageDispatcher {
                 if (length == 0) {
                     // Keep-alive消息，忽略
                     peer.onHeartBeat();
-                    log.debug("收到peer:{} keep-alive消息", peer.getIp());
+                    log.debug("收到peer:{}:{} keep-alive消息", peer.getIp(), peer.getPort());
                     length = null;
                     continue;
                 }
-                if (length > 20000) {
+                if (length > 65536) {
                     log.error("异常情况");
                     throw new RuntimeException("异常情况");
                 }

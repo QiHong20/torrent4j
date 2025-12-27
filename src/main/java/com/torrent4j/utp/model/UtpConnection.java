@@ -118,6 +118,11 @@ public class UtpConnection {
 
     // 数据重组缓存（如果业务数据被 UTP 分片，需缓存分片数据）
     // 简化版：假设业务数据不分片，直接透传；如需分片重组，可扩展为 Map<Short, ByteBuf> 缓存分片
+    public UtpConnection(ConnectionRole role, short connectionId, PendingPeer pendingPeer, TaskManager taskManager, UtpConnectionManager utpConnectionManager) {
+
+        this(role, connectionId, pendingPeer.getIp(), pendingPeer.getPort(), taskManager, utpConnectionManager);
+        this.pendingPeer = pendingPeer;
+    }
     public UtpConnection(ConnectionRole role, short connectionId, String ip, int port, TaskManager taskManager, UtpConnectionManager utpConnectionManager) {
         this.role = role;
         this.connectionId = connectionId;

@@ -59,6 +59,15 @@ public class UtpConnectionManager {
         return utpConnection;
     }
 
+    /**
+     * 通过外部传入connectionId
+     */
+    private UtpConnection getNewUtpConnection(ConnectionRole role, Short connectionId, PendingPeer pendingPeer) {
+        UtpConnection utpConnection = new UtpConnection(role, connectionId, pendingPeer, taskManager, this);
+        activeConnections.put(connectId(pendingPeer.getIp(), pendingPeer.getPort()), utpConnection);
+        return utpConnection;
+    }
+
     public String connectId(String ip, Integer port) {
         return NetUtils.convertIpPort(ip, port);
     }
@@ -100,9 +109,8 @@ public class UtpConnectionManager {
         //清除旧的utp连接
         String utpConnectionKey = connectId(ip, port);
         activeConnections.remove(utpConnectionKey);
-        UtpConnection newUtpConnection = getNewUtpConnection(ConnectionRole.CLIENT, (short) new Random().nextInt(65535), ip, port);
+        UtpConnection newUtpConnection = getNewUtpConnection(ConnectionRole.CLIENT, (short) new Random().nextInt(65535), pendingPeer);
         activeConnections.put(utpConnectionKey, newUtpConnection);
-        newUtpConnection.setPendingPeer(pendingPeer);
         return newUtpConnection;
     }
 
