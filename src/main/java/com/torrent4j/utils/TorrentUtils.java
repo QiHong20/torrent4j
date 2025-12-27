@@ -189,6 +189,65 @@ public class TorrentUtils {
         return (pieceLength) / (16 * 1024) + (pieceLength % (16 * 1024) == 0 ? 0 : 1);
     }
 
+    public static BitSet getBitSet(byte[] bitfield, int pieceCount) {
+        // 1. 入参合法性校验
+        if (pieceCount < 0) {
+            throw new IllegalArgumentException("总 Piece 数不能为负数: " + pieceCount);
+        }
+        if (pieceCount == 0) {
+            return new BitSet(0); // 无 Piece 时返回空 BitSet
+        }
+        if (bitfield == null || bitfield.length == 0) {
+            log.warn("Bitfield 字节数组为空，返回空 BitSet（表示无任何 Piece）");
+            return new BitSet(pieceCount);
+        }
+        int index = 0;
+        BitSet bitSet = new BitSet(pieceCount);
+
+        for (byte bit : bitfield) {
+            if ((bit & 0x80) != 0) {
+                bitSet.set(index * 8);
+            }
+            if ((bit & 0x40) != 0) {
+                bitSet.set(index * 8 + 1);
+            }
+            if ((bit & 0x20) != 0) {
+                bitSet.set(index * 8 + 2);
+            }
+            if ((bit & 0x10) != 0) {
+                bitSet.set(index * 8 + 3);
+            }
+            if ((bit & 0x08) != 0) {
+                bitSet.set(index * 8 + 4);
+            }
+            if ((bit & 0x04) != 0) {
+                bitSet.set(index * 8 + 5);
+            }
+            if ((bit & 0x02) != 0) {
+                bitSet.set(index * 8 + 6);
+            }
+            if ((bit & 0x01) != 0) {
+                bitSet.set(index * 8 + 7);
+            }
+
+
+            index++;
+        }
+        return bitSet;
+    }
+
+    public static List<Integer> getHavePieceList(BitSet havePieces) {
+
+        List<Integer> objects = new ArrayList<>();
+
+        for (int i = 0; i < havePieces.length(); i++) {
+            if (havePieces.get(i)) {
+                objects.add(i);
+            }
+        }
+
+        return objects;
+    }
 
 
     @Data
