@@ -11,6 +11,7 @@ import com.torrent4j.model.message.send.TorrentKeepAliveMessage;
 import com.torrent4j.model.message.send.TorrentMessage;
 import com.torrent4j.server.message.PeerMessage;
 import com.torrent4j.utils.NettyUtils;
+import com.torrent4j.utils.TorrentUtils;
 import io.netty.channel.Channel;
 import io.netty.util.concurrent.ScheduledFuture;
 import lombok.Getter;
@@ -21,6 +22,7 @@ import java.util.BitSet;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.stream.Collectors;
 
 @Slf4j
 public class PeerSession {
@@ -48,6 +50,7 @@ public class PeerSession {
     /**
      * bitfield 一般为空，只有在metadataInfo不存在时，会临时缓存在peer节点中
      */
+    @Setter
     public byte[] bitfield;
 
 
@@ -74,9 +77,14 @@ public class PeerSession {
     private final PeerSessionInfo peerSessionInfo = new PeerSessionInfo();
 
     /**
-     * 该peer已有的分片
+     * 该 peer已有的分片
      */
     public BitSet havePieces;
+    /**
+     * 该 peer允许 fast的分片
+     */
+    @Getter
+    public BitSet allowFastPieces;
 
     /**
      * 连接的节点的id
@@ -188,5 +196,63 @@ public class PeerSession {
         PeerSessionManager.setTimer(channel, timer);
     }
 
+    public void initHavePieces() {
+        if (havePieces != null) {
+            return;
+        }
+        if (peer.getPieceManager().getMetadataInfo() == null) {
+            return;
+        }
+        int pieceCount = peer.getPieceManager().getMetadataInfo().getPieceCount();
+        if (fastExtendedInfo.getHaveAll()) {
 
+            havePieces = new BitSet(pieceCount);
+            havePieces.set(1, pieceCount);
+            for (int i = 0; i < this.peer.getMetadataInfo().getPieceCount(); i++) {
+                this.markPieceAvailable(i);
+            }
+        } else if (fastExtendedInfo.getHaveNone()) {
+            havePieces = new BitSet(pieceCount);
+        } else if (bitfield != null) {
+            havePieces = TorrentUtils.getBitSet(bitfield, pieceCount);
+        }
+        if (havePieces != null) {
+            log.debug("初始化peer 拥有的分片结束  总 Piece 数={}, 拥有 Piece 数={} ，拥有的piece列表:{}", pieceCount,
+                    havePieces.cardinality(),
+                    TorrentUtils.getHavePieceList(havePieces).stream().map(Object::toString).collect(Collectors.joining(","))
+
+            );
+        }
+        if (this.havePieces != null) {
+            //初始化成功
+            //复制一个fast pieces
+            this.allowFastPieces = new BitSet(this.havePieces.length());
+        }
+
+        bitfield = null;
+
+
+    }
+
+    /**
+     * 标记该节点那个个piece已经完成（可以下载）
+     * haveAll 和bitField 应该只累计一次
+     *
+     * @param pieceIndex pieceIndex
+     */
+    public void markPieceAvailable(int pieceIndex) {
+        log.info("peer:{},标记分片 {} 为可用", peer.getIpPort(), pieceIndex);
+
+        if (havePieces != null && !fastExtendedInfo.getHaveAll()) {
+            havePieces.set(pieceIndex);
+            peer.getPieceManager().onPieceExist(pieceIndex);
+        }
+    }
+
+    public void onAllowFast(int pieceIndex) {
+        if (allowFastPieces == null) {
+            return;
+        }
+        allowFastPieces.set(pieceIndex);
+    }
 }

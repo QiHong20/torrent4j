@@ -13,7 +13,6 @@ import com.torrent4j.model.message.send.*;
 import com.torrent4j.server.message.PeerMessage;
 import com.torrent4j.utils.ByteUtils;
 import com.torrent4j.utils.NetUtils;
-import com.torrent4j.utils.TorrentUtils;
 import io.netty.channel.Channel;
 import lombok.Getter;
 import lombok.Setter;
@@ -23,7 +22,6 @@ import java.nio.charset.StandardCharsets;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
-import java.util.stream.Collectors;
 
 @Slf4j
 public class Peer {
@@ -103,6 +101,7 @@ public class Peer {
      * 会话状态（每次重新连接会初始化该状态
      */
 
+    @Getter
     private PeerSession session;
 
 
@@ -193,38 +192,6 @@ public class Peer {
         }
     }
 
-
-    public void initHavePieces() {
-        if (this.session.havePieces != null) {
-            return;
-        }
-        if (this.pieceManager.getMetadataInfo() == null) {
-            return;
-        }
-        int pieceCount = this.pieceManager.getMetadataInfo().getPieceCount();
-        if (this.session.fastExtendedInfo.getHaveAll()) {
-
-            this.session.havePieces = new BitSet(pieceCount);
-            this.session.havePieces.set(1, pieceCount);
-            for (int i = 0; i < this.getMetadataInfo().getPieceCount(); i++) {
-                this.markPieceAvailable(i);
-            }
-        } else if (this.session.fastExtendedInfo.getHaveNone()) {
-            this.session.havePieces = new BitSet(pieceCount);
-        } else if (this.session.bitfield != null) {
-            this.session.havePieces = TorrentUtils.getBitSet(this.session.bitfield, pieceCount);
-        }
-        if (this.session.havePieces != null) {
-            log.debug("初始化peer 拥有的分片结束  总 Piece 数={}, 拥有 Piece 数={} ，拥有的piece列表:{}", pieceCount,
-                    this.session.havePieces.cardinality(),
-                    TorrentUtils.getHavePieceList(this.session.havePieces).stream().map(Object::toString).collect(Collectors.joining(","))
-
-            );
-        }
-        this.session.bitfield = null;
-
-
-    }
 
     /**
      * 请求pieceBlock
@@ -345,7 +312,7 @@ public class Peer {
             return;
         }
         // 发送 bitfield消息
-        this.initHavePieces();
+        this.session.initHavePieces();
 
         //支持快速扩展
         // 发送fast扩展消息 have none / have all
@@ -371,14 +338,14 @@ public class Peer {
             session.isSendBitFieldMessage.set(true);
         }
 
-        // 自身有数据则unchoke
+        // 自身有数据则 unchoke
         if (this.session.mySessionInfo.getIsChoked() && pieceManager.getDownloadedPieces().get() > 0 && !isPause.get()) {
 //            log.debug("发送 peer:{} unchoke message", getIp());
 //            write(PeerMessageEncode.createUnchokeMessage());
             write(new TorrentUnchokeMessage(this));
             this.session.mySessionInfo.setIsChoked(false);
         }
-        // 对方有没有的数据则发送interested
+        // 对方有没有的数据则发送 interested
         if (!this.session.mySessionInfo.getIsInterested() && isInterested()) {
             log.info("发送 peer :{} interested message", getIp());
 //            write(PeerMessageEncode.createInterestedMessage());
@@ -434,21 +401,6 @@ public class Peer {
 //        }
 
         return hasInterest;
-    }
-
-    /**
-     * 标记该节点那个个piece已经完成（可以下载）
-     * haveAll 和bitField 应该只累计一次
-     *
-     * @param pieceIndex pieceIndex
-     */
-    public void markPieceAvailable(int pieceIndex) {
-        log.info("peer:{},标记分片 {} 为可用", getIp(), pieceIndex);
-
-        if (session.havePieces != null && !this.session.fastExtendedInfo.getHaveAll()) {
-            session.havePieces.set(pieceIndex);
-            this.pieceManager.onPieceExist(pieceIndex);
-        }
     }
 
 
@@ -532,7 +484,7 @@ public class Peer {
             return false;
         }
 
-        //获取请求piece的消息
+        //获取请求 piece的消息
         List<TorrentRequestMessage> requestPieceMessages = this.getPieceManager().getRequestPieceMessages(this);
         this.cachedRequestDataList.addAll(requestPieceMessages);
 
@@ -551,13 +503,8 @@ public class Peer {
         return false;
     }
 
-    public void addRequestData(List<TorrentRequestMessage> requestPieceMessages) {
-        cachedRequestDataList.addAll(requestPieceMessages);
-
-    }
-
     /**
-     * 是否支持metadata扩展 <br>
+     * 是否支持 metadata扩展 <br>
      * <a href="https://www.bittorrent.org/beps/bep_0010.html">参考资料</a>
      *
      */
@@ -595,9 +542,6 @@ public class Peer {
         return session.fastExtendedInfo;
     }
 
-    public void setBitfield(byte[] bitfield) {
-        session.bitfield = bitfield;
-    }
 
     public void setPeerExtendedSupportInfo(byte[] extensionsBytes) {
         session.peerExtendedSupportInfo = new PeerExtendedSupportInfo(extensionsBytes);
@@ -850,5 +794,37 @@ public class Peer {
         //TODO 判断连接几次了。超时后需要延长连接间隔
         //TODO 判断是否需要尝试其他连接
         return true;
+    }
+
+    /**
+     * 是否存在快速
+     */
+    public boolean haveFastAllow() {
+        if (session == null) {
+            return false;
+        }
+        if (session.getAllowFastPieces() == null) {
+            return false;
+        }
+        return session.getAllowFastPieces().cardinality() > 0;
+    }
+
+    /**
+     * 是否能从该peer下载 该分片
+     */
+    public boolean canRequestPiece(int pieceIndex) {
+        //阻塞时关注fast allow
+        if (getPeerSessionInfo().getIsChoked()) {
+            if (session.getAllowFastPieces() == null) {
+                return false;
+            }
+            return session.getAllowFastPieces().get(pieceIndex);
+        }
+        //未阻塞
+        else {
+            return havePiece(pieceIndex);
+        }
+
+
     }
 }

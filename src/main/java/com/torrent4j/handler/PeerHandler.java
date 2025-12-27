@@ -2,6 +2,7 @@ package com.torrent4j.handler;
 
 import com.torrent4j.dht.DhtManager;
 import com.torrent4j.dht.model.Peer;
+import com.torrent4j.dht.model.PeerSession;
 import com.torrent4j.dht.model.PendingPeer;
 import com.torrent4j.enums.ConnectionRole;
 import com.torrent4j.manager.TaskManager;
@@ -190,7 +191,7 @@ public class PeerHandler {
         log.debug("收到peer:{} Unchoke消息, 节点非阻塞", peer.getIpPort());
 
         peer.getPeerSessionInfo().setIsChoked(false);
-        //尝试请求
+        //尝试请求更多的 piece
         peer.requestMorePiece();
     }
 
@@ -208,16 +209,20 @@ public class PeerHandler {
 
     public void onHave(int pieceIndex) {
         log.debug("收到peer:{} Have 消息: {}", peer.getIpPort(), pieceIndex);
-        peer.markPieceAvailable(pieceIndex);
+        getSession().markPieceAvailable(pieceIndex);
         peer.sendInitMessage();
     }
 
 
     public void onBitfield(byte[] bitfieldData) {
         log.debug("收到peer:{} Bitfield消息", peer.getIpPort());
-        peer.setBitfield(bitfieldData);
-        peer.initHavePieces();
+        getSession().setBitfield(bitfieldData);
+        getSession().initHavePieces();
         peer.sendInitMessage();
+    }
+
+    public PeerSession getSession() {
+        return peer.getSession();
     }
 
 
@@ -268,7 +273,7 @@ public class PeerHandler {
         TaskManager taskManager = peer.getTask().getTaskManager();
         if (taskManager != null) {
             DhtManager dhtManager = taskManager.getDhtManager();
-            //仅发送ping
+            //仅发送 ping
             dhtManager.asyncPing(peer.getIp(), port);
         }
 
@@ -302,8 +307,8 @@ public class PeerHandler {
 
 
     public void onAllowFast(int pieceIndex) {
-        log.debug("收到peer:{}:{} 允许快速消息:{}", peer.getIp(), peer.getPort(), pieceIndex);
-        //TODO
+        log.debug("收到peer:{} 允许快速消息:{}", peer.getIpPort(), pieceIndex);
+        getSession().onAllowFast(pieceIndex);
     }
 
     public void onMetadataRejectMessage(Integer pieceIndex) {

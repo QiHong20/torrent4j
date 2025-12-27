@@ -461,7 +461,6 @@ public class PieceManager {
     public List<TorrentRequestMessage> getRequestPieceMessages(Peer peer) {
         List<TorrentRequestMessage> bufList = new ArrayList<>();
 
-        // 判断是否被阻塞
 
         // 判断元数据是否初始化
         if (this.getMetadataInfo() == null) {
@@ -474,7 +473,8 @@ public class PieceManager {
             return bufList;
         }
         //TODO 考虑Fast Allow,（因为unchoke 数量不多，很多peer都是给fast allow保持连接试探）
-        if (peer.getPeerSessionInfo().getIsChoked()) {
+        // 判断是否被阻塞 和没有快速允许的
+        if (peer.getPeerSessionInfo().getIsChoked() && !peer.haveFastAllow()) {
             return bufList;
         }
         //下载首先是选择正在下载中的并且当前peer存在的
@@ -485,6 +485,7 @@ public class PieceManager {
         List<Piece> list = new ArrayList<>(pieces.values().stream()
                 .filter(v -> !v.isComplete())
                 .filter(Piece::isDownloading)
+                .filter(v -> peer.canRequestPiece(v.getIndex()))
                 .toList());
 
         //完成率和piece热门程度排序
@@ -568,8 +569,8 @@ public class PieceManager {
                 //未在下载中
                 .filter(v -> !v.isDownloading())
 //                .filter(v -> v.getPeersHaveAmount().get() > 0)
-                //当前peer拥有该piece
-                .filter(v -> peer.havePiece(v.getIndex()))
+                //当前peer能够下载该peer
+                .filter(v -> peer.canRequestPiece(v.getIndex()))
                 .toList());
 
         //按照piece热门程度//TODO 待优化
