@@ -29,9 +29,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
  */
 @Slf4j
 public class Task {
-    /**
-     * TODO
-     */
+
     @Getter
     @Setter
     private TaskConfig taskConfig;

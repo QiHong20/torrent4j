@@ -17,7 +17,6 @@ public class TorrentReceivePieceMessage extends TorrentReceiveMessage {
 
     public TorrentReceivePieceMessage(Peer peer, byte[] payload) {
         super(peer, PeerMessageTypeEnum.PIECE, payload);
-        //TODO待验证加密模式
         if (this.isPlainText()) {
             //明文好像和密文模式没啥区别？
             byte[] decrypt = this.decrypt(payload);

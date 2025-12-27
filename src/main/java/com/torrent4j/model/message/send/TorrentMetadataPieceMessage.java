@@ -44,7 +44,6 @@ public class TorrentMetadataPieceMessage extends TorrentMessage {
 
         byte[] encode = BEncodeParser.encode(map);
 
-        //TODO 待确认
         return this.encrypt(Unpooled.buffer(4 + 1 + 1 + pieceData.length + encode.length)
                 .writeInt(pieceData.length + 2 + encode.length)
                 .writeByte(20)

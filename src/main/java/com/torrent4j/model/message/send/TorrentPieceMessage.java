@@ -22,7 +22,6 @@ public class TorrentPieceMessage extends TorrentMessage {
 
     @Override
     public ByteBuf toMessage() {
-        //TODO 待确认
         ByteBuf encrypt = this.encrypt(Unpooled.buffer(4 + 1 + 4 + 4)
                 .writeInt(blockData.length + 9)
                 .writeByte(7)

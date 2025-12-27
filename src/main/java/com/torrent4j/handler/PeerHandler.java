@@ -182,12 +182,12 @@ public class PeerHandler {
     }
 
     public void onChokeMessage() {
-        log.debug("收到peer:{} Choke消息,节点阻塞", peer.getIp());
+        log.debug("收到peer:{} Choke消息,节点阻塞", peer.getIpPort());
         peer.getPeerSessionInfo().setIsChoked(true);
     }
 
     public void onUnchokeMessage() {
-        log.debug("收到peer:{}:{} Unchoke消息, 节点非阻塞", peer.getIp(), peer.getPort());
+        log.debug("收到peer:{} Unchoke消息, 节点非阻塞", peer.getIpPort());
 
         peer.getPeerSessionInfo().setIsChoked(false);
         //尝试请求
@@ -195,26 +195,26 @@ public class PeerHandler {
     }
 
     public void onInterestedMessage() {
-        log.debug("收到peer:{} Interested消息", peer.getIp());
+        log.debug("收到peer:{} Interested消息", peer.getIpPort());
         peer.getPeerSessionInfo().setIsInterested(true);
     }
 
     public void onNotInterestedMessage() {
-        log.debug("收到peer:{} NotInterested消息", peer.getIp());
+        log.debug("收到peer:{} NotInterested消息", peer.getIpPort());
 
         peer.getPeerSessionInfo().setIsInterested(false);
     }
 
 
     public void onHave(int pieceIndex) {
-        log.debug("收到peer:{} Have 消息: {}", peer.getIp(), pieceIndex);
+        log.debug("收到peer:{} Have 消息: {}", peer.getIpPort(), pieceIndex);
         peer.markPieceAvailable(pieceIndex);
         peer.sendInitMessage();
     }
 
 
     public void onBitfield(byte[] bitfieldData) {
-        log.debug("收到peer:{} Bitfield消息", peer.getIp());
+        log.debug("收到peer:{} Bitfield消息", peer.getIpPort());
         peer.setBitfield(bitfieldData);
         peer.initHavePieces();
         peer.sendInitMessage();
@@ -236,7 +236,7 @@ public class PeerHandler {
             log.error("还未检测完文件数据");
             return;
         }
-//        log.debug("收到peer:{}:{} piece数据消息", peer.getIp(), peer.getPort());
+//        log.debug("收到peer:{}piece数据消息", peer.getIpPort());
 
         peer.onReceivedPieceBlock(pieceIndex, offset / (16 * 1024), blockData.length);
         peer.getPieceManager().onBlockReceived(peer, pieceIndex, offset, blockData);
@@ -246,7 +246,7 @@ public class PeerHandler {
 
 
     public void onCancelMessage(byte[] payload) {
-        log.debug("收到peer:{} cancel消息", peer.getIp());
+        log.debug("收到peer:{} cancel消息", peer.getIpPort());
         ByteBuffer buffer = ByteBuffer.wrap(payload)
                 .order(ByteOrder.BIG_ENDIAN);
         int pieceIndex = buffer.getInt();  // 读取 4 字节 → pieceIndex
@@ -255,7 +255,7 @@ public class PeerHandler {
     }
 
     public void onCancel(int pieceIndex) {
-        log.debug("收到peer:{} cancel消息", peer.getIp());
+        log.debug("收到peer:{} cancel消息", peer.getIpPort());
         //TODO 取消上传队列中的piece
     }
 
@@ -264,7 +264,7 @@ public class PeerHandler {
      * type =9  dht port  扩展消息，相当于这个peer的某个端口也是dht的node
      */
     public void onDhtPort(int port) {
-        log.debug("收到peer:{} DhtPort  message:{}", peer.getIp(), port);
+        log.debug("收到peer:{} DhtPort  message:{}", peer.getIpPort(), port);
         TaskManager taskManager = peer.getTask().getTaskManager();
         if (taskManager != null) {
             DhtManager dhtManager = taskManager.getDhtManager();
@@ -277,16 +277,16 @@ public class PeerHandler {
 
     public void onSuggest(int pieceIndex) {
         //TODO 提高优先级
-        log.debug("收到peer:{} suggest消息，推荐的pieceIndex:{}", peer.getIp(), pieceIndex);
+        log.debug("收到peer:{} suggest消息，推荐的pieceIndex:{}", peer.getIpPort(), pieceIndex);
     }
 
     public void onHaveAllMessage() {
-        log.debug("收到peer:{}Have All消息", peer.getIp());
+        log.debug("收到peer:{} Have All消息", peer.getIpPort());
         peer.getFastExtendedInfo().setHaveAll(true);
     }
 
     public void onHaveNoneMessage() {
-        log.debug("收到peer:{} Have None消息", peer.getIp());
+        log.debug("收到peer:{} Have None消息", peer.getIpPort());
         peer.getFastExtendedInfo().setHaveNone(true);
 
     }
@@ -294,7 +294,7 @@ public class PeerHandler {
 
     public void onReject(int pieceIndex, int blockOffset, int length) {
         int blockIndex = blockOffset / length;
-        log.debug("收到peer:{} 拒绝请求 | pieceIndex={}, blockIndex={}, length={}", peer.getIp(), pieceIndex, blockIndex, length);
+        log.debug("收到peer:{} 拒绝请求 | pieceIndex={}, blockIndex={}, length={}", peer.getIpPort(), pieceIndex, blockIndex, length);
         peer.getPieceManager().onPeerBlockReject(peer, pieceIndex, blockIndex);
         peer.onRejectPieceBlock(pieceIndex, blockIndex);
         //TODO

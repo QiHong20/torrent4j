@@ -123,7 +123,7 @@ public class UtpBtFrameMessageDispatcher {
                 cache.readBytes(payload);
 
                 TorrentReceiveMessage receiveMessage = TorrentReceiveMessage.decodeMessage(peer, payload);
-                log.info("dispatcherData 收到消息:{}", receiveMessage.getType().getChineseDesc());
+//                log.debug("dispatcherData 收到消息:{}", receiveMessage.getType().getChineseDesc());
                 peer.onMessage(receiveMessage);
                 length = null;
             }

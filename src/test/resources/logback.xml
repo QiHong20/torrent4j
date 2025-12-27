@@ -27,7 +27,7 @@
             <maxHistory>30</maxHistory>
         </rollingPolicy>
         <encoder>
-            <pattern>%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level %logger{36} - %msg%n</pattern>
+            <pattern>%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %highlight(%-5level) %boldMagenta(%logger{50})[%green(%L)]: %msg%n</pattern>
         </encoder>
     </appender>
 
@@ -50,7 +50,7 @@
         </filter>
         <encoder>
             <!-- 日志格式和其他文件保持一致，便于阅读 -->
-            <pattern>%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level %logger{36} - %msg%n</pattern>
+            <pattern>%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %highlight(%-5level) %boldMagenta(%logger{50})[%green(%L)]: %msg%n</pattern>
         </encoder>
     </appender>
 
