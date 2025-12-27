@@ -377,7 +377,7 @@ public class PieceManager {
         }
         if (piece.isComplete()) {
             this.onPieceCompleted(pieceIndex);
-            this.task.emitEvent(new PieceDownloadedEvent(task, pieceIndex, piece.getLength(), piece.getBlockAmount(getMetadataInfo().getPieceLength()), System.currentTimeMillis() - piece.getDownloadedTime().get()));
+            this.task.emitEvent(new PieceDownloadedEvent(task, pieceIndex, piece.getLength(), TorrentUtils.getBlockAmount(getMetadataInfo().getPieceLength()), System.currentTimeMillis() - piece.getDownloadedTime().get()));
         }
 
     }

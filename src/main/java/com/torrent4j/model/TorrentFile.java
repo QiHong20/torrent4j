@@ -109,10 +109,10 @@ public class TorrentFile {
 
         long pieceLength = metadataInfo.getPieceLength();
 
-        // piece在整个torrent中的开始字节
+        // piece在整个 torrent中的开始字节
         long pieceBeginInTotal = piece.getIndex() * pieceLength;
-        // piece在整个torrent中的结束字节
-        long pieceEndInTotal = pieceBeginInTotal + piece.getData().length;
+        // piece在整个 torrent中的结束字节
+        long pieceEndInTotal = pieceBeginInTotal + piece.getLength();
         // 判断是否超出文件范围
         if (pieceBeginInTotal > this.endOfTorrent || pieceEndInTotal < this.beginOfTorrent) {
             return;

@@ -2,10 +2,12 @@ package com.torrent4j.model;
 
 import com.torrent4j.dht.model.Peer;
 import com.torrent4j.enums.PiecePriority;
+import com.torrent4j.utils.TorrentUtils;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
 
+import java.io.ByteArrayOutputStream;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -23,17 +25,15 @@ public class Piece {
      */
     @Getter
     private final int index;
-    /**
-     * piece 数据
-     */
-    @Getter
-    private byte[] data;
+
     /**
      * 所属的文件index
      */
     private final List<Integer> belongsFileIndexArr;
 
     private final Set<Integer> writeenFileIndexSet = new HashSet<>();
+
+    Map<Integer, byte[]> blockDataMap = new HashMap<>();
 
     /**
      * 是否已经存储
@@ -56,14 +56,18 @@ public class Piece {
     @Setter
     private PiecePriority priority = PiecePriority.FIVE;
     /**
-     * 当前pieceLength
+     * 当前 pieceLength
      */
     @Getter
     private final int length;
     /**
-     * 已接收的block
+     * 已接收的 block
      */
     private final BitSet receivedBlocks;
+    /**
+     * block 数量
+     */
+    private final int blockAmount;
 
     /**
      * 正在下载
@@ -95,17 +99,19 @@ public class Piece {
 
     public Piece(int index, int length, List<Integer> belongsFileIndexArr, PiecePriority piecePriority) {
         this.index = index;
-        this.data = null;
+//        this.data = null;
         this.length = length;
         this.belongsFileIndexArr = belongsFileIndexArr;
         this.priority = piecePriority;
-        this.receivedBlocks = new BitSet(getBlockAmount(length));
+        this.blockAmount = TorrentUtils.getBlockAmount(length);
+        this.receivedBlocks = new BitSet(this.blockAmount);
+        this.blockDataMap = new HashMap<>(this.blockAmount);
     }
 
     public void setIsDownloading() {
         isDownloading.set(true);
         this.downloadTime.set(System.currentTimeMillis());
-        this.data = new byte[length];
+//        this.data = new byte[length];
     }
 
     public boolean isDownloading() {
@@ -114,7 +120,7 @@ public class Piece {
 
     public synchronized void setIsStore() {
         this.isStore.set(true);
-        this.data = null;
+        this.blockDataMap = null;
 
         for (Integer fileIndex : belongsFileIndexArr) {
             this.writtenThisFile(fileIndex);
@@ -129,7 +135,7 @@ public class Piece {
             return null;
         }
 
-        for (int i = 0; i < getBlockAmount(data.length); i++) {
+        for (int i = 0; i < this.blockAmount; i++) {
             //已经接收跳过
             if (receivedBlocks.get(i)) {
                 continue;
@@ -175,10 +181,7 @@ public class Piece {
         if (isComplete()) {
             return 1.0;
         }
-        if (data == null) {
-            return 0.0;
-        }
-        return receivedBlocks.cardinality() * 1.0 / getBlockAmount(data.length);
+        return receivedBlocks.cardinality() * 1.0 / this.blockAmount;
     }
 
     /**
@@ -186,12 +189,12 @@ public class Piece {
      */
     public long getCompletedBytes() {
         if (isComplete()) {
-            return receivedBlocks.length();
+            return length;
         }
-        if (data == null) {
-            return 0;
-        }
-        return receivedBlocks.cardinality() * 16L * 1024L;
+
+        return blockDataMap.values().stream()
+                .mapToInt(v -> v.length)
+                .sum();
     }
 
 
@@ -206,7 +209,9 @@ public class Piece {
             log.error("piece：{}:{} 已经完成，异常重复下载：", this.getIndex(), offset / (16 * 1024));
             return;
         }
-        System.arraycopy(blockData, 0, data, offset, blockData.length);
+//        System.arraycopy(blockData, 0, data, offset, blockData.length);
+        blockDataMap.put(offset / (16 * 1024), blockData);
+
         // 标记16KB块为已接收
         receivedBlocks.set(offset / (16 * 1024));
         // 移除已接收的块的请求记录
@@ -214,22 +219,19 @@ public class Piece {
 
     }
 
-    public int getBlockAmount(int pieceLength) {
-        return (pieceLength) / (16 * 1024) + (pieceLength % (16 * 1024) == 0 ? 0 : 1);
-    }
 
     public boolean isComplete() {
         // 检查是否所有块都已接收
         if (isStore.get()) {
             return true;
         }
-        if (data == null) {
-            return false;
-        }
-        if (data.length == 0) {
-            return false;
-        }
-        return receivedBlocks.cardinality() == (data.length + 16 * 1024 - 1) / (16 * 1024);
+//        if (data == null) {
+//            return false;
+//        }
+//        if (data.length == 0) {
+//            return false;
+//        }
+        return receivedBlocks.cardinality() == this.blockAmount;
     }
 
     /**
@@ -238,7 +240,8 @@ public class Piece {
     public synchronized boolean verifyHash(byte[] expectedHash) {
         try {
             java.security.MessageDigest digest = java.security.MessageDigest.getInstance("SHA-1");
-            byte[] actualHash = digest.digest(data);
+
+            byte[] actualHash = digest.digest(getData());
             return Arrays.equals(expectedHash, actualHash);
         } catch (Exception e) {
             return false;
@@ -248,6 +251,7 @@ public class Piece {
     public boolean isWrittenThisFile(int index) {
         return writeenFileIndexSet.contains(index);
     }
+
     public void writtenThisFile(int index) {
         writeenFileIndexSet.add(index);
     }
@@ -262,5 +266,22 @@ public class Piece {
 
     public boolean isWaitWriteThisFile(int index) {
         return belongsFileIndexArr.contains(index) && !writeenFileIndexSet.contains(index);
+    }
+
+    public byte[] getData() {
+        try {
+            ByteArrayOutputStream baos = new ByteArrayOutputStream();
+            for (int i = 0; i < this.blockAmount; i++) {
+                byte[] blockData = blockDataMap.get(i);
+                if (blockData == null || blockData.length == 0) {
+                    throw new RuntimeException("异常情况，byte为空");
+                }
+                baos.write(blockData);
+            }
+            return baos.toByteArray();
+        } catch (Exception e) {
+            log.error("error is", e);
+            throw new RuntimeException(e);
+        }
     }
 }

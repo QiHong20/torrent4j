@@ -185,6 +185,10 @@ public class TorrentUtils {
 
     }
 
+    public static int getBlockAmount(int pieceLength) {
+        return (pieceLength) / (16 * 1024) + (pieceLength % (16 * 1024) == 0 ? 0 : 1);
+    }
+
 
 
     @Data
