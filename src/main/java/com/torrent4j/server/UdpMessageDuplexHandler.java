@@ -128,10 +128,12 @@ public class UdpMessageDuplexHandler extends ChannelDuplexHandler {
                             .getUtpConnectionManager().getUtpConnection(peerMessage.getPeer().getIp(), peerMessage.getPeer().getPort());
                     //创建一个新的 utp 连接
                     if (utpConnection == null) {
-                        utpConnection = taskManager
-                                .getUdpServer()
-                                .getUtpConnectionManager()
-                                .generateClientUtpConnection(peerMessage.getPeer().getIp(), peerMessage.getPeer().getPort(), null);
+//                        utpConnection = taskManager
+//                                .getUdpServer()
+//                                .getUtpConnectionManager()
+//                                .generateClientUtpConnection(peerMessage.getPeer().getIp(), peerMessage.getPeer().getPort(), null);
+                        //已经断开连接
+                        return;
                     }
 
                     ByteBuf message = torrentMessage.toMessage();

@@ -55,9 +55,12 @@ public class UtpBtFrameMessageDispatcher {
      * 接收到数据后处理，内部主要完成了 消息的切分和组合
      *
      */
-    public synchronized void dispatcherData(byte[] data) {
+    public synchronized void dispatcherData(UtpPacket utpPacket) {
+
+        byte[] data = utpPacket.getData();
         messageReceive.submit(() -> {
             try {
+                log.debug("收到utpPacket消息{}，:seqNr:{},type is {} length={}", peer != null ? peer.getIpPort() : "", utpPacket.getSeqNr(), utpPacket.getType(), data.length);
                 if (isRelease) {
                     return;
                 }
@@ -66,6 +69,7 @@ public class UtpBtFrameMessageDispatcher {
                 this._dispatcherData();
             } catch (Exception e) {
                 log.error("dispatcher error", e);
+                release();
                 throw e;
             }
 
@@ -82,9 +86,6 @@ public class UtpBtFrameMessageDispatcher {
                 return;
             }
             this.peer = taskManager.onFrontMessage(taskManager.getUdpServer().getChannel(), ip, port, cache);
-            if (peer == null) {
-                return;
-            }
         } else {
 
             while (cache.readableBytes() >= 4) {
@@ -100,16 +101,17 @@ public class UtpBtFrameMessageDispatcher {
                 if (length == 0) {
                     // Keep-alive消息，忽略
                     peer.onHeartBeat();
-                    log.debug("收到peer:{}:{} keep-alive消息", peer.getIp(), peer.getPort());
+                    log.debug("收到peer:{} keep-alive消息", peer.getIpPort());
                     length = null;
                     continue;
                 }
                 if (length > 65536) {
-                    log.error("异常情况");
+                    log.error("异常情况 peer:{},length>65536", peer != null ? peer.getIpPort() : "");
                     throw new RuntimeException("异常情况");
                 }
                 if (length < 0) {
-                    log.error("异常情况");
+                    log.error("异常情况 peer:{},length<0", peer != null ? peer.getIpPort() : "");
+
                     throw new RuntimeException("异常情况");
                 }
 
@@ -123,7 +125,7 @@ public class UtpBtFrameMessageDispatcher {
                 cache.readBytes(payload);
 
                 TorrentReceiveMessage receiveMessage = TorrentReceiveMessage.decodeMessage(peer, payload);
-//                log.debug("dispatcherData 收到消息:{}", receiveMessage.getType().getChineseDesc());
+                log.debug("dispatcherData:{} 收到消息:{},length:{}", peer != null ? peer.getIpPort() : "", receiveMessage.getType().getChineseDesc(), length);
                 peer.onMessage(receiveMessage);
                 length = null;
             }

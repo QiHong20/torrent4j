@@ -172,4 +172,9 @@ public class PendingPeer {
         }
         this.peerMessageEncryption = null;
     }
+
+    public String getIpPort() {
+        return NetUtils.convertIpPort(getIp(), getPort());
+    }
+
 }

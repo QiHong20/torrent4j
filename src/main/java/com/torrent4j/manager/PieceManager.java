@@ -472,7 +472,7 @@ public class PieceManager {
         if (task.isPaused() || task.isStopped()) {
             return bufList;
         }
-        //TODO 考虑Fast Allow,（因为unchoke 数量不多，很多peer都是给fast allow保持连接试探）
+        // 考虑Fast Allow,（因为unchoke 数量不多，很多peer都是给fast allow保持连接试探）
         // 判断是否被阻塞 和没有快速允许的
         if (peer.getPeerSessionInfo().getIsChoked() && !peer.haveFastAllow()) {
             return bufList;

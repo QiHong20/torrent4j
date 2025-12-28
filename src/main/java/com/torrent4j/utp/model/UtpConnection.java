@@ -382,7 +382,7 @@ public class UtpConnection {
             return;
         }
 //        log.info("dispatcher packet ,seqNr={}", utpPacket.getSeqNr());
-        this.utpBtFrameMessageDispatcher.dispatcherData(utpPacket.getData());
+        this.utpBtFrameMessageDispatcher.dispatcherData(utpPacket);
         cacheReceivedUtpPacket.remove(handleSeqData);
 
         receiveAckNr = handleSeqData;
@@ -393,7 +393,7 @@ public class UtpConnection {
                 break;
             } else {
 //                log.debug("dispatcher pakcet ,seqNr={}", utpPacket.getSeqNr());
-                this.utpBtFrameMessageDispatcher.dispatcherData(utpPacket.getData());
+                this.utpBtFrameMessageDispatcher.dispatcherData(utpPacket);
                 cacheReceivedUtpPacket.remove(handleSeqData);
                 receiveAckNr = handleSeqData;
                 handleSeqData += 1;

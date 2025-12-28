@@ -217,7 +217,7 @@ public class PeerSession {
             havePieces = TorrentUtils.getBitSet(bitfield, pieceCount);
         }
         if (havePieces != null) {
-            log.debug("初始化peer 拥有的分片结束  总 Piece 数={}, 拥有 Piece 数={} ，拥有的piece列表:{}", pieceCount,
+            log.debug("初始化peer：{} 拥有的分片结束  总 Piece 数={}, 拥有 Piece 数={} ，拥有的piece列表:{}", peer.getIpPort(), pieceCount,
                     havePieces.cardinality(),
                     TorrentUtils.getHavePieceList(havePieces).stream().map(Object::toString).collect(Collectors.joining(","))
 
