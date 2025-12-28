@@ -58,6 +58,9 @@ public class UtpBtFrameMessageDispatcher {
     public synchronized void dispatcherData(UtpPacket utpPacket) {
 
         byte[] data = utpPacket.getData();
+        if (messageReceive.isShutdown()) {
+            return;
+        }
         messageReceive.submit(() -> {
             try {
                 log.debug("收到utpPacket消息{}，:seqNr:{},type is {} length={}", peer != null ? peer.getIpPort() : "", utpPacket.getSeqNr(), utpPacket.getType(), data.length);

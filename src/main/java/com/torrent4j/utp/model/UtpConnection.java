@@ -142,8 +142,10 @@ public class UtpConnection {
                         continue;
                     }
                     if (finished.get()) {
-                        //TODO 判断是否需要重连？
-                        taskManager.reConnectPeer(this.getPendingPeer());
+                        //客户端才需要重连
+                        if (this.role == ConnectionRole.CLIENT) {
+                            taskManager.reConnectPeer(this.getPendingPeer());
+                        }
                         return;
                     }
 

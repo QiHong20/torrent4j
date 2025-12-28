@@ -127,6 +127,9 @@ public class Piece {
         }
     }
 
+    public synchronized boolean isStore() {
+        return this.isStore.get();
+    }
     /**
      * 获取一个下载的块索引
      */
@@ -234,8 +237,12 @@ public class Piece {
         return receivedBlocks.cardinality() == this.blockAmount;
     }
 
+    public boolean isDownloadDone() {
+        return receivedBlocks.cardinality() == this.blockAmount;
+    }
+
     /**
-     * 验证piece的hash
+     * 验证 piece的hash
      */
     public synchronized boolean verifyHash(byte[] expectedHash) {
         try {

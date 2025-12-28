@@ -284,35 +284,47 @@ public class PieceManager {
 
 
     /**
-     * 当piece完成
+     * 当 piece完成
      */
     private void onPieceCompleted(int pieceIndex) {
-        Piece piece = pieces.get(pieceIndex);
+        fileOperationSingleThreadPool.submit(() -> {
+            try {
+                Piece piece = pieces.get(pieceIndex);
+                if (piece.isStore()) {
+                    return;
+                }
 
-        if (!piece.verifyHash(getMetadataInfo().getPieceSha1(pieceIndex))) {
-            log.error("分片 {} 校验失败!", pieceIndex);
-            this.task.emitEvent(new PieceVerifyFailedEvent(task, pieceIndex));
-            return;
-        }
-        //上报总下载数量
-        this.task.emitEvent(new TorrentDownloadProgressEvent(task, this.downloadedLength.addAndGet(piece.getLength()), getMetadataInfo().getTotalLength()));
+                if (!piece.verifyHash(getMetadataInfo().getPieceSha1(pieceIndex))) {
+                    log.error("分片 {} 校验失败!", pieceIndex);
+                    this.task.emitEvent(new PieceVerifyFailedEvent(task, pieceIndex));
+                    return;
+                }
+                //上报总下载数量
+                this.task.emitEvent(new TorrentDownloadProgressEvent(task, this.downloadedLength.addAndGet(piece.getLength()), getMetadataInfo().getTotalLength()));
 
-        this.task.emitEvent(new PieceVerifiedEvent(task, pieceIndex));
-        //标记piece完成
-        havePieces.set(pieceIndex);
-        piece.getDownloadedTime().set(System.currentTimeMillis());
-        //标记该piece已经没有请求了
-        requestedPieces.clear(pieceIndex);
-        downloadedPieces.incrementAndGet();
-        log.debug("分片 {}/{} 下载完成! ({}%%)\n",
-                downloadedPieces.get(), getMetadataInfo().getPieceCount(),
-                (downloadedPieces.get() * 100) / getMetadataInfo().getPieceCount());
-        try {
-            completedPieces.put(piece);
-            fileOperationSingleThreadPool.submit(this::checkPiecesFlush);
-        } catch (InterruptedException e) {
-            throw new RuntimeException(e);
-        }
+                this.task.emitEvent(new PieceVerifiedEvent(task, pieceIndex));
+                //标记 piece完成
+                havePieces.set(pieceIndex);
+                piece.getDownloadedTime().set(System.currentTimeMillis());
+                //标记该 piece已经没有请求了
+                requestedPieces.clear(pieceIndex);
+                downloadedPieces.incrementAndGet();
+                log.debug("分片 {}/{} 下载完成! ({}%%)\n",
+                        downloadedPieces.get(), getMetadataInfo().getPieceCount(),
+                        (downloadedPieces.get() * 100) / getMetadataInfo().getPieceCount());
+                try {
+                    completedPieces.put(piece);
+
+                    this.checkPiecesFlush();
+                } catch (InterruptedException e) {
+                    throw new RuntimeException(e);
+                }
+            } catch (Exception e) {
+                log.error("error is ", e);
+                throw new RuntimeException(e);
+            }
+        });
+
     }
 
     private void checkPiecesFlush() {
@@ -334,7 +346,7 @@ public class PieceManager {
         }
         List<Piece> _completedPieces = new ArrayList<>();
         completedPieces.drainTo(_completedPieces, 100);
-        //将piece批量写入
+        //将 piece批量写入
 
         files.stream()
                 .filter(v -> v.getPriority() != FilePriority.IGNORE)
@@ -375,7 +387,7 @@ public class PieceManager {
         if (!this.checkInvalidPeer().isEmpty()) {
             log.error("异常情况");
         }
-        if (piece.isComplete()) {
+        if (piece.isDownloadDone()) {
             this.onPieceCompleted(pieceIndex);
             this.task.emitEvent(new PieceDownloadedEvent(task, pieceIndex, piece.getLength(), TorrentUtils.getBlockAmount(getMetadataInfo().getPieceLength()), System.currentTimeMillis() - piece.getDownloadedTime().get()));
         }
