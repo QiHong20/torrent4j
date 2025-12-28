@@ -8,6 +8,8 @@ import lombok.Data;
 import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
 
+import java.util.HashMap;
+import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
@@ -65,6 +67,9 @@ public class UtpPacket {
 
     @Getter
     private final long _serialNumber;
+
+    @Getter
+    private Map<Byte, byte[]> extensions = new HashMap<>();
 
     public UtpPacket(long _serialNumber) {
 
@@ -181,11 +186,32 @@ public class UtpPacket {
         packet.setWndSize(buffer.readInt());
         packet.setSeqNr(buffer.readShort());
         packet.setAckNr(buffer.readShort());
+        byte currentExtensionType = packet.getExtension();
+
+
+        while (true) {
+            if (currentExtensionType != 0) {
+                byte nextExtensionType = buffer.readByte();
+                int extensionLength = buffer.readByte() & 0xFF;
+                byte[] extensionData = new byte[extensionLength];
+                // 校验：剩余字节是否足够读取扩展数据
+                if (extensionLength > 0 && buffer.readableBytes() < extensionLength) {
+                    log.warn("UTP扩展数据不足，需要{}字节，剩余{}字节，终止扩展解析", extensionLength, buffer.readableBytes());
+                    break;
+                }
+                if (extensionLength > 0) {
+                    buffer.readBytes(extensionData);
+                }
+                packet.getExtensions().put(currentExtensionType, extensionData);
+                currentExtensionType = nextExtensionType;
+            } else {
+                break;
+            }
+        }
 
         // 8. data
-        int dataLength = bytes.length - 20;
-        if (dataLength > 0) {
-            byte[] data = new byte[dataLength];
+        if (buffer.readableBytes() > 0) {
+            byte[] data = new byte[buffer.readableBytes()];
             buffer.readBytes(data);
             packet.setData(data);
         }
