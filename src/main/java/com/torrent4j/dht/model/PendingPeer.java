@@ -10,7 +10,11 @@ import lombok.Getter;
 import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * 待连接待确认的peer（peer的初始状态
@@ -22,7 +26,7 @@ public class PendingPeer {
     /**
      * 连接尝试记录
      */
-    private final Map<ConnectionAttempt, Integer> connectionAttempts = new HashMap<>();
+    private final Map<ConnectionAttempt, Integer> connectionAttempts = new ConcurrentHashMap<>();
 
     @Getter
     @Setter
