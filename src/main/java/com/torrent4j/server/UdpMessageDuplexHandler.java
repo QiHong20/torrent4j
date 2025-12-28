@@ -12,7 +12,6 @@ import com.torrent4j.server.message.PeerMessage;
 import com.torrent4j.server.message.PeerOutGoingHandshakeMessage;
 import com.torrent4j.server.message.UtpMessage;
 import com.torrent4j.utils.BEncodeParser;
-import com.torrent4j.utils.ByteUtils;
 import com.torrent4j.utp.model.UtpConnection;
 import com.torrent4j.utp.model.UtpPacket;
 import io.netty.buffer.ByteBuf;
@@ -138,12 +137,12 @@ public class UdpMessageDuplexHandler extends ChannelDuplexHandler {
 
                     ByteBuf message = torrentMessage.toMessage();
                     if (torrentMessage instanceof TorrentPieceMessage torrentPieceMessage) {
-                        log.debug("发送{}，{}消息:{}", torrentMessage.getPeer().getIpPort(), torrentMessage.getType().getChineseDesc(), torrentPieceMessage.getPieceIndex());
+//                        log.debug("发送{}，{}消息:{}", torrentMessage.getPeer().getIpPort(), torrentMessage.getType().getChineseDesc(), torrentPieceMessage.getPieceIndex());
                     } else if (torrentMessage instanceof TorrentRequestMessage torrentRequestMessage) {
-                        log.debug("发送{}，{}消息:{}:{},message:{}", torrentMessage.getPeer().getIpPort(), torrentMessage.getType().getChineseDesc(), torrentRequestMessage.getPieceIndex(), torrentRequestMessage.getBlockIndex(), ByteUtils.bytes2HexString(ByteUtils.copyByteBuf2Bytes(message)));
+//                        log.debug("发送{}，{}消息:{}:{},message:{}", torrentMessage.getPeer().getIpPort(), torrentMessage.getType().getChineseDesc(), torrentRequestMessage.getPieceIndex(), torrentRequestMessage.getBlockIndex(), ByteUtils.bytes2HexString(ByteUtils.copyByteBuf2Bytes(message)));
 
                     } else {
-                        log.debug("发送{}，{}消息:{}", torrentMessage.getPeer().getIpPort(), torrentMessage.getType().getChineseDesc(), ByteUtils.bytes2HexString(ByteUtils.copyByteBuf2Bytes(message)));
+//                        log.debug("发送{}，{}消息:{}", torrentMessage.getPeer().getIpPort(), torrentMessage.getType().getChineseDesc(), ByteUtils.bytes2HexString(ByteUtils.copyByteBuf2Bytes(message)));
                     }
                     utpConnection.write(message);
                 }

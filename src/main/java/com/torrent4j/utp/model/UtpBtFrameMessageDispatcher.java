@@ -63,7 +63,9 @@ public class UtpBtFrameMessageDispatcher {
         }
         messageReceive.submit(() -> {
             try {
-                log.debug("收到utpPacket消息{}，:seqNr:{},type is {} length={}", peer != null ? peer.getIpPort() : "", utpPacket.getSeqNr(), utpPacket.getType(), data.length);
+                if (taskManager.printUtpLog()) {
+                    log.debug("收到utpPacket消息{}，:seqNr:{},type is {} length={}", peer != null ? peer.getIpPort() : "", utpPacket.getSeqNr(), utpPacket.getType(), data.length);
+                }
                 if (isRelease) {
                     return;
                 }

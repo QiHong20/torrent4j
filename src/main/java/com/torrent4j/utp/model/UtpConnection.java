@@ -485,7 +485,9 @@ public class UtpConnection {
 
     private void write(UtpPacket utpPacket) {
         ByteBuf byteBuf = utpPacket.encode();
-        log.debug("发送utp消息{}:{} :{}", ip, port, utpPacket);
+        if (taskManager.printUtpLog()) {
+            log.debug("发送utp消息{}:{} :{}", ip, port, utpPacket);
+        }
 
         DatagramPacket packet = new DatagramPacket(byteBuf, new InetSocketAddress(ip, port));
         getChannel().writeAndFlush(packet);

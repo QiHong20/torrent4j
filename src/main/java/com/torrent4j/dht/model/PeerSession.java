@@ -80,6 +80,11 @@ public class PeerSession {
      * 该 peer已有的分片
      */
     public BitSet havePieces;
+
+    /**
+     * 该peer拥有的piece向 piece对象同步的数量
+     */
+    private BitSet havePiecesCounterToPiece;
     /**
      * 该 peer允许 fast的分片
      */
@@ -143,6 +148,20 @@ public class PeerSession {
 //    }
 
     /**
+     * 是否上报过当前piece存在（上报给Piece对象
+     */
+    public boolean isUploadPieceHave(int pieceIndex) {
+        if (this.havePiecesCounterToPiece == null) {
+            return false;
+        }
+        return this.havePiecesCounterToPiece.get(pieceIndex);
+    }
+
+    public void clearIsUploadHavePiece() {
+        this.havePiecesCounterToPiece = null;
+    }
+
+    /**
      * 设置定时任务
      */
     public void startTimer() {
@@ -196,25 +215,27 @@ public class PeerSession {
         PeerSessionManager.setTimer(channel, timer);
     }
 
-    public void initHavePieces() {
+    public synchronized void initHavePieces() {
         if (havePieces != null) {
             return;
         }
-        if (peer.getPieceManager().getMetadataInfo() == null) {
+
+        if (peer.getMetadataInfo() == null) {
             return;
         }
         int pieceCount = peer.getPieceManager().getMetadataInfo().getPieceCount();
         if (fastExtendedInfo.getHaveAll()) {
 
             havePieces = new BitSet(pieceCount);
-            havePieces.set(1, pieceCount);
-            for (int i = 0; i < this.peer.getMetadataInfo().getPieceCount(); i++) {
-                this.markPieceAvailable(i);
-            }
+            havePiecesCounterToPiece = new BitSet(pieceCount);
+            havePieces.set(0, pieceCount - 1);
         } else if (fastExtendedInfo.getHaveNone()) {
             havePieces = new BitSet(pieceCount);
+            havePiecesCounterToPiece = new BitSet(pieceCount);
         } else if (bitfield != null) {
             havePieces = TorrentUtils.getBitSet(bitfield, pieceCount);
+            havePiecesCounterToPiece = new BitSet(pieceCount);
+
         }
         if (havePieces != null) {
             log.debug("初始化peer：{} 拥有的分片结束  总 Piece 数={}, 拥有 Piece 数={} ，拥有的piece列表:{}", peer.getIpPort(), pieceCount,
@@ -222,11 +243,17 @@ public class PeerSession {
                     TorrentUtils.getHavePieceList(havePieces).stream().map(Object::toString).collect(Collectors.joining(","))
 
             );
-        }
-        if (this.havePieces != null) {
+            for (int i = 0; i < this.peer.getMetadataInfo().getPieceCount(); i++) {
+                if (havePieces.get(i)) {
+                    this.markPieceAvailable(i);
+                }
+            }
             //初始化成功
             //复制一个fast pieces
             this.allowFastPieces = new BitSet(this.havePieces.length());
+        }
+        if (this.havePieces != null) {
+
         }
 
         bitfield = null;
@@ -240,12 +267,12 @@ public class PeerSession {
      *
      * @param pieceIndex pieceIndex
      */
-    public void markPieceAvailable(int pieceIndex) {
-        log.info("peer:{},标记分片 {} 为可用", peer.getIpPort(), pieceIndex);
-
-        if (havePieces != null && !fastExtendedInfo.getHaveAll()) {
+    public synchronized void markPieceAvailable(int pieceIndex) {
+//        log.debug("peer:{},标记分片 {} 为可用", peer.getIpPort(), pieceIndex);
+        if (havePieces != null && !fastExtendedInfo.getHaveAll() && !havePiecesCounterToPiece.get(pieceIndex)) {
             havePieces.set(pieceIndex);
             peer.getPieceManager().onPieceExist(pieceIndex);
+            havePiecesCounterToPiece.set(pieceIndex);
         }
     }
 
@@ -255,4 +282,6 @@ public class PeerSession {
         }
         allowFastPieces.set(pieceIndex);
     }
+
+
 }

@@ -33,7 +33,7 @@ public class Piece {
 
     private final Set<Integer> writeenFileIndexSet = new HashSet<>();
 
-    Map<Integer, byte[]> blockDataMap = new HashMap<>();
+    Map<Integer, byte[]> blockDataMap = new ConcurrentHashMap<>();
 
     /**
      * 是否已经存储
@@ -44,6 +44,7 @@ public class Piece {
      * 存在于当前peers列表的数量 （所有peer的bitfield 的当前piece的累计
      * peer断开连接回调 -1
      * peer have 回调 +1
+     * peer haveAll 回调+1
      */
     @Getter
     private final AtomicInteger peersHaveAmount = new AtomicInteger(0);
@@ -105,7 +106,7 @@ public class Piece {
         this.priority = piecePriority;
         this.blockAmount = TorrentUtils.getBlockAmount(length);
         this.receivedBlocks = new BitSet(this.blockAmount);
-        this.blockDataMap = new HashMap<>(this.blockAmount);
+        this.blockDataMap = new ConcurrentHashMap<>(this.blockAmount);
     }
 
     public void setIsDownloading() {
@@ -164,19 +165,6 @@ public class Piece {
         blockRequestedMap.remove(blockIndex);
     }
 
-//    /**
-//     * 二次尝试，
-//     */
-//    public synchronized Integer getNextDownloadBlockIndexRetry() {
-//        if (this.isComplete()) {
-//            return null;
-//        }
-//        //未找到没有的则从blockRequestedMap 中获取最小获取次数的块索引
-//        Integer key = Collections.min(blockRequestedMap.entrySet(), Comparator.comparingInt(Map.Entry::getValue)).getKey();
-//        blockRequestedMap.put(key, blockRequestedMap.get(key) + 1);
-//        return key;
-//    }
-
     /**
      * 返回完成度
      */
@@ -209,7 +197,7 @@ public class Piece {
      */
     public synchronized void storeBlock(int offset, byte[] blockData) {
         if (isComplete()) {
-            log.error("piece：{}:{} 已经完成，异常重复下载：", this.getIndex(), offset / (16 * 1024));
+//            log.error("piece：{}:{} 已经完成，异常重复下载：", this.getIndex(), offset / (16 * 1024));
             return;
         }
 //        System.arraycopy(blockData, 0, data, offset, blockData.length);

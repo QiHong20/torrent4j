@@ -209,9 +209,10 @@ public class UtpPacket {
             }
         }
 
-        if (!packet.getExtensions().isEmpty()) {
-            log.debug("存在扩展 {}", packet.getExtensions());
-        }
+        //TODO 扩展处理
+//        if (!packet.getExtensions().isEmpty()) {
+//            log.debug("存在扩展 {}", packet.getExtensions());
+//        }
         // 8. data
         if (buffer.readableBytes() > 0) {
             byte[] data = new byte[buffer.readableBytes()];

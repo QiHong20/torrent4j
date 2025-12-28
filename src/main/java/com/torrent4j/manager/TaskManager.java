@@ -590,7 +590,7 @@ public class TaskManager {
      * 重连阶段
      */
     public void reConnectPeer(PendingPeer pendingPeer) {
-        log.debug("准备重连: {}:{}", pendingPeer.getIp(), pendingPeer.getPort());
+//        log.debug("准备重连: {}:{}", pendingPeer.getIp(), pendingPeer.getPort());
         //结束这次尝试，重新连接
         pendingPeer.finishThisAttempt();
         if (pendingPeer.getFileNodeId() == null) {
@@ -626,6 +626,20 @@ public class TaskManager {
             log.error("error is", e);
         }
 
+    }
+
+    public boolean printUtpLog() {
+        if (getTaskManagerConfig() == null) {
+            return true;
+        }
+        if (getTaskManagerConfig().getLogConfig() == null) {
+
+            return true;
+        }
+        if (!getTaskManagerConfig().getLogConfig().isEnable()) {
+            return false;
+        }
+        return getTaskManagerConfig().getLogConfig().isEnableUtp();
     }
 
 

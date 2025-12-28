@@ -66,7 +66,7 @@ public class TaskPeersManager {
         PendingPeer pendingPeerExist = getTaskManager().getPendingPeer(pendingPeer.getIp(), pendingPeer.getPort());
         if (pendingPeerExist != null) {
             if (pendingPeerExist != pendingPeer) {
-                log.debug("已有该PendingPeer:{}:{}，退出", pendingPeerExist.getIp(), pendingPeerExist.getPort());
+//                log.debug("已有该PendingPeer:{}:{}，退出", pendingPeerExist.getIp(), pendingPeerExist.getPort());
                 return;
             }
 

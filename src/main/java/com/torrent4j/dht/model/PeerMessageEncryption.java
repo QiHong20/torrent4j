@@ -71,6 +71,7 @@ public class PeerMessageEncryption {
     @Setter
     private int restPaddingLength = 0;
 
+
     /**
      * 全文
      */
@@ -329,7 +330,7 @@ public class PeerMessageEncryption {
         log.debug("Client 处理 Packet 2 {}( length: {})", pendingPeer.getIpPort(), dataLen);
         if (dataLen > 96 + MsePeConstants.MAX_PAD_LENGTH) {
             log.error("错误的packet2 长度，超过了最大值{}", 96 + MsePeConstants.MAX_PAD_LENGTH);
-            //消耗所有的data防止死循环
+            //消耗所有的 data防止死循环
             data.readBytes(new byte[data.readableBytes()]);
         }
         // 2. 校验 Packet 2 长度（协议要求：96 字节公钥 + 0~512 字节填充 → 总长度 96~608）
@@ -506,7 +507,7 @@ public class PeerMessageEncryption {
                 data.resetReaderIndex();
                 data.readByte();
             } else {
-                log.info("vc验证成功");
+//                log.debug("vc验证成功");
                 break;
             }
         }

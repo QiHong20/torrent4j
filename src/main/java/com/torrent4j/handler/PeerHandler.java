@@ -288,11 +288,13 @@ public class PeerHandler {
     public void onHaveAllMessage() {
         log.debug("收到peer:{} Have All消息", peer.getIpPort());
         peer.getFastExtendedInfo().setHaveAll(true);
+        getSession().initHavePieces();
     }
 
     public void onHaveNoneMessage() {
         log.debug("收到peer:{} Have None消息", peer.getIpPort());
         peer.getFastExtendedInfo().setHaveNone(true);
+        getSession().initHavePieces();
 
     }
 

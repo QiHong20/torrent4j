@@ -166,12 +166,16 @@ public class UtpConnectionManager {
 
                 //残留在网络中的数据，忽略
                 if (utpConnection == null) {
-                    log.warn("残留utp数据1，忽略，ip:{},port:{},收到的type:{},connectionId:{}", ip, port, packet.getType(), packet.getConnectionId());
+                    if (taskManager.printUtpLog()) {
+                        log.warn("残留utp数据1，忽略，ip:{},port:{},收到的type:{},connectionId:{}", ip, port, packet.getType(), packet.getConnectionId());
+                    }
                     return;
                 }
 
                 if (!validMessage(utpConnection, packet)) {
-                    log.warn("残留utp数据2，忽略，ip:{},port:{},当前的state:{},当前connectionId:{},收到的connectionId:{}", ip, port, utpConnection.getState(), utpConnection.getConnectionId(), packet.getConnectionId());
+                    if (taskManager.printUtpLog()) {
+                        log.warn("残留utp数据2，忽略，ip:{},port:{},当前的state:{},当前connectionId:{},收到的connectionId:{}", ip, port, utpConnection.getState(), utpConnection.getConnectionId(), packet.getConnectionId());
+                    }
                     return;
                 }
                 utpConnection.onMessage(msg);

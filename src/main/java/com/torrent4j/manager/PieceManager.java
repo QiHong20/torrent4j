@@ -251,13 +251,14 @@ public class PieceManager {
     /**
      * peer 断开连接时的后置操作
      */
-    public void onPeerDisconnect(Peer peer) {
+    public synchronized void onPeerDisconnect(Peer peer) {
         if (getMetadataInfo() != null) {
             for (int i = 0; i < this.getMetadataInfo().getPieceCount(); i++) {
-                if (peer.havePiece(i) || peer.haveAll()) {
+                if (peer.isUploadHavePiece(i)) {
                     this.onPieceNotExist(i);
                 }
             }
+            peer.clearIsUploadHavePiece();
         }
         Map<Integer, Set<Integer>> requestingPieceBlock = peer2RequestingPieceBlocks.get(peer.getIpPort());
         if (requestingPieceBlock == null) {
@@ -504,7 +505,7 @@ public class PieceManager {
         list.sort((a, b) -> {
             double v = b.getCompletedRate() - a.getCompletedRate();
             if (v == 0) {
-                return (int) (b.getPeersHaveAmount().get() - a.getPeersHaveAmount().get());
+                return b.getPeersHaveAmount().get() - a.getPeersHaveAmount().get();
             }
             return (int) v;
         });

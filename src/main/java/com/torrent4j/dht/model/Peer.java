@@ -100,7 +100,6 @@ public class Peer {
     /**
      * 会话状态（每次重新连接会初始化该状态
      */
-
     @Getter
     private PeerSession session;
 
@@ -241,7 +240,7 @@ public class Peer {
                 String[] split = entry.getKey().split(":");
                 int pieceIndex = Integer.parseInt(split[0]);
                 int blockIndex = Integer.parseInt(split[1]);
-                log.info("{}:{} 设置没有正在下载分片,{}:{},reason:{}", getIp(), getPort(), pieceIndex, blockIndex, "timeout");
+//                log.debug("{}:{} 设置没有正在下载分片,{}:{},reason:{}", getIp(), getPort(), pieceIndex, blockIndex, "timeout");
 
                 pieceManager.onPeerBlockRemove(this, pieceIndex, blockIndex);
                 iterator.remove();
@@ -311,7 +310,6 @@ public class Peer {
         if (!pieceManager.getVerified().get()) {
             return;
         }
-        // 发送 bitfield消息
         this.session.initHavePieces();
 
         //支持快速扩展
@@ -330,10 +328,8 @@ public class Peer {
             }
             session.isSendFastMessage.set(true);
         }
-        if (!session.isSendBitFieldMessage.get() /*&& isHandshakeDone()*/) {
-//            ByteBuf bitfieldMessage = PeerMessageEncode.createBitfieldMessage(pieceManager);
-//            log.debug("发送至peer:{},bitfield 消息", getIp());
-//            write(bitfieldMessage);
+        // 发送 bitfield消息
+        if (!session.isSendBitFieldMessage.get()) {
             write(new TorrentBitfieldMessage(this));
             session.isSendBitFieldMessage.set(true);
         }
@@ -341,14 +337,12 @@ public class Peer {
         // 自身有数据则 unchoke
         if (this.session.mySessionInfo.getIsChoked() && pieceManager.getDownloadedPieces().get() > 0 && !isPause.get()) {
 //            log.debug("发送 peer:{} unchoke message", getIp());
-//            write(PeerMessageEncode.createUnchokeMessage());
             write(new TorrentUnchokeMessage(this));
             this.session.mySessionInfo.setIsChoked(false);
         }
         // 对方有没有的数据则发送 interested
         if (!this.session.mySessionInfo.getIsInterested() && isInterested()) {
             log.info("发送 peer :{} interested message", getIp());
-//            write(PeerMessageEncode.createInterestedMessage());
             write(new TorrentInterestedMessage(this));
             this.session.mySessionInfo.setIsInterested(true);
         }
@@ -826,5 +820,13 @@ public class Peer {
         }
 
 
+    }
+
+    public boolean isUploadHavePiece(int pieceIndex) {
+        return session.isUploadPieceHave(pieceIndex);
+    }
+
+    public void clearIsUploadHavePiece() {
+        session.clearIsUploadHavePiece();
     }
 }

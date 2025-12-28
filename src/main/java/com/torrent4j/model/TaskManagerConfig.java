@@ -1,5 +1,6 @@
 package com.torrent4j.model;
 
+import lombok.Data;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -23,10 +24,32 @@ public class TaskManagerConfig {
     @Setter
     private Integer peerBaseConcurrentBlockRequests = 16;
 
+    @Getter
+    @Setter
+    private LogConfig logConfig;
+
+    @Data
+    public static class LogConfig {
+        /**
+         * 是否打印日志
+         */
+        private boolean enable = true;
+        /**
+         * 是否打印utp相关日志
+         */
+        private boolean enableUtp = false;
+//        /**
+//         * 是否打印mse加密相关日志
+//         */
+//        private boolean enableMse=false;
+
+    }
+
     public static TaskManagerConfig defaultConfig() {
         TaskManagerConfig taskManagerConfig = new TaskManagerConfig();
         taskManagerConfig.setDhtRouteTableCache(new File("dht-route-table.cache"));
         taskManagerConfig.setTorrentCache(new File("cache"));
+        taskManagerConfig.setLogConfig(new LogConfig());
         return taskManagerConfig;
     }
 }
