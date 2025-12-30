@@ -52,15 +52,24 @@ public class TaskPeersManager {
      * 主动 连接 一个节点 <br>
      * utp&Tcp 混合模式都由该方法统一检测并尝试
      */
-    public void connectToPeer(PendingPeer pendingPeer) {
+    public synchronized void connectToPeer(PendingPeer pendingPeer) {
         Peer peer = peerMap.get(peerMapKey(pendingPeer.getIp(), pendingPeer.getPort()));
         //已连接或者TODO 黑名单
         if (peer != null) {
+            if (peer.isConnecting()) {
+                return;
+            }
+
             //判断是否连接该 peer
             if (!peer.canConnect()) {
                 return;
             }
+
+        } else {
+            peer = Peer.from(pendingPeer);
+            task.addPeer(peer);
         }
+
 
         //添加至 pendingPeer
         PendingPeer pendingPeerExist = getTaskManager().getPendingPeer(pendingPeer.getIp(), pendingPeer.getPort());
@@ -78,6 +87,7 @@ public class TaskPeersManager {
             //不允许则退出。
 //            getTaskManager().removePendingPeer(pendingPeer);
 //            log.debug("停止重连：{}:{}", pendingPeer.getIp(), pendingPeer.getPort());
+            peer.incrementFailedCount();
             return;
         }
         log.debug("准备连接{}:{},连接模式：{}，是否加密:{}", pendingPeer.getIp(), pendingPeer.getPort(), pendingPeer.getConnectionAttempt().getMode(), pendingPeer.getConnectionAttempt().isEncrypted());

@@ -148,27 +148,21 @@ public class UtpConnectionManager {
         UtpPacket packet = msg.getPacket();
         String ip = msg.getSender().getAddress().getHostAddress();
         int port = msg.getSender().getPort();
+        UtpConnectionManager utpConnectionManager = taskManager
+                .getUdpServer()
+                .getUtpConnectionManager();
         //初始化
         switch (packet.getType()) {
             case ST_SYN -> {
                 //收到新的st_syn连接请求，删除本地旧的utpConnection
-                UtpConnection utpConnection = taskManager
-                        .getUdpServer()
-                        .getUtpConnectionManager()
-                        .generateServerUtpConnection(packet.getConnectionId(), ip, port);
+                UtpConnection utpConnection = utpConnectionManager.generateServerUtpConnection(packet.getConnectionId(), ip, port);
                 utpConnection.onMessage(msg);
             }
             default -> {
-                UtpConnection utpConnection = taskManager
-                        .getUdpServer()
-                        .getUtpConnectionManager()
-                        .getUtpConnection(ip, port);
+                UtpConnection utpConnection = utpConnectionManager.getUtpConnection(ip, port);
 
                 //残留在网络中的数据，忽略
                 if (utpConnection == null) {
-                    if (packet.getType() != UtpPacket.PacketType.ST_FIN) {
-                        log.warn("未知的utp数据：{}", packet);
-                    }
 //                    if (taskManager.printUtpLog()) {
 //                        log.warn("残留utp数据1，忽略，ip:{},port:{},收到的type:{},connectionId:{}", ip, port, packet.getType(), packet.getConnectionId());
 //                    }

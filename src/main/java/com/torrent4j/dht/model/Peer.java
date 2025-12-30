@@ -21,6 +21,7 @@ import lombok.extern.slf4j.Slf4j;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 
 @Slf4j
@@ -103,6 +104,12 @@ public class Peer {
     @Getter
     private PeerSession session;
 
+    private AtomicInteger failedCount = new AtomicInteger(0);
+
+    /**
+     * 下一次允许重试连接的时间
+     */
+    private long nextAllowTime = 0;
 
     /**
      * 缓存请求数据
@@ -776,19 +783,7 @@ public class Peer {
         return session.pieceBlockRequestTimestampMap.size();
     }
 
-    /**
-     * 判断是否能连这个 peer
-     */
-    public boolean canConnect() {
 
-
-        if (this.isConnecting()) {
-            return false;
-        }
-        //TODO 判断连接几次了。超时后需要延长连接间隔
-        //TODO 判断是否需要尝试其他连接
-        return true;
-    }
 
     /**
      * 是否存在快速
@@ -838,5 +833,15 @@ public class Peer {
             return;
         }
         session.clearIsUploadHavePiece();
+    }
+
+
+    public void incrementFailedCount() {
+        int i = this.failedCount.getAndIncrement();
+        this.nextAllowTime = (long) (System.currentTimeMillis() + 60 * 1000 * Math.pow(2, i));
+    }
+
+    public boolean canConnect() {
+        return System.currentTimeMillis() >= nextAllowTime;
     }
 }
