@@ -301,13 +301,13 @@ public class UtpConnection {
     }
 
 
-    public void onMessage(UtpMessage msg) {
+    public void onMessage(UtpMessage receiveMsg) {
         lastResponseTime = System.currentTimeMillis();
         try {
-            UtpPacket packet = msg.getPacket();
+            UtpPacket packet = receiveMsg.getPacket();
             this.timestampDifferenceMicroseconds = UtpUtils.getTimestampDifferenceMicroseconds(packet.getTimestampMicroseconds());
-//            delayCalculator.addDiff(this.timestampDifferenceMicroseconds);
-//            long ourDelay = delayCalculator.calculateOurDelay(this.timestampDifferenceMicroseconds);
+            delayCalculator.addDiff(this.timestampDifferenceMicroseconds);
+            long ourDelay = delayCalculator.calculateOurDelay(this.timestampDifferenceMicroseconds);
 //            log.debug("当前差值：{} 微秒，基准延迟：{} 微秒，缓冲延迟：{} 微秒", this.timestampDifferenceMicroseconds, delayCalculator.getBaseDelayUs(), ourDelay);
 //            log.debug("当前ackedSeqNr（被ack的seq ={},nextSeqNr(下一个序列号)={},缓存的中的待发送数据数量={}", ackedSeqNr, nextSeqNr, cacheSendUtpPacket.size());
 //            if (utpBtFrameMessageDispatcher.getPeer() != null) {
@@ -412,7 +412,8 @@ public class UtpConnection {
         utpPacket.setType(UtpPacket.PacketType.ST_STATE);
         utpPacket.setConnectionId(connectionId);
         utpPacket.setWndSize(DEFAULT_WINDOW_SIZE);
-        utpPacket.setSeqNr((nextSeqNr));
+//        utpPacket.setSeqNr((short) (nextSeqNr-1));
+        utpPacket.setSeqNr(nextSeqNr);
         utpPacket.setAckNr(receiveAckNr);
         utpPacket.setTimestampDifferenceMicroseconds(this.timestampDifferenceMicroseconds);
         this.write(utpPacket);

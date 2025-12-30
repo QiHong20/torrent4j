@@ -77,7 +77,7 @@ public class TaskPeersManager {
         if (!pendingPeer.canToNextConnect(getTaskManager())) {
             //不允许则退出。
 //            getTaskManager().removePendingPeer(pendingPeer);
-            log.debug("停止重连：{}:{}", pendingPeer.getIp(), pendingPeer.getPort());
+//            log.debug("停止重连：{}:{}", pendingPeer.getIp(), pendingPeer.getPort());
             return;
         }
         log.debug("准备连接{}:{},连接模式：{}，是否加密:{}", pendingPeer.getIp(), pendingPeer.getPort(), pendingPeer.getConnectionAttempt().getMode(), pendingPeer.getConnectionAttempt().isEncrypted());

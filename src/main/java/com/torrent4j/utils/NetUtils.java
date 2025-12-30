@@ -150,11 +150,17 @@ public class NetUtils {
 
 
     public static String convertIpPort(String ip, int port) {
-        return ip + ":" + port;
+        //ip
+        return getRealIp(ip) + ":" + port;
     }
 
+    private static String getRealIp(String ip) {
+        return NetUtils.convertIp(NetUtils.parseIpToBytes(ip));
+    }
+
+
     public static String convertIpPort(IpPort ipPort) {
-        return ipPort.getIp() + ":" + ipPort.getPort();
+        return getRealIp(ipPort.getIp()) + ":" + ipPort.getPort();
     }
 
 }

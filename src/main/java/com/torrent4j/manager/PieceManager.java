@@ -490,6 +490,10 @@ public class PieceManager {
         if (peer.getPeerSessionInfo().getIsChoked() && !peer.haveFastAllow()) {
             return bufList;
         }
+        if (peer.getRestPieceBlockRequestCount() <= 0) {
+            return bufList;
+        }
+
         //下载首先是选择正在下载中的并且当前peer存在的
         //没有则获取新的piece下载（通过挑选算法
 

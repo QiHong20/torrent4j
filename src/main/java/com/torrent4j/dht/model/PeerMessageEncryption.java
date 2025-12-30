@@ -373,7 +373,7 @@ public class PeerMessageEncryption {
 
             // 9. 发送 Packet 3（触发加密器初始化 + 加密协商）
             this.sendClientPacket3(channel, pendingPeer, peerId);
-            log.debug("Client 发送 Packet 3 {} Packet 2", pendingPeer.getIpPort());
+            log.debug("Client on Packet 2 发送 Packet 3 {} ", pendingPeer.getIpPort());
 
         } catch (Exception e) {
             log.error("Failed to process Packet 2", e);

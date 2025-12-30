@@ -100,10 +100,19 @@ public class UtpPacket {
                 ", timestamp_microseconds=" + timestampMicroseconds +
                 ", timestamp_difference_microseconds=" + (timestampDifferenceMicroseconds == null ? 0 : timestampDifferenceMicroseconds) +
                 ", wnd_size=" + wndSize +
+                ",extensions=" + getExtensionsString() +
 
                 (data != null && type == PacketType.ST_FIN ? ", data=" + ByteUtils.bytes2HexString(data) : "") +
 //                (data != null  ? ", data=" + ByteUtils.bytes2HexString(data) : "") +
                 '}';
+    }
+
+    private String getExtensionsString() {
+
+        return extensions.entrySet().stream().map(entry -> {
+            byte[] value = entry.getValue();
+            return entry.getKey() + "=>" + "0x" + ByteUtils.bytes2HexString(value);
+        }).reduce((s1, s2) -> s1 + ", " + s2).orElse("");
     }
 
     // 包类型（BEP-0029 定义）
