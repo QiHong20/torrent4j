@@ -73,7 +73,7 @@ public class UdpTcpGlobalTrafficShapingHandler extends GlobalTrafficShapingHandl
     @Override
     public void exceptionCaught(ChannelHandlerContext ctx, Throwable cause) throws Exception {
 //        super.exceptionCaught(ctx, cause);
-        log.error("UdpTcpGlobalTrafficShapingHandler error {}", cause.getMessage());
+        log.warn("UdpTcpGlobalTrafficShapingHandler error {}", cause.getMessage());
         onDisconnect(ctx);
     }
 }

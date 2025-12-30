@@ -166,6 +166,9 @@ public class UtpConnectionManager {
 
                 //残留在网络中的数据，忽略
                 if (utpConnection == null) {
+                    if (packet.getType() != UtpPacket.PacketType.ST_FIN) {
+                        log.warn("未知的utp数据：{}", packet);
+                    }
 //                    if (taskManager.printUtpLog()) {
 //                        log.warn("残留utp数据1，忽略，ip:{},port:{},收到的type:{},connectionId:{}", ip, port, packet.getType(), packet.getConnectionId());
 //                    }
