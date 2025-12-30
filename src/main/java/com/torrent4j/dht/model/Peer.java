@@ -807,6 +807,9 @@ public class Peer {
      * 是否能从该peer下载 该分片
      */
     public boolean canRequestPiece(int pieceIndex) {
+        if (session == null) {
+            return false;
+        }
         //阻塞时关注fast allow
         if (getPeerSessionInfo().getIsChoked()) {
             if (session.getAllowFastPieces() == null) {
@@ -823,10 +826,17 @@ public class Peer {
     }
 
     public boolean isUploadHavePiece(int pieceIndex) {
+
+        if (session == null) {
+            return false;
+        }
         return session.isUploadPieceHave(pieceIndex);
     }
 
     public void clearIsUploadHavePiece() {
+        if (session == null) {
+            return;
+        }
         session.clearIsUploadHavePiece();
     }
 }
