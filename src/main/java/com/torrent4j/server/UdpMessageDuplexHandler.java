@@ -51,7 +51,7 @@ public class UdpMessageDuplexHandler extends ChannelDuplexHandler {
                 byte[] data = new byte[buf.readableBytes()];
                 buf.readBytes(data); // 复制数据到字节数组（避免 ByteBuf 释放后失效）
                 // 保存读取位置，以便回退
-                buf.markReaderIndex();
+//                buf.markReaderIndex();
                 //判断是Dht数据包还是utp数据包
                 if (data[0] == 'd') {
                     ctx.fireChannelRead(new DhtReceivedMessage(BEncodeParser.decode(data), packet.sender()));
@@ -61,7 +61,7 @@ public class UdpMessageDuplexHandler extends ChannelDuplexHandler {
                     ctx.fireChannelRead(new UtpMessage(decode, packet.sender()));
                 }
             } catch (Exception e) {
-                log.error("处理 DHT 数据包失败：" + e);
+                log.error("处理 UDP 数据包失败：", e);
             }
         } else {
             log.error("异常的udpRead");

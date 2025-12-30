@@ -38,6 +38,10 @@ public class TaskManagerConfig {
          * 是否打印utp相关日志
          */
         private boolean enableUtp = false;
+        /**
+         * 是否打印dht相关日志
+         */
+        private boolean enableDht = false;
 //        /**
 //         * 是否打印mse加密相关日志
 //         */

@@ -600,8 +600,6 @@ public class TaskManager {
         if (task == null) {
             return;
         }
-        //TODO 判断task当前状态
-        //TODO 重连逻辑优化
         task.connectToPeer(pendingPeer);
     }
 
@@ -629,6 +627,20 @@ public class TaskManager {
     }
 
     public boolean printUtpLog() {
+        if (getTaskManagerConfig() == null) {
+            return true;
+        }
+        if (getTaskManagerConfig().getLogConfig() == null) {
+
+            return true;
+        }
+        if (!getTaskManagerConfig().getLogConfig().isEnable()) {
+            return false;
+        }
+        return getTaskManagerConfig().getLogConfig().isEnableUtp();
+    }
+
+    public boolean printDhtLog() {
         if (getTaskManagerConfig() == null) {
             return true;
         }

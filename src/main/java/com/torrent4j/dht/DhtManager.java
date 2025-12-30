@@ -78,10 +78,7 @@ public class DhtManager {
 
 
     @Getter
-    private final Cache<String, byte[]> cache = CacheBuilder.newBuilder()
-            .maximumSize(10000)
-            .expireAfterWrite(10, TimeUnit.MINUTES)
-            .build();
+    private final Cache<String, byte[]> cache = CacheBuilder.newBuilder().maximumSize(10000).expireAfterWrite(10, TimeUnit.MINUTES).build();
     /**
      * 查找到的peer
      */
@@ -130,7 +127,9 @@ public class DhtManager {
             // 十分钟后未收到pong，则认为该节点已失效
             long l = System.currentTimeMillis() - node.getLastSeen();
             if (l > NODE_DEAD_TIME) {
-                log.info("节点 {} 已失效", node.getNodeId());
+                if (taskManager.printDhtLog()) {
+                    log.debug("节点 {} 已失效", node.getNodeId());
+                }
                 routingTable.removeNode(node.getNodeId());
             } else if (l > NODE_CHECK_TIME) {
                 this.asyncPing(node.getIp(), node.getPort());
@@ -186,7 +185,6 @@ public class DhtManager {
                     if (decode instanceof DictBEncodeElement dictBEncodeElement) {
                         byte[] ids = BEncodeParser.getBytes(dictBEncodeElement, "id");
                         NodeId nodeId = new NodeId(ids);
-                        log.info("正在获取本地dht路由表");
                         byte[] nodes = BEncodeParser.getBytes(dictBEncodeElement, "nodes");
                         this.onFoundNodes(nodes);
                         byte[] nodes6 = BEncodeParser.getBytes(dictBEncodeElement, "nodes6");
@@ -237,7 +235,10 @@ public class DhtManager {
                 ByteBuf byteBuf = Unpooled.wrappedBuffer(msg);
                 cache.put(ByteUtils.bytes2HexString(transactionId), msg);
                 InetSocketAddress address = new InetSocketAddress(closestNode.getIp(), closestNode.getPort());
-//                log.debug("向 {} 发送 get_peers 请求", address);
+                if (taskManager.printDhtLog()) {
+
+                    log.debug("向 {} 发送 get_peers 请求", address);
+                }
                 closestNode.updateRequestTime();
                 taskManager.getUdpServer().getChannel().writeAndFlush(new DatagramPacket(byteBuf, address));
 
@@ -295,10 +296,9 @@ public class DhtManager {
         map.put("id", getNodeId());
         ByteArrayOutputStream buf = new ByteArrayOutputStream();
         List<DhtNode> dhtNodeList = routingTable.getAllNode();
-        dhtNodeList.stream().filter(DhtNode::isIpv4)
-                .forEach(node -> {
-                    buf.writeBytes(node.toNodeData());
-                });
+        dhtNodeList.stream().filter(DhtNode::isIpv4).forEach(node -> {
+            buf.writeBytes(node.toNodeData());
+        });
         byte[] byteArray4 = buf.toByteArray();
         if (byteArray4.length > 0) {
             map.put("nodes", byteArray4);
@@ -337,7 +337,9 @@ public class DhtManager {
             cache.put(ByteUtils.bytes2HexString(transactionId), findNodeQuery);
             ByteBuf byteBuf = Unpooled.wrappedBuffer(findNodeQuery);
             DatagramPacket packet = new DatagramPacket(byteBuf, new InetSocketAddress(dhtNode.getIp(), dhtNode.getPort()));
-            log.info("向 {} 发送 find_node 请求", dhtNode.getAddress());
+            if (taskManager.printDhtLog()) {
+                log.debug("向 {} 发送 find_node 请求", dhtNode.getAddress());
+            }
             dhtNode.updateRequestTime();
             taskManager.getUdpServer().getChannel().writeAndFlush(packet);
         } catch (Exception e) {
@@ -348,7 +350,9 @@ public class DhtManager {
 
 
     public void startFindNode(byte[] targetId) {
-        log.info("开始查询节点: {}", ByteUtils.bytes2HexString(targetId));
+        if (taskManager.printDhtLog()) {
+            log.debug("开始查询节点: {}", ByteUtils.bytes2HexString(targetId));
+        }
 
         byte[] transactionId = DhtMessageEncoder.getTransactionId();
 
@@ -365,7 +369,10 @@ public class DhtManager {
                 int port = ipPort.getPort();
                 DatagramPacket packet = new DatagramPacket(byteBuf.copy(), new InetSocketAddress(ip, port));
                 taskManager.getUdpServer().getChannel().writeAndFlush(packet);
-                log.debug("发送查询节点ping: {}:{}", ip, port);
+                if (taskManager.printDhtLog()) {
+
+                    log.debug("发送查询节点ping: {}:{}", ip, port);
+                }
                 this.asyncPing(ip, port);
             } catch (Exception e) {
                 log.error("startFindNode error is {}", e.getMessage());
@@ -396,7 +403,10 @@ public class DhtManager {
                 byte[] findNodeQueryData = DhtMessageEncoder.buildPingQuery(transactionId, this.getNodeId());
 //                cache.put(ByteUtils.bytes2HexString(transactionId), findNodeQueryData);
                 ByteBuf byteBuf = Unpooled.wrappedBuffer(findNodeQueryData);
-//                log.debug("ping node: {}:{}", ip, port);
+                if (taskManager.printDhtLog()) {
+
+                    log.debug("ping node: {}:{}", ip, port);
+                }
                 try {
                     DatagramPacket packet = new DatagramPacket(byteBuf, new InetSocketAddress(ip, port));
                     taskManager.getUdpServer().getChannel().writeAndFlush(packet);
@@ -445,7 +455,7 @@ public class DhtManager {
             //前20字节为nodeid 后四字为ipv4 最后两个字节为端口号
 
             NodeId nodeId = new NodeId(Arrays.copyOfRange(nodeData, 0, 20));
-//            log.info("found node: {}:{}", node.getIp(), node.getPort());
+
             DhtNode node = this.isContainDhtNode(nodeId);
             if (node == null) {
                 node = DhtNode.parse(nodeData);
