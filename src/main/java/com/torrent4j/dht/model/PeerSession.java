@@ -269,6 +269,9 @@ public class PeerSession {
      */
     public synchronized void markPieceAvailable(int pieceIndex) {
 //        log.debug("peer:{},标记分片 {} 为可用", peer.getIpPort(), pieceIndex);
+        if (havePiecesCounterToPiece == null) {
+            return;
+        }
         if (havePieces != null && !fastExtendedInfo.getHaveAll() && !havePiecesCounterToPiece.get(pieceIndex)) {
             havePieces.set(pieceIndex);
             peer.getPieceManager().onPieceExist(pieceIndex);
