@@ -104,7 +104,7 @@ public class Peer {
     @Getter
     private PeerSession session;
 
-    private AtomicInteger failedCount = new AtomicInteger(0);
+    private final AtomicInteger failedCount = new AtomicInteger(0);
 
     /**
      * 下一次允许重试连接的时间
@@ -527,6 +527,7 @@ public class Peer {
     public void initSession(Channel channel, PendingPeer pendingPeer) {
 
 
+        this.failedCount.set(0);
         this.session = new PeerSession(this, channel, pendingPeer != null ? pendingPeer.getPeerMessageEncryption() : null);
     }
 
@@ -844,4 +845,5 @@ public class Peer {
     public boolean canConnect() {
         return System.currentTimeMillis() >= nextAllowTime;
     }
+
 }
