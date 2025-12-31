@@ -139,11 +139,13 @@ public class TorrentHandle {
     }
 
     public long totalUpload() {
-
+        //TODO
+        return 0L;
     }
 
     public long totalDownload() {
-
+//TODO
+        return 0L;
     }
 
 }
