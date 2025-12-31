@@ -85,7 +85,7 @@ public class TorrentHandle {
     }
 
     public double progress() {
-        return task.getDownloadRate();
+        return task.getDownloadPercent();
     }
 
     public Integer pieceCount() {
@@ -139,13 +139,23 @@ public class TorrentHandle {
     }
 
     public long totalUpload() {
-        //TODO
-        return 0L;
+        return task.getUpload();
     }
 
     public long totalDownload() {
-//TODO
-        return 0L;
+        return task.getDownload();
     }
+
+    /**
+     * 下载速度，单位B/s
+     */
+    public long downloadSpeed() {
+        return task.getDownloadSpeed();
+    }
+
+    public long uploadSpeed() {
+        return task.getUploadSpeed();
+    }
+
 
 }

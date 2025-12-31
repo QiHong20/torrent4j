@@ -22,6 +22,7 @@ import java.io.File;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * 任务实体
@@ -78,6 +79,14 @@ public class Task {
      */
     private final ExecutorService queryPeerExecutor = Executors.newSingleThreadExecutor();
     private final ExecutorService foundPeerExecutor = Executors.newSingleThreadExecutor();
+    /**
+     * 总上传量
+     */
+    private AtomicLong upload = new AtomicLong(0);
+    /**
+     * 总下载量
+     */
+    private AtomicLong download = new AtomicLong(0);
 
 
     // 固定大小多线程池（核心线程=最大线程=EVENT_THREAD_COUNT，队列容量1000）
@@ -117,6 +126,14 @@ public class Task {
 
     }
 
+    public long getDownload() {
+        return download.get();
+    }
+
+    public long getUpload() {
+        return upload.get();
+    }
+
     public boolean havePiece(int pieceIndex) {
         return getPieceManager().getHavePieces().get(pieceIndex);
     }
@@ -140,6 +157,14 @@ public class Task {
                 taskManager.emitEvent(new TorrentDownloadSpeedEvent(this, downloadSpeedCalculator.getCurrentSpeed(), this.pieceManager.getDownloadedLength().get(), this.metadataInfo.getTotalLength()));
             }
         });
+    }
+
+    public long getDownloadSpeed() {
+        return downloadSpeedCalculator.getCurrentSpeed();
+    }
+
+    public long getUploadSpeed() {
+        return uploadSpeedCalculator.getCurrentSpeed();
     }
 
     /**
@@ -215,7 +240,7 @@ public class Task {
     /**
      * 获取当前下载进度
      */
-    public Double getDownloadRate() {
+    public Double getDownloadPercent() {
         return (double) (this.pieceManager.getDownloadedLength().get() / this.metadataInfo.getTotalLength());
     }
 
