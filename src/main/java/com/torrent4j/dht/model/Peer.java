@@ -2,7 +2,6 @@ package com.torrent4j.dht.model;
 
 import com.torrent4j.enums.ConnectionMode;
 import com.torrent4j.enums.PeerMessageTypeEnum;
-import com.torrent4j.handler.PeerHandler;
 import com.torrent4j.manager.MetadataPieceManager;
 import com.torrent4j.manager.PieceManager;
 import com.torrent4j.manager.Task;
@@ -32,6 +31,15 @@ public class Peer {
      */
     @Getter
     private final byte[] fileNodeId;
+
+
+    /**
+     * 连接的节点的id
+     */
+    @Setter
+    @Getter
+    private byte[] peerId;
+
 
     private final byte[] ipBytes;
 
@@ -525,8 +533,6 @@ public class Peer {
      * peer 初始化会话状态
      */
     public void initSession(Channel channel, PendingPeer pendingPeer) {
-
-
         this.failedCount.set(0);
         this.session = new PeerSession(this, channel, pendingPeer != null ? pendingPeer.getPeerMessageEncryption() : null);
     }
@@ -549,9 +555,6 @@ public class Peer {
         session.peerExtendedSupportInfo = new PeerExtendedSupportInfo(extensionsBytes);
     }
 
-    public void setPeerId(byte[] theirPeerId) {
-        session.setPeerId(theirPeerId);
-    }
 
     public void writeAndFlush(TorrentMessage torrentMessage) {
         if (session == null) {
@@ -660,7 +663,7 @@ public class Peer {
                 case METADATA_EXTENSION -> {
                     if (torrentReceiveMessage instanceof TorrentReceiveMetadataHandshakeMessage torrentReceiveMetadataHandshakeMessage) {
                         // 保存metadata握手信息
-                        peerHandler.handleMetadataHandShakeMessage(torrentReceiveMetadataHandshakeMessage.getHandshakeData());
+                        peerHandler.onMetadataHandShakeMessage(torrentReceiveMetadataHandshakeMessage.getHandshakeData());
                     } else if (torrentReceiveMessage instanceof TorrentReceiveMetadataRequestPieceMessage torrentReceiveMetadataRequestPieceMessage) {
                         peerHandler.onMetadataPieceRequestMessage(torrentReceiveMetadataRequestPieceMessage.getPieceIndex());
                     } else if (torrentReceiveMessage instanceof TorrentReceiveMetadataPieceDataMessage torrentReceiveMetadataPieceDataMessage) {
@@ -689,17 +692,17 @@ public class Peer {
     }
 
 
-    public void onHandshakeDone(PeerHandshakeMessageDecode decode) {
+    public void onHandshakeDone(PeerHandshakeMessageDecode peerHandshakeMessageDecode) {
 
         // 读取协议长度
-        if (decode.getProtocolLength() != 19) {
-            log.info("无效的协议长度: {},,关闭连接", decode.getProtocolLength());
+        if (peerHandshakeMessageDecode.getProtocolLength() != 19) {
+            log.info("无效的协议长度: {},,关闭连接", peerHandshakeMessageDecode.getProtocolLength());
             closeConnection();
             return;
         }
 
         // 读取协议字符串
-        String protocol = new String(decode.getProtocolBytes(), StandardCharsets.US_ASCII);
+        String protocol = new String(peerHandshakeMessageDecode.getProtocolBytes(), StandardCharsets.US_ASCII);
         if (!"BitTorrent protocol".equals(protocol)) {
             log.info("不支持的协议: {},,关闭连接", protocol);
             closeConnection();
@@ -707,17 +710,15 @@ public class Peer {
         }
 
         // 读取保留字
-        log.info("对端的保留字节: {}", ByteUtils.bytes2HexString(decode.getExtensionBytes()));
-
-
+        log.info("对端的保留字节: {}", ByteUtils.bytes2HexString(peerHandshakeMessageDecode.getExtensionBytes()));
         // 读取对方的info hash (20字节)
-        if (!Arrays.equals(fileNodeId, decode.getInfoHashBytes())) {
+        if (!Arrays.equals(fileNodeId, peerHandshakeMessageDecode.getInfoHashBytes())) {
             log.error("文件节点ID不匹配");
             closeConnection();
             return;
         }
         // 读取对方的peer id (20字节)
-        Task task = getTask().getTaskManager().getTask(ByteUtils.bytes2HexString(decode.getInfoHashBytes()));
+        Task task = getTask().getTaskManager().getTask(ByteUtils.bytes2HexString(peerHandshakeMessageDecode.getInfoHashBytes()));
         if (task == null) {
             log.error("未知的文件");
             closeConnection();
@@ -730,18 +731,10 @@ public class Peer {
             return;
         }
         //保存对方的peerId
-        this.setPeerId(decode.getPeerIdBytes());
-        this.setPeerExtendedSupportInfo(decode.getExtensionBytes());
-//        log.debug("握手成功! 协议: {}", protocol);
-//        if (!this.isHandshakeSent()) {
-//            this.sendHandshakeMessage();
-//        }
-//        this.session.isHandShakeReceived.set(true);
-//        if (isHandshakeDone()) {
-//            this.getTask().emitEvent(new PeerHandshakeSuccessEvent(this, getTask()));
+        this.setPeerId(peerHandshakeMessageDecode.getPeerIdBytes());
+        this.setPeerExtendedSupportInfo(peerHandshakeMessageDecode.getExtensionBytes());
 
         this.sendInitMessage();
-//        }
     }
 
 

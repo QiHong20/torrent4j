@@ -43,7 +43,7 @@ public class TorrentHandshakeMessage extends TorrentMessage {
         // Peer ID (20字节) (nodeId
 //        buf.writeBytes(peer.getTask().getTaskManager().getDhtManager().getNodeId());
         buf.writeBytes(peerId);
-        log.info("发送握手消息: {}", ByteUtils.bytes2HexString(ByteUtils.copyByteBuf2Bytes(buf)));
+        log.debug("发送握手消息: {}", ByteUtils.bytes2HexString(ByteUtils.copyByteBuf2Bytes(buf)));
         return this.encrypt(buf);
     }
 

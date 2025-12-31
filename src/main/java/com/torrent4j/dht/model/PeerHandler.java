@@ -1,9 +1,6 @@
-package com.torrent4j.handler;
+package com.torrent4j.dht.model;
 
 import com.torrent4j.dht.DhtManager;
-import com.torrent4j.dht.model.Peer;
-import com.torrent4j.dht.model.PeerSession;
-import com.torrent4j.dht.model.PendingPeer;
 import com.torrent4j.enums.ConnectionRole;
 import com.torrent4j.manager.TaskManager;
 import com.torrent4j.manager.taskevent.BlockRequestedByPeerEvent;
@@ -32,7 +29,7 @@ public class PeerHandler {
     /**
      * 收到metadata pieceData 消息
      */
-    public void onMetadataPieceDataMessage(DictBEncodeElement infoMap, Integer pieceIndex) {
+    protected void onMetadataPieceDataMessage(DictBEncodeElement infoMap, Integer pieceIndex) {
         //数据 data
         long totalSize = BEncodeParser.getLong(infoMap, "total_size");
         log.info("收到 Metadata piece: piece Index: {},totalSize:{}", pieceIndex, totalSize);
@@ -54,7 +51,7 @@ public class PeerHandler {
      *
      * @param pieceIndex 请求的pieceIndex
      */
-    public void onMetadataPieceRequestMessage(Integer pieceIndex) {
+    protected void onMetadataPieceRequestMessage(Integer pieceIndex) {
 
         log.info("peer:{} 请求metadata piece data，pieceIndex is {}", peer.getIp(), pieceIndex);
         if (peer.getMetadataInfo() == null) {
@@ -77,27 +74,18 @@ public class PeerHandler {
      *
      * @param data subType后面的具体数据块
      */
-    public void handleMetadataHandShakeMessage(byte[] data) {
+    protected void onMetadataHandShakeMessage(byte[] data) {
         BEncodeElement decode = BEncodeParser.decode(data);
 //        log.debug("收到Metadata扩展握手消息: {}", decode);
 
         // peer的metadata信息保存
         if (decode instanceof DictBEncodeElement dictBEncodeElement) {
-
-
             Integer e = BEncodeParser.getInt(dictBEncodeElement, "e");
             peer.getMetadataExtendInfo().setE(e);
-
             peer.getMetadataExtendInfo().setV(BEncodeParser.getString(dictBEncodeElement, "v", StandardCharsets.UTF_8));
-
             peer.getMetadataExtendInfo().setMetadataSize(BEncodeParser.getInt(dictBEncodeElement, "metadata_size"));
-
-
             peer.getMetadataExtendInfo().setReqq(BEncodeParser.getInt(dictBEncodeElement, "reqq"));
-
             log.debug("peer 加密类型={},peer v={} peer metadata_size={},peer reqq={}", e, peer.getMetadataExtendInfo().getV(), peer.getMetadataExtendInfo().getMetadataSize(), peer.getMetadataExtendInfo().getReqq());
-
-
             if (dictBEncodeElement.get("m") instanceof DictBEncodeElement mDictBEncodeElement) {
                 peer.getMetadataExtendInfo().setUtMetadata(BEncodeParser.getInt(mDictBEncodeElement, "ut_metadata"));
                 peer.getMetadataExtendInfo().setUtPex(BEncodeParser.getInt(mDictBEncodeElement, "ut_pex"));
@@ -115,7 +103,7 @@ public class PeerHandler {
         }
     }
 
-    public void onMetadataUtPexMessage(byte[] utPexData) {
+    protected void onMetadataUtPexMessage(byte[] utPexData) {
         List<PexMessageItem> pexMessageItemList = PeerMessageDecode.decodePexMessage(utPexData);
 //        for (PexMessageItem pexMessageItem : pexMessageItemList) {
 //            if (pexMessageItem.isDropped()) {

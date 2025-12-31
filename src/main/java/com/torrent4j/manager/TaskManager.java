@@ -534,13 +534,13 @@ public class TaskManager {
      *
      */
     public Peer onHandshakeMessage(Channel channel, String ip, int port, ByteBuf buf) {
-        log.info("收到握手消息: {}", ByteUtils.bytes2HexString(ByteUtils.copyByteBuf2Bytes(buf)));
+        log.debug("收到握手消息: {}", ByteUtils.bytes2HexString(ByteUtils.copyByteBuf2Bytes(buf)));
         PeerHandshakeMessageDecode decode = PeerMessageDecode.decodeHandshakeMessage(buf);
         byte[] infoHashBytes = decode.getInfoHashBytes();
         String fileInfoHash = ByteUtils.bytes2HexString(infoHashBytes);
-        log.info("对方文件 infoHash : {}", fileInfoHash);
-        log.info("对方Peer ID: {},String:{}", ByteUtils.bytes2HexString(decode.getPeerIdBytes()), new String(decode.getPeerIdBytes()));
-        log.info("对方地址: {}:{}", ip, port);
+        log.debug("对方文件 infoHash : {}", fileInfoHash);
+        log.debug("对方Peer ID: {},String:{}", ByteUtils.bytes2HexString(decode.getPeerIdBytes()), new String(decode.getPeerIdBytes()));
+        log.debug("对方地址: {}:{}", ip, port);
         //查找 task
         Task task = getRunningTask(ByteUtils.bytes2HexString(decode.getInfoHashBytes()));
         PendingPeer pendingPeer = getPendingPeer(ip, port);

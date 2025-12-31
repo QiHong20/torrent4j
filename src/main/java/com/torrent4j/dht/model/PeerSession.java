@@ -92,13 +92,6 @@ public class PeerSession {
     public BitSet allowFastPieces;
 
     /**
-     * 连接的节点的id
-     */
-    @Setter
-    @Getter
-    private byte[] peerId;
-
-    /**
      * 网络交互连接
      */
     @Getter
