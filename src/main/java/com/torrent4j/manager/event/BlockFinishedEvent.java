@@ -1,11 +1,11 @@
-package com.torrent4j.manager.taskevent;
+package com.torrent4j.manager.event;
 
 
 import com.torrent4j.dht.model.Peer;
 import com.torrent4j.manager.Task;
 import lombok.Getter;
 
-public class BlockReceivedEvent extends TorrentEventData {
+public class BlockFinishedEvent extends TorrentEvent {
 
     @Getter
     private final Integer pieceIndex;
@@ -15,7 +15,7 @@ public class BlockReceivedEvent extends TorrentEventData {
     private final Peer peer;
 
 
-    public BlockReceivedEvent(Peer peer, Task task, Integer pieceIndex, Integer blockIndex) {
+    public BlockFinishedEvent(Peer peer, Task task, Integer pieceIndex, Integer blockIndex) {
         super(task);
         this.blockIndex = blockIndex;
         this.peer = peer;
@@ -24,6 +24,6 @@ public class BlockReceivedEvent extends TorrentEventData {
 
     @Override
     public TorrentEventType getEventType() {
-        return TorrentEventType.BLOCK_RECEIVED;
+        return TorrentEventType.BLOCK_FINISHED;
     }
 }

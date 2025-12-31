@@ -1,4 +1,4 @@
-package com.torrent4j.manager.taskevent;
+package com.torrent4j.manager.event;
 
 import com.torrent4j.dht.model.Peer;
 import com.torrent4j.manager.Task;
@@ -7,7 +7,7 @@ import lombok.Getter;
 /**
  * 块请求事件（向Peer发送块请求时触发）
  */
-public class BlockRequestedEvent extends TorrentEventData {
+public class BlockRequestedEvent extends TorrentEvent {
 
     @Getter
     private final Integer blockIndex;  // 块索引（分片内的块序号）

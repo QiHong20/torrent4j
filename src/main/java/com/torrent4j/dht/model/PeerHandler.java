@@ -3,7 +3,7 @@ package com.torrent4j.dht.model;
 import com.torrent4j.dht.DhtManager;
 import com.torrent4j.enums.ConnectionRole;
 import com.torrent4j.manager.TaskManager;
-import com.torrent4j.manager.taskevent.BlockRequestedByPeerEvent;
+import com.torrent4j.manager.event.BlockRequestedByPeerEvent;
 import com.torrent4j.model.PexMessageItem;
 import com.torrent4j.model.message.send.*;
 import com.torrent4j.utils.BEncodeParser;

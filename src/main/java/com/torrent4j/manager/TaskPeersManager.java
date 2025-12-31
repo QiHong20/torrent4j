@@ -26,6 +26,7 @@ public class TaskPeersManager {
     /**
      * ip:port => peer
      */
+    @Getter
     private final Map<String, Peer> peerMap = new ConcurrentHashMap<>();
 
     protected TaskPeersManager(Task task) {

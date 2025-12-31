@@ -1,4 +1,4 @@
-package com.torrent4j.manager.taskevent;
+package com.torrent4j.manager.event;
 
 import com.torrent4j.dht.model.Peer;
 import com.torrent4j.manager.Task;
@@ -7,8 +7,7 @@ import lombok.Getter;
 /**
  * Peer断开连接事件（与Peer的连接中断时触发）
  */
-public class PeerDisconnectedEvent extends TorrentEventData {
-
+public class PeerDisconnectedEvent extends TorrentEvent {
 
     @Getter
     private final Peer peer;

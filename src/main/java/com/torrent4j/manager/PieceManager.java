@@ -7,7 +7,7 @@ import com.google.common.cache.Weigher;
 import com.torrent4j.dht.model.Peer;
 import com.torrent4j.enums.FilePriority;
 import com.torrent4j.enums.PiecePriority;
-import com.torrent4j.manager.taskevent.*;
+import com.torrent4j.manager.event.*;
 import com.torrent4j.model.MetadataInfo;
 import com.torrent4j.model.Piece;
 import com.torrent4j.model.TorrentFile;

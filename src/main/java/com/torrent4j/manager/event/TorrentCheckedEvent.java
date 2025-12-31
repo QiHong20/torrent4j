@@ -1,9 +1,9 @@
-package com.torrent4j.manager.taskevent;
+package com.torrent4j.manager.event;
 
 
 import com.torrent4j.manager.Task;
 
-public class TorrentCheckedEvent extends TorrentEventData {
+public class TorrentCheckedEvent extends TorrentEvent {
 
 
 

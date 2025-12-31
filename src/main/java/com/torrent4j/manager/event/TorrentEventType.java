@@ -1,7 +1,7 @@
-package com.torrent4j.manager.taskevent;
+package com.torrent4j.manager.event;
 
 public enum TorrentEventType {
-    TORRENT_ADDED,          // 任务已添加到下载器
+    TORRENT_ADDED,        // 添加下载任务
     TORRENT_STARTED,        // 下载任务启动（开始连接peer/tracker）
     TORRENT_PAUSED,         // 任务暂停（主动暂停/队列限制）
     TORRENT_RESUMED,        // 任务恢复
@@ -13,11 +13,12 @@ public enum TorrentEventType {
     TORRENT_CHECKED,        // 文件校验完成
     TORRENT_ERROR,          // 任务级错误（如元数据解析失败）
 
-    // ------------------- P2P连接事件 -------------------
-    TCP_CONNECTED,         // TCP连接成功
-    PEER_HANDSHAKE_SUCCEEDED,//握手成功
 
-    METADATA_HANDSHAKE_SUCCEEDED,// Metadata扩展协议握手成功（如Metadata）
+    FILE_COMPLETED,          //一个文件下载完成
+
+    // ------------------- P2P连接事件 -------------------
+    PEER_CONNECT,//PEER 连接握手成功
+    PEER_METADATA_HANDSHAKE_SUCCEEDED,// Metadata扩展协议握手成功（如Metadata）
     PEER_DISCONNECTED,      // 与peer断开连接
     PEER_CONNECT_FAILED,    // 连接peer失败
     PEER_CHOKED,            // peer对本地发送choke（停止上传）
@@ -33,13 +34,14 @@ public enum TorrentEventType {
     BLOCK_REQUESTED,        // 向peer发送块请求
     BLOCK_REQUEST_FAILED,   // 块请求失败（如peer拒绝）
     BLOCK_REQUEST_TIMEOUT,  // 块请求超时（未收到响应）
-    BLOCK_RECEIVED,         // 成功接收块数据
-    BLOCK_VERIFIED,         // 块数据校验通过（SHA-1校验）
+    BLOCK_FINISHED,         // 成功接收块数据
+    BLOCK_UPLOADED,         // 成功上传块数据
     BLOCK_WRITTEN,          // 块数据写入磁盘完成
     BLOCK_DISCARDED,        // 丢弃无效块（如校验失败/重复接收）
     PIECE_DOWNLOADED,       // 分片所有块下载完成
     PIECE_VERIFIED,         // 分片完整校验通过（合并所有块后）
     PIECE_VERIFY_FAILED,    // 分片校验失败（数据损坏）
+    PIECE_AVAILABILITY,         // 块数据有效
     PIECE_SEEDED,           // 分片成功上传给其他peer
 
     // ------------------- 元数据与资源事件-------------------

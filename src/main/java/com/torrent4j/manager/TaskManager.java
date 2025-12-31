@@ -10,10 +10,10 @@ import com.torrent4j.enums.ConnectionRole;
 import com.torrent4j.enums.MseHandshakeState;
 import com.torrent4j.enums.ServerEncryptionMode;
 import com.torrent4j.exception.MseVCVerifyException;
-import com.torrent4j.manager.event.EventData;
+import com.torrent4j.manager.event.Event;
+import com.torrent4j.manager.event.PeerHandshakeSuccessEvent;
 import com.torrent4j.manager.event.TaskManagerListener;
-import com.torrent4j.manager.taskevent.MetadataReceivedEvent;
-import com.torrent4j.manager.taskevent.PeerHandshakeSuccessEvent;
+import com.torrent4j.manager.event.TorrentAddEvent;
 import com.torrent4j.model.*;
 import com.torrent4j.model.message.send.TorrentHandshakeMessage;
 import com.torrent4j.netty.handler.UdpTcpGlobalTrafficShapingHandler;
@@ -29,6 +29,7 @@ import io.netty.channel.Channel;
 import io.netty.channel.MultiThreadIoEventLoopGroup;
 import io.netty.channel.nio.NioIoHandler;
 import lombok.Getter;
+import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
 
 import java.io.File;
@@ -38,7 +39,10 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.*;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 @Slf4j
 public class TaskManager {
@@ -84,6 +88,7 @@ public class TaskManager {
     private final UdpTcpGlobalTrafficShapingHandler globalTrafficShapingHandler;
 
     @Getter
+    @Setter
     private TaskManagerConfig taskManagerConfig = TaskManagerConfig.defaultConfig();
 
 
@@ -170,12 +175,12 @@ public class TaskManager {
     /**
      * 推送事件，一般由内部触发
      *
-     * @param eventData 事件
+     * @param event 事件
      */
-    public void emitEvent(EventData eventData) {
+    public void emitEvent(Event event) {
         eventExecutor.submit(() -> {
             for (TaskManagerListener listener : listeners) {
-                listener.onEvent(eventData);
+                listener.onEvent(event);
             }
         });
     }
@@ -255,6 +260,8 @@ public class TaskManager {
 
         task.setTaskConfig(taskConfig);
         this.tasks.put(infoHash.toUpperCase(), task);
+        this.emitEvent(new TorrentAddEvent(task));
+
         task.start();
         return new TorrentHandle(task);
     }
@@ -275,6 +282,7 @@ public class TaskManager {
         task.setTaskConfig(taskConfig);
 
         this.tasks.put(task.getInfoHash().toUpperCase(), task);
+        this.emitEvent(new TorrentAddEvent(task));
         task.start();
         return new TorrentHandle(task);
     }
@@ -339,19 +347,23 @@ public class TaskManager {
 
         try {
             TorrentHandle torrentHandle = this.download(url, null);
-            FetchMagnetResult fetchMagnetResult = new FetchMagnetResult();
-            CountDownLatch countDownLatch = new CountDownLatch(1);
-            torrentHandle.addListener(torrentEventData -> {
-                if (torrentEventData instanceof MetadataReceivedEvent) {
-                    fetchMagnetResult.setMetadataInfo(torrentHandle.getMetadataInfo());
 
+            long startTime = System.currentTimeMillis();
+
+
+            while (true) {
+                if (System.currentTimeMillis() - startTime > timeout * 1000L) {
                     torrentHandle.removeTask();
-                    countDownLatch.countDown();
                     torrentHandle.stop();
+                    return null;
                 }
-            });
-            countDownLatch.await(timeout, TimeUnit.SECONDS);
-            return fetchMagnetResult.getMetadataInfo();
+                if (torrentHandle.getMetadataInfo() != null) {
+                    return torrentHandle.getMetadataInfo();
+                } else {
+                    Thread.sleep(100);
+
+                }
+            }
         } catch (Exception e) {
             log.error("fetchMagnet error is ", e);
             return null;

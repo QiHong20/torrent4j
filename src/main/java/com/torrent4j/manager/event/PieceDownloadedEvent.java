@@ -1,4 +1,4 @@
-package com.torrent4j.manager.taskevent;
+package com.torrent4j.manager.event;
 
 import com.torrent4j.manager.Task;
 import lombok.Getter;
@@ -6,7 +6,7 @@ import lombok.Getter;
 /**
  * 分片下载完成事件（分片包含的所有块均下载完成）
  */
-public class PieceDownloadedEvent extends TorrentEventData {
+public class PieceDownloadedEvent extends TorrentEvent {
 
     @Getter
     private final Integer pieceIndex;  // 分片索引

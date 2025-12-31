@@ -1,10 +1,10 @@
-package com.torrent4j.manager.taskevent;
+package com.torrent4j.manager.event;
 
 
 import com.torrent4j.manager.Task;
 import lombok.Getter;
 
-public class TorrentDownloadSpeedEvent extends TorrentEventData {
+public class TorrentDownloadSpeedEvent extends TorrentEvent {
 
     @Getter
     private final Long donwloaded;
@@ -26,5 +26,9 @@ public class TorrentDownloadSpeedEvent extends TorrentEventData {
     @Override
     public TorrentEventType getEventType() {
         return TorrentEventType.DOWNLOAD_SPEED;
+    }
+
+    public double getDownloadRate() {
+        return (double) donwloaded / (double) total;
     }
 }

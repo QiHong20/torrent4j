@@ -1,13 +1,13 @@
 package com.torrent4j.manager;
 
-import com.torrent4j.manager.taskevent.TorrentEventData;
-import com.torrent4j.manager.taskevent.TorrentEventType;
+import com.torrent4j.manager.event.TorrentEvent;
+import com.torrent4j.manager.event.TorrentEventType;
 import lombok.Getter;
 
 /**
  * Tracker宣告成功事件（向Tracker发送announce请求并收到响应）
  */
-public class TrackerAnnounceSucceededEvent extends TorrentEventData {
+public class TrackerAnnounceSucceededEvent extends TorrentEvent {
 
     @Getter
     private final String trackerUrl;   // Tracker的URL

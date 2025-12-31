@@ -5,10 +5,10 @@ import com.torrent4j.dht.model.PendingPeer;
 import com.torrent4j.enums.ConnectionMode;
 import com.torrent4j.enums.PiecePriority;
 import com.torrent4j.enums.TaskState;
-import com.torrent4j.manager.taskevent.TorrentDownloadSpeedEvent;
-import com.torrent4j.manager.taskevent.TorrentEventData;
-import com.torrent4j.manager.taskevent.TorrentListener;
-import com.torrent4j.manager.taskevent.TorrentUploadSpeedEvent;
+import com.torrent4j.manager.event.TorrentDownloadSpeedEvent;
+import com.torrent4j.manager.event.TorrentEvent;
+import com.torrent4j.manager.event.TorrentPausedEvent;
+import com.torrent4j.manager.event.TorrentUploadSpeedEvent;
 import com.torrent4j.model.MetadataInfo;
 import com.torrent4j.model.TaskConfig;
 import com.torrent4j.utils.ByteUtils;
@@ -19,7 +19,6 @@ import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
 
 import java.io.File;
-import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -81,11 +80,6 @@ public class Task {
     private final ExecutorService foundPeerExecutor = Executors.newSingleThreadExecutor();
 
 
-    /**
-     * 监听器
-     */
-    private static final CopyOnWriteArrayList<TorrentListener> listeners = new CopyOnWriteArrayList<>();
-
     // 固定大小多线程池（核心线程=最大线程=EVENT_THREAD_COUNT，队列容量1000）
     private static final ExecutorService eventExecutor = Executors.newFixedThreadPool(
             4,
@@ -131,13 +125,6 @@ public class Task {
         return ByteUtils.hex2Bytes(infoHash);
     }
 
-    public void addListener(TorrentListener listener) {
-        listeners.add(listener);
-    }
-
-    public void removeListener(TorrentListener listener) {
-        listeners.remove(listener);
-    }
 
     /**
      * 通知又下载多少数据
@@ -147,14 +134,10 @@ public class Task {
     public void emitDownloadData(long dataLength) {
         eventExecutor.submit(() -> {
             downloadSpeedCalculator.addRecord(dataLength);
+
+
             if (downloadSpeedCalculator.needCalc()) {
-                for (TorrentListener listener : listeners) {
-                    try {
-                        listener.onTaskEvent(new TorrentDownloadSpeedEvent(this, downloadSpeedCalculator.getCurrentSpeed(), this.pieceManager.getDownloadedLength().get(), this.metadataInfo.getTotalLength()));
-                    } catch (Exception e) {
-                        log.error("emitDownloadData error is ", e);
-                    }
-                }
+                taskManager.emitEvent(new TorrentDownloadSpeedEvent(this, downloadSpeedCalculator.getCurrentSpeed(), this.pieceManager.getDownloadedLength().get(), this.metadataInfo.getTotalLength()));
             }
         });
     }
@@ -168,13 +151,7 @@ public class Task {
         eventExecutor.submit(() -> {
             uploadSpeedCalculator.addRecord(dataLength);
             if (uploadSpeedCalculator.needCalc()) {
-                for (TorrentListener listener : listeners) {
-                    try {
-                        listener.onTaskEvent(new TorrentUploadSpeedEvent(this, uploadSpeedCalculator.getCurrentSpeed(), this.pieceManager.getUploadedLength().get()));
-                    } catch (Exception e) {
-                        log.error("emitUploadData error is ", e);
-                    }
-                }
+                taskManager.emitEvent(new TorrentUploadSpeedEvent(this, uploadSpeedCalculator.getCurrentSpeed(), this.pieceManager.getUploadedLength().get()));
             }
         });
 
@@ -185,12 +162,10 @@ public class Task {
      *
      * @param torrentEventData 事件
      */
-    public void emitEvent(TorrentEventData torrentEventData) {
-        eventExecutor.submit(() -> {
-            for (TorrentListener listener : listeners) {
-                listener.onTaskEvent(torrentEventData);
-            }
-        });
+    public void emitEvent(TorrentEvent torrentEventData) {
+
+        taskManager.emitEvent(torrentEventData);
+
     }
 
 
@@ -306,6 +281,9 @@ public class Task {
     public void pause() {
         this.state = TaskState.PAUSE;
         taskPeersManager.pause();
+        this.emitEvent(new TorrentPausedEvent(this));
+
+
     }
 
     /**
@@ -324,4 +302,11 @@ public class Task {
         return state == TaskState.STOP;
     }
 
+    public String name() {
+        if (metadataInfo != null) {
+            return metadataInfo.name();
+        } else {
+            return infoHash;
+        }
+    }
 }

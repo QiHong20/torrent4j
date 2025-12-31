@@ -5,7 +5,7 @@ import com.torrent4j.enums.PeerMessageTypeEnum;
 import com.torrent4j.manager.MetadataPieceManager;
 import com.torrent4j.manager.PieceManager;
 import com.torrent4j.manager.Task;
-import com.torrent4j.manager.taskevent.*;
+import com.torrent4j.manager.event.*;
 import com.torrent4j.model.*;
 import com.torrent4j.model.message.receive.*;
 import com.torrent4j.model.message.send.*;
@@ -222,7 +222,7 @@ public class Peer {
      */
     public void onReceivedPieceBlock(int pieceIndex, int blockIndex, int blockLength) {
         this.setNotRequestPieceBlock(pieceIndex, blockIndex, "received");
-        this.emitEvent(new BlockReceivedEvent(this, getTask(), pieceIndex, blockIndex));
+        this.emitEvent(new BlockFinishedEvent(this, getTask(), pieceIndex, blockIndex));
         this.getTask().emitDownloadData(blockLength);
     }
 
@@ -455,7 +455,7 @@ public class Peer {
     }
 
 
-    private void emitEvent(TorrentEventData event) {
+    private void emitEvent(TorrentEvent event) {
         this.getPieceManager().getTask().emitEvent(event);
     }
 
@@ -580,7 +580,16 @@ public class Peer {
             return false;
         }
         return session.getChannel().isActive();
+    }
 
+    /**
+     * 是否种子节点（连接进度100%
+     */
+    public boolean isSeed() {
+        if (session == null) {
+            return false;
+        }
+        return haveAll() || getSession().havePieces.cardinality() >= getPieceManager().getMetadataInfo().getPieceCount();
     }
 
     public void flush() {
@@ -635,30 +644,36 @@ public class Peer {
                 case INTERESTED -> peerHandler.onInterestedMessage();
                 case NOT_INTERESTED -> peerHandler.onNotInterestedMessage();
                 case HAVE -> peerHandler.onHave(((TorrentReceiveHaveMessage) torrentReceiveMessage).getPieceIndex());
-                case BITFIELD -> peerHandler.onBitfield(((TorrentReceiveBitfieldMessage) torrentReceiveMessage).getBitfieldData());
-                case REQUEST -> peerHandler.onRequest(((TorrentReceiveRequestMessage) torrentReceiveMessage).getPieceIndex(),
-                        ((TorrentReceiveRequestMessage) torrentReceiveMessage).getBlockOffset(),
-                        ((TorrentReceiveRequestMessage) torrentReceiveMessage).getBlockLength());
+                case BITFIELD ->
+                        peerHandler.onBitfield(((TorrentReceiveBitfieldMessage) torrentReceiveMessage).getBitfieldData());
+                case REQUEST ->
+                        peerHandler.onRequest(((TorrentReceiveRequestMessage) torrentReceiveMessage).getPieceIndex(),
+                                ((TorrentReceiveRequestMessage) torrentReceiveMessage).getBlockOffset(),
+                                ((TorrentReceiveRequestMessage) torrentReceiveMessage).getBlockLength());
                 case PIECE -> peerHandler.onPiece(((TorrentReceivePieceMessage) torrentReceiveMessage).getPieceIndex(),
                         ((TorrentReceivePieceMessage) torrentReceiveMessage).getBlockOffset(),
                         ((TorrentReceivePieceMessage) torrentReceiveMessage).getBlockData());
-                case CANCEL -> peerHandler.onCancel(((TorrentReceiveCancelMessage) torrentReceiveMessage).getPieceIndex());
+                case CANCEL ->
+                        peerHandler.onCancel(((TorrentReceiveCancelMessage) torrentReceiveMessage).getPieceIndex());
                 //Peers supporting the DHT set the last bit of the 8-byte reserved flags exchanged in the BitTorrent protocol handshake. Peer receiving a handshake indicating the remote peer supports the DHT should send a PORT message. It begins with byte 0x09 and has a two byte payload containing the UDP port of the DHT node in network byte order. Peers that receive this message should attempt to ping the node on the received port and IP address of the remote peer. If a response to the ping is recieved, the node should attempt to insert the new contact information into their routing table according to the usual rules.
                 //https://www.bittorrent.org/beps/bep_0005.html#bittorrent-protocol-extension
                 case PORT -> peerHandler.onDhtPort(((TorrentReceivePortMessage) torrentReceiveMessage).getPort());
                 //https://www.bittorrent.org/beps/bep_0004.html
-                case SUGGEST -> peerHandler.onSuggest(((TorrentReceiveSuggestMessage) torrentReceiveMessage).getPieceIndex());
+                case SUGGEST ->
+                        peerHandler.onSuggest(((TorrentReceiveSuggestMessage) torrentReceiveMessage).getPieceIndex());
                 //https://www.bittorrent.org/beps/bep_0006.html
                 case HAVE_ALL -> peerHandler.onHaveAllMessage();
                 //https://www.bittorrent.org/beps/bep_0006.html
                 case HAVE_NONE -> peerHandler.onHaveNoneMessage();
                 //https://www.bittorrent.org/beps/bep_0004.html
-                case REJECT -> peerHandler.onReject(((TorrentReceiveRejectMessage) torrentReceiveMessage).getPieceIndex(),
-                        ((TorrentReceiveRejectMessage) torrentReceiveMessage).getBlockOffset(),
-                        ((TorrentReceiveRejectMessage) torrentReceiveMessage).getBlockLength());
+                case REJECT ->
+                        peerHandler.onReject(((TorrentReceiveRejectMessage) torrentReceiveMessage).getPieceIndex(),
+                                ((TorrentReceiveRejectMessage) torrentReceiveMessage).getBlockOffset(),
+                                ((TorrentReceiveRejectMessage) torrentReceiveMessage).getBlockLength());
                 //https://www.bittorrent.org/beps/bep_0006.html
                 //https://www.bittorrent.org/beps/bep_0004.html
-                case ALLOWED_FAST -> peerHandler.onAllowFast(((TorrentReceiveAllowFastMessage) torrentReceiveMessage).getPieceIndex());
+                case ALLOWED_FAST ->
+                        peerHandler.onAllowFast(((TorrentReceiveAllowFastMessage) torrentReceiveMessage).getPieceIndex());
 //            //参考资料https://www.bittorrent.org/beps/bep_0010.html
                 case METADATA_EXTENSION -> {
                     if (torrentReceiveMessage instanceof TorrentReceiveMetadataHandshakeMessage torrentReceiveMetadataHandshakeMessage) {
@@ -776,7 +791,6 @@ public class Peer {
     public int getRequestingLength() {
         return session.pieceBlockRequestTimestampMap.size();
     }
-
 
 
     /**

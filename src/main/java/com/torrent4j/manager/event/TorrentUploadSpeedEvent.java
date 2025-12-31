@@ -1,10 +1,10 @@
-package com.torrent4j.manager.taskevent;
+package com.torrent4j.manager.event;
 
 
 import com.torrent4j.manager.Task;
 import lombok.Getter;
 
-public class TorrentUploadSpeedEvent extends TorrentEventData {
+public class TorrentUploadSpeedEvent extends TorrentEvent {
 
     @Getter
     private final Long uploaded;

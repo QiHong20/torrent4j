@@ -2,7 +2,7 @@ package com.torrent4j.manager;
 
 import com.torrent4j.dht.model.MetadataPieceInfo;
 import com.torrent4j.dht.model.Peer;
-import com.torrent4j.manager.taskevent.MetadataReceivedEvent;
+import com.torrent4j.manager.event.TorrentMetadataReceivedEvent;
 import com.torrent4j.model.MetadataInfo;
 import com.torrent4j.model.message.send.TorrentMetadataRequestPieceMessage;
 import com.torrent4j.utils.ByteUtils;
@@ -173,7 +173,7 @@ public class MetadataPieceManager {
                 peer.getPieceManager().init();
                 //缓存 metadata至缓存目录
                 task.getTaskManager().cacheMetadataFile(metadataInfo);
-                task.emitEvent(new MetadataReceivedEvent(task));
+                task.emitEvent(new TorrentMetadataReceivedEvent(task));
             } else {
                 log.error("Metadata data 校验失败");
                 //TODO 判断是否丢弃重新获取

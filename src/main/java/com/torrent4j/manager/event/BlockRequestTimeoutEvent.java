@@ -1,4 +1,4 @@
-package com.torrent4j.manager.taskevent;
+package com.torrent4j.manager.event;
 
 import com.torrent4j.dht.model.Peer;
 import com.torrent4j.manager.Task;
@@ -7,7 +7,7 @@ import lombok.Getter;
 /**
  * 块请求超时事件（发送请求后未收到响应时触发）
  */
-public class BlockRequestTimeoutEvent extends TorrentEventData {
+public class BlockRequestTimeoutEvent extends TorrentEvent {
     @Getter
     private final Peer peer;
     @Getter

@@ -1,4 +1,4 @@
-package com.torrent4j.manager.taskevent;
+package com.torrent4j.manager.event;
 
 import com.torrent4j.dht.model.Peer;
 import lombok.Getter;
@@ -7,7 +7,7 @@ import lombok.Getter;
  * Peer向本地请求块事件（BT协议上传流程：其他Peer请求本地已下载的块）
  * 触发时机：本地收到Peer发送的 block request 消息时
  */
-public class BlockRequestedByPeerEvent extends TorrentEventData {
+public class BlockRequestedByPeerEvent extends TorrentEvent {
     @Getter
     private final Peer peer;
     @Getter

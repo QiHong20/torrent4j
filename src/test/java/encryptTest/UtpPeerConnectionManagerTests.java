@@ -1,7 +1,7 @@
 package encryptTest;
 
 import com.torrent4j.enums.ConnectionMode;
-import com.torrent4j.enums.EncryptionMode;
+import com.torrent4j.enums.ServerEncryptionMode;
 import com.torrent4j.manager.TaskManager;
 import com.torrent4j.model.TorrentHandle;
 import lombok.extern.slf4j.Slf4j;
@@ -41,7 +41,7 @@ public class UtpPeerConnectionManagerTests {
         TaskManager taskManager = new TaskManager(port, false);
 //        taskManager.uploadRateLimit(1024 * 1024);
         taskManager.setConnectionMode(ConnectionMode.UTP);
-        taskManager.setEncryptionMode(EncryptionMode.PLAINTEXT_ENCRYPTION);
+        taskManager.setServerEncryptionMode(ServerEncryptionMode.WHATEVER);
         TorrentHandle torrentHandle = taskManager.download(new File("D://111.torrent"), new File("D://testDownloadSelf122201"));
 //        torrentHandle.addAndConnectPeer("127.0.0.1", 33333);
         torrentHandle.addAndConnectPeer("127.0.0.1", port + 1);
@@ -58,7 +58,7 @@ public class UtpPeerConnectionManagerTests {
     public void seed() throws InterruptedException {
         TaskManager taskManager = new TaskManager(port + 1, false);
         taskManager.uploadRateLimit(1024 * 1024);
-        taskManager.setEncryptionMode(EncryptionMode.PLAINTEXT_ENCRYPTION);
+//        taskManager.setEncryptionMode(EncryptionMode.PLAINTEXT_ENCRYPTION);
         TorrentHandle torrentHandle = taskManager.download(new File("D://111.torrent"), new File("D://testDownload"));
         Thread.sleep(500000);
     }

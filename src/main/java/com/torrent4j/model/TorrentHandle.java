@@ -1,10 +1,10 @@
 package com.torrent4j.model;
 
+import com.torrent4j.dht.model.Peer;
 import com.torrent4j.dht.model.PendingPeer;
 import com.torrent4j.enums.ConnectionRole;
 import com.torrent4j.enums.PiecePriority;
 import com.torrent4j.manager.Task;
-import com.torrent4j.manager.taskevent.TorrentListener;
 import com.torrent4j.utils.ByteUtils;
 import com.torrent4j.utils.NetUtils;
 import lombok.Setter;
@@ -19,14 +19,6 @@ public class TorrentHandle {
 
     public MetadataInfo getMetadataInfo() {
         return task.getMetadataInfo();
-    }
-
-    public void addListener(TorrentListener listener) {
-        this.task.addListener(listener);
-    }
-
-    public void removeListener(TorrentListener listener) {
-        this.task.removeListener(listener);
     }
 
     /**
@@ -99,8 +91,59 @@ public class TorrentHandle {
     public Integer pieceCount() {
         return task.getMetadataInfo().getPieceCount();
     }
+
     public void start() {
         task.start();
+    }
+
+    /**
+     * 总节点数 （已连接+未连接）
+     */
+    public int numPeers() {
+        return task.getTaskPeersManager().getPeerMap().size();
+    }
+
+    /**
+     * 当前已连接的正在做种（下载进度100%)的 peer
+     */
+    public int numSeeds() {
+        return Math.toIntExact(task.getTaskPeersManager().getPeerMap()
+                .values()
+                .stream()
+                .filter(Peer::isConnecting)
+                .filter(Peer::isSeed)
+                .count());
+    }
+
+//    /**
+//     * 已下载完成的peer
+//     * @return
+//     */
+//    public int numComplete() {
+//
+//    }
+
+
+    /**
+     * 已连接的peer
+     */
+    public int numConnections() {
+        return Math.toIntExact(task.getTaskPeersManager().getPeerMap().values().stream().filter(Peer::isConnecting).count());
+    }
+
+    public int numPieces() {
+        if (task.getMetadataInfo() == null) {
+            return -1;
+        }
+        return task.getMetadataInfo().getPieceCount();
+    }
+
+    public long totalUpload() {
+
+    }
+
+    public long totalDownload() {
+
     }
 
 }

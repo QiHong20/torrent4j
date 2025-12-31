@@ -2,9 +2,9 @@ package connectionMode;
 
 import com.torrent4j.enums.ConnectionMode;
 import com.torrent4j.manager.TaskManager;
-import com.torrent4j.manager.taskevent.PeerHandshakeSuccessEvent;
-import com.torrent4j.manager.taskevent.TorrentDownloadSpeedEvent;
-import com.torrent4j.manager.taskevent.TorrentUploadSpeedEvent;
+import com.torrent4j.manager.event.PeerHandshakeSuccessEvent;
+import com.torrent4j.manager.event.TorrentDownloadSpeedEvent;
+import com.torrent4j.manager.event.TorrentUploadSpeedEvent;
 import com.torrent4j.model.TorrentHandle;
 import lombok.extern.slf4j.Slf4j;
 import org.junit.jupiter.api.Test;
@@ -28,11 +28,11 @@ public class ConnectionModeTests {
 //        taskManager.setReadLimit(100 * 1024);
         taskManager.setConnectionMode(ConnectionMode.TCP);
         TorrentHandle torrentHandle = taskManager.download(new File("D://111.torrent"), new File("D://testDownloadself121901"));
-        torrentHandle.addListener(torrentEventData -> {
+        taskManager.addListener(torrentEventData -> {
             if (torrentEventData instanceof PeerHandshakeSuccessEvent peerHandshakeSuccessEvent) {
                 log.info("peer:{} connected", peerHandshakeSuccessEvent.getPeer().getIp());
             } else if (torrentEventData instanceof TorrentDownloadSpeedEvent downloadSpeedEvent) {
-                log.info("当前下载速度：{}KB/s,当前进度：{}%", downloadSpeedEvent.getSpeed() / 1024, torrentEventData.getTask().getDownloadRate());
+                log.info("当前下载速度：{}KB/s,当前进度：{}%", downloadSpeedEvent.getSpeed() / 1024, downloadSpeedEvent.getDownloadRate());
             } else if (torrentEventData instanceof TorrentUploadSpeedEvent uploadSpeedEvent) {
                 log.info("当前上传速度：{}KB/s", uploadSpeedEvent.getSpeed() / 1024);
             }
@@ -80,11 +80,11 @@ public class ConnectionModeTests {
 //        taskManager.setReadLimit(100 * 1024);
         taskManager.setConnectionMode(ConnectionMode.UTP_TCP);
         TorrentHandle torrentHandle = taskManager.download(new File("D://111.torrent"), new File("D://testDownloadself121901"));
-        torrentHandle.addListener(torrentEventData -> {
+        taskManager.addListener(torrentEventData -> {
             if (torrentEventData instanceof PeerHandshakeSuccessEvent peerHandshakeSuccessEvent) {
                 log.info("peer:{} connected", peerHandshakeSuccessEvent.getPeer().getIp());
             } else if (torrentEventData instanceof TorrentDownloadSpeedEvent downloadSpeedEvent) {
-                log.info("当前下载速度：{}KB/s,当前进度：{}%", downloadSpeedEvent.getSpeed() / 1024, torrentEventData.getTask().getDownloadRate());
+                log.info("当前下载速度：{}KB/s,当前进度：{}%", downloadSpeedEvent.getSpeed() / 1024, downloadSpeedEvent.getDownloadRate());
             } else if (torrentEventData instanceof TorrentUploadSpeedEvent uploadSpeedEvent) {
                 log.info("当前上传速度：{}KB/s", uploadSpeedEvent.getSpeed() / 1024);
             }
