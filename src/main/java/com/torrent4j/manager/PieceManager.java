@@ -341,7 +341,11 @@ public class PieceManager {
                         || (getMetadataInfo().getPieceCount() - downloadedPieces.intValue() <= 16)
                         //或者一个文件句柄还没有拿到
                         || files.stream().noneMatch(v -> v.getRaf() != null)
+                        //或者上一次写入时间已经过去了15秒
+                        || getTask().getTaskManager().canFlushPiece()
+
         )) {
+
             return;
 
         }
@@ -369,6 +373,7 @@ public class PieceManager {
                         file.completeWrite();
                     }
                 });
+        getTask().getTaskManager().flushPieceOnce();
     }
 
 

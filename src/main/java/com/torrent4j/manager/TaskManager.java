@@ -43,6 +43,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicLong;
 
 @Slf4j
 public class TaskManager {
@@ -90,6 +91,9 @@ public class TaskManager {
     @Getter
     @Setter
     private TaskManagerConfig taskManagerConfig = TaskManagerConfig.defaultConfig();
+
+
+    private final AtomicLong lastFlushPieceTime = new AtomicLong(0);
 
 
     /**
@@ -669,6 +673,14 @@ public class TaskManager {
             return false;
         }
         return getTaskManagerConfig().getLogConfig().isEnableUtp();
+    }
+
+    protected boolean canFlushPiece() {
+        return System.currentTimeMillis() - lastFlushPieceTime.get() > 15 * 1000;
+    }
+
+    protected void flushPieceOnce() {
+        lastFlushPieceTime.set(System.currentTimeMillis());
     }
 
 
