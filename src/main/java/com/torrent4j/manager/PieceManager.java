@@ -653,7 +653,7 @@ public class PieceManager {
                 byte[] bytes = pieceCache.get(pieceIndex);
                 byte[] blockData = Arrays.copyOfRange(bytes, blockOffset, blockOffset + blockLength);
 
-                log.debug("发送分片块至peer:{}: pieceIndex: {}, blockIndex: {}, blockLength: {}", peer.getIpPort(), pieceIndex, blockOffset, blockLength);
+                log.debug("发送分片块至peer:{}: pieceIndex: {}, blockIndex: {}, blockLength: {}", peer.getIpPort(), pieceIndex, blockOffset / (16 * 1024), blockLength);
                 //TODO 统一发送
 //                peer.writeAndFlush(PeerMessageEncode.createPieceMessage(pieceIndex, blockOffset, blockData));
                 peer.writeAndFlush(new TorrentPieceMessage(peer, pieceIndex, blockOffset, blockData));

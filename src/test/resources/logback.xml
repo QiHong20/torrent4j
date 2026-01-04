@@ -64,4 +64,5 @@
 
     <!-- 特定包或类的日志级别 -->
     <!--    <logger name="com.torrent4j" level="DEBUG"/>-->
+    <logger name="io.netty.handler.traffic" level="INFO"/>
 </configuration>
