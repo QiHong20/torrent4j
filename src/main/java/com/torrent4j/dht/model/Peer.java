@@ -227,7 +227,7 @@ public class Peer {
     }
 
     private void setNotRequestPieceBlock(int pieceIndex, int blockIndex, String reason) {
-//        log.info("{}:{} 设置没有正在下载分片,{}:{},reason:{}", getIp(), getPort(), pieceIndex, blockIndex, reason);
+//        log.debug("{}:{} 设置没有正在下载分片,{}:{},reason:{}", getIp(), getPort(), pieceIndex, blockIndex, reason);
         session.pieceBlockRequestTimestampMap.remove(pieceIndex + ":" + blockIndex);
         pieceManager.onPeerBlockRemove(this, pieceIndex, blockIndex);
     }
@@ -332,12 +332,12 @@ public class Peer {
         if (!session.isSendFastMessage.get() && isSupportFastExtension()) {
 
             if (pieceManager.isHaveAll()) {
-                log.info("发送至peer:{},fast扩展消息:have all", getIp());
+                log.debug("发送至peer:{},fast扩展消息:have all", getIp());
 //                write(PeerMessageEncode.createHaveAllMessage());
                 write(new TorrentHaveAllMessage(this));
             }
             if (pieceManager.isHaveNone()) {
-                log.info("发送至peer:{},fast扩展消息:have none", getIp());
+                log.debug("发送至peer:{},fast扩展消息:have none", getIp());
 //                write(PeerMessageEncode.createHaveNoneMessage());
                 write(new TorrentHaveNoneMessage(this));
             }
@@ -357,7 +357,7 @@ public class Peer {
         }
         // 对方有没有的数据则发送 interested
         if (!this.session.mySessionInfo.getIsInterested() && isInterested()) {
-            log.info("发送 peer :{} interested message", getIp());
+            log.debug("发送 peer :{} interested message", getIp());
             write(new TorrentInterestedMessage(this));
             this.session.mySessionInfo.setIsInterested(true);
         }
@@ -422,7 +422,7 @@ public class Peer {
         } catch (Exception e) {
             log.error("remove Utp Connection error ", e);
         }
-        log.info("peer:{}断开连接", getIp());
+        log.debug("peer:{}断开连接", getIp());
 
         pieceManager.onPeerDisconnect(this);
         this.emitEvent(new PeerDisconnectedEvent(this, getTask()));
@@ -455,7 +455,7 @@ public class Peer {
     }
 
 
-    private void emitEvent(TorrentEvent event) {
+    protected void emitEvent(TorrentEvent event) {
         this.getPieceManager().getTask().emitEvent(event);
     }
 
@@ -703,7 +703,7 @@ public class Peer {
     private void sendChokeMessage() {
 //        ByteBuf chokeMessage = PeerMessageEncode.createChokeMessage();
         writeAndFlush(new TorrentChokeMessage(this));
-        log.info("发送choked消息到: {}:{}", this.getIp(), this.getPort());
+        log.debug("发送choked消息到: {}:{}", this.getIp(), this.getPort());
     }
 
 
@@ -711,7 +711,7 @@ public class Peer {
 
         // 读取协议长度
         if (peerHandshakeMessageDecode.getProtocolLength() != 19) {
-            log.info("无效的协议长度: {},,关闭连接", peerHandshakeMessageDecode.getProtocolLength());
+            log.debug("无效的协议长度: {},,关闭连接", peerHandshakeMessageDecode.getProtocolLength());
             closeConnection();
             return;
         }
@@ -719,13 +719,13 @@ public class Peer {
         // 读取协议字符串
         String protocol = new String(peerHandshakeMessageDecode.getProtocolBytes(), StandardCharsets.US_ASCII);
         if (!"BitTorrent protocol".equals(protocol)) {
-            log.info("不支持的协议: {},,关闭连接", protocol);
+            log.debug("不支持的协议: {},,关闭连接", protocol);
             closeConnection();
             return;
         }
 
         // 读取保留字
-        log.info("对端的保留字节: {}", ByteUtils.bytes2HexString(peerHandshakeMessageDecode.getExtensionBytes()));
+        log.debug("对端的保留字节: {}", ByteUtils.bytes2HexString(peerHandshakeMessageDecode.getExtensionBytes()));
         // 读取对方的info hash (20字节)
         if (!Arrays.equals(fileNodeId, peerHandshakeMessageDecode.getInfoHashBytes())) {
             log.error("文件节点ID不匹配");
@@ -745,11 +745,14 @@ public class Peer {
             closeConnection();
             return;
         }
+        //握手成功事件
+        this.emitEvent(new PeerHandshakeSuccessEvent(this, this.getTask()));
         //保存对方的peerId
         this.setPeerId(peerHandshakeMessageDecode.getPeerIdBytes());
         this.setPeerExtendedSupportInfo(peerHandshakeMessageDecode.getExtensionBytes());
 
         this.sendInitMessage();
+
     }
 
 

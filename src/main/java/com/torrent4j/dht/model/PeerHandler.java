@@ -4,6 +4,7 @@ import com.torrent4j.dht.DhtManager;
 import com.torrent4j.enums.ConnectionRole;
 import com.torrent4j.manager.TaskManager;
 import com.torrent4j.manager.event.BlockRequestedByPeerEvent;
+import com.torrent4j.manager.event.PeerMetadataHandshakeSuccessEvent;
 import com.torrent4j.model.PexMessageItem;
 import com.torrent4j.model.message.send.*;
 import com.torrent4j.utils.BEncodeParser;
@@ -100,8 +101,10 @@ public class PeerHandler {
 //                this.writeAndFlush(PeerMessageEncode.createMetadataHandshakeMessage(peer));
                 this.writeAndFlush(new TorrentMetadataHandshakeMessage(peer));
             }
+            this.peer.emitEvent(new PeerMetadataHandshakeSuccessEvent(peer, peer.getTask()));
         }
     }
+
 
     protected void onMetadataUtPexMessage(byte[] utPexData) {
         List<PexMessageItem> pexMessageItemList = PeerMessageDecode.decodePexMessage(utPexData);

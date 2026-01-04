@@ -398,7 +398,7 @@ public class TaskManager {
     private void returnHandshakeMessage(Channel channel, Peer peer, byte[] nodeId) {
 //        ByteBuf handshake = PeerMessageEncode.createHandshakeMessage(peer.getFileNodeId(), nodeId);
         channel.writeAndFlush(new PeerMessage(peer, new TorrentHandshakeMessage(peer, nodeId), channel));
-        log.info("发送握手消息到: {}:{}", peer.getIp(), peer.getPort());
+        log.debug("发送握手消息到: {}:{}", peer.getIp(), peer.getPort());
     }
 
     /**
@@ -481,7 +481,7 @@ public class TaskManager {
                 }
 
                 case HANDSHAKE_COMPLETED -> {
-                    log.info("加密链接握手请求：buf length:{}", buf.readableBytes());
+                    log.debug("加密链接握手请求：buf length:{}", buf.readableBytes());
                     if (buf.readableBytes() < 68) {
                         return null;
                     }
@@ -593,6 +593,7 @@ public class TaskManager {
         }
         task.emitEvent(new PeerHandshakeSuccessEvent(peer, task));
         peer.onHandshakeDone(decode);
+
         return peer;
 
 
@@ -631,7 +632,7 @@ public class TaskManager {
             map.put("info", new DirectEncodeBytesElement(metadataInfo.getMetadataBytes()));
             fos.write(BEncodeParser.encode(map));
             fos.flush();
-            log.info("缓存文件成功: {}", torrentFile.getAbsolutePath());
+            log.debug("缓存文件成功: {}", torrentFile.getAbsolutePath());
         } catch (IOException e) {
             log.error("error is", e);
         }

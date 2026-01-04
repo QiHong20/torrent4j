@@ -5,7 +5,7 @@ import com.torrent4j.manager.Task;
 import lombok.Getter;
 
 
-public class PeerMetadataHandshakeSuccessEvent extends TorrentEvent {
+public class PeerMetadataHandshakeSuccessEvent extends TorrentPeerEvent {
     @Getter
     private final Long connectTimestamp; // 连接建立时间戳
 
@@ -13,7 +13,7 @@ public class PeerMetadataHandshakeSuccessEvent extends TorrentEvent {
     private final Peer peer;
 
     public PeerMetadataHandshakeSuccessEvent(Peer peer, Task task) {
-        super(task);
+        super(task, peer);
         this.peer = peer;
         this.connectTimestamp = System.currentTimeMillis();
     }

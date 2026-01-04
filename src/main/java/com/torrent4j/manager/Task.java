@@ -81,10 +81,12 @@ public class Task {
     private final ExecutorService foundPeerExecutor = Executors.newSingleThreadExecutor();
     /**
      * 总上传量
+     * TODO
      */
     private AtomicLong upload = new AtomicLong(0);
     /**
      * 总下载量
+     * TODO
      */
     private AtomicLong download = new AtomicLong(0);
 

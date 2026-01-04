@@ -7,7 +7,7 @@ import lombok.Getter;
  * Peer向本地请求块事件（BT协议上传流程：其他Peer请求本地已下载的块）
  * 触发时机：本地收到Peer发送的 block request 消息时
  */
-public class BlockRequestedByPeerEvent extends TorrentEvent {
+public class BlockRequestedByPeerEvent extends TorrentPeerEvent {
     @Getter
     private final Peer peer;
     @Getter
@@ -28,7 +28,7 @@ public class BlockRequestedByPeerEvent extends TorrentEvent {
      * @param requestBlockLength Peer请求的块大小
      */
     public BlockRequestedByPeerEvent(Peer peer, Integer blockIndex, Integer pieceIndex, Integer requestBlockLength) {
-        super(peer.getPieceManager().getTask());
+        super(peer.getPieceManager().getTask(), peer);
         this.blockIndex = blockIndex;
         this.peer = peer;
         this.pieceIndex = pieceIndex;
