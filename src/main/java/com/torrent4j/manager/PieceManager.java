@@ -382,7 +382,7 @@ public class PieceManager {
         Piece piece = pieces.get(pieceIndex);
 
         int blockIndex = offset / (16 * 1024);
-        log.debug("收到{}:{}的分片数据 {}:{}  大小: {},第{}/{}块,{}%", peer.getIp(), peer.getPort(), pieceIndex, offset / (16 * 1024), data.length, blockIndex, getMetadataInfo().getPieceLength() / (16 * 1024) - 1, piece.getCompletedRate() * 100);
+        log.debug("收到{}的分片数据 {}:{}  大小: {},第{}/{}块,{}%", peer.getIpPort(), pieceIndex, offset / (16 * 1024), data.length, blockIndex, getMetadataInfo().getPieceLength() / (16 * 1024) - 1, piece.getCompletedRate() * 100);
         piece.storeBlock(offset, data);
         this.onResponsePeerBlock(peer, pieceIndex, blockIndex);
         if (!this.checkInvalidPeer().isEmpty()) {
@@ -649,7 +649,7 @@ public class PieceManager {
                 byte[] bytes = pieceCache.get(pieceIndex);
                 byte[] blockData = Arrays.copyOfRange(bytes, blockOffset, blockOffset + blockLength);
 
-                log.debug("发送分片块至peer:{}: pieceIndex: {}, blockIndex: {}, blockLength: {}", peer.getIp(), pieceIndex, blockOffset, blockLength);
+                log.debug("发送分片块至peer:{}: pieceIndex: {}, blockIndex: {}, blockLength: {}", peer.getIpPort(), pieceIndex, blockOffset, blockLength);
                 //TODO 统一发送
 //                peer.writeAndFlush(PeerMessageEncode.createPieceMessage(pieceIndex, blockOffset, blockData));
                 peer.writeAndFlush(new TorrentPieceMessage(peer, pieceIndex, blockOffset, blockData));
@@ -697,5 +697,10 @@ public class PieceManager {
                 .filter(Piece::isComplete)
                 .map(Piece::getIndex)
                 .toList();
+    }
+
+    public double getDownloadingPercent(int pieceIndex) {
+        Piece piece = pieces.get(pieceIndex);
+        return piece.getCompletedRate();
     }
 }

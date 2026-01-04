@@ -28,7 +28,7 @@ public class TorrentDownloadSpeedEvent extends TorrentEvent {
         return TorrentEventType.DOWNLOAD_SPEED;
     }
 
-    public double getDownloadRate() {
+    public double getDownloadPercent() {
         return (double) donwloaded / (double) total;
     }
 }

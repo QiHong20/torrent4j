@@ -130,7 +130,7 @@ public class UtpBtFrameMessageDispatcher {
                 cache.readBytes(payload);
 
                 TorrentReceiveMessage receiveMessage = TorrentReceiveMessage.decodeMessage(peer, payload);
-                log.debug("dispatcherData:{} 收到消息:{},length:{}", peer != null ? peer.getIpPort() : "", receiveMessage.getType().getChineseDesc(), length);
+                log.debug("[utp]dispatcherData:{} 收到消息:{},length:{}", peer != null ? peer.getIpPort() : "", receiveMessage.getType().getChineseDesc(), length);
                 peer.onMessage(receiveMessage);
                 length = null;
             }

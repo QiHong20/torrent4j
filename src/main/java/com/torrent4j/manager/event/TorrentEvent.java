@@ -33,8 +33,11 @@ public abstract class TorrentEvent extends Event {
     }
 
     public List<Integer> downloadingPieces() {
-
         return task.getPieceManager().getDownloadingPieces();
+    }
+
+    public double downloadingPercent(int pieceIndex) {
+        return task.getPieceManager().getDownloadingPercent(pieceIndex);
     }
 
 

@@ -55,25 +55,25 @@ public class DhtMessageHandler extends SimpleChannelInboundHandler<DhtReceivedMe
                     List<BEncodeElement> e = BEncodeParser.getList(message, "e");
 
                     if (e.get(1) instanceof StringBEncodeElement stringBEncodeElement) {
-                        log.error("收到错误: {},address:{}:{}", stringBEncodeElement.getString(StandardCharsets.UTF_8), sender.getAddress().getHostAddress(), sender.getPort());
+                        log.error("[DHT]收到错误: {},address:{}:{}", stringBEncodeElement.getString(StandardCharsets.UTF_8), sender.getAddress().getHostAddress(), sender.getPort());
                         byte[] requestData = this.dhtManager.getCache().getIfPresent(ByteUtils.bytes2HexString(BEncodeParser.getBytes(message, "t")));
                         if (requestData != null) {
                             BEncodeElement decode1 = BEncodeParser.decode(requestData);
-                            log.error("错误的请求为：{}", decode1);
+                            log.error("[DHT]错误的请求为：{}", decode1);
                         }
 
                     } else {
-                        log.error("错误码错误: {}", e.get(0));
+                        log.error("[DHT]错误码错误: {}", e.get(0));
                     }
 
                 }
             } else {
-                log.info("收到未知消息: {}", packet);
+                log.warn("[DHT]收到未知消息: {}", packet);
             }
 
 
         } catch (Exception e) {
-            log.error("处理包错误: {}", e.getMessage(), e);
+            log.error("[DHT]处理包错误: {}", e.getMessage(), e);
         }
 
     }
@@ -95,7 +95,7 @@ public class DhtMessageHandler extends SimpleChannelInboundHandler<DhtReceivedMe
             //get_peers
             if (response.containsKey("values")) {
                 //收到get_peers
-//                log.info("收到get_peers: {}", response.get("values"));
+//                log.info("[DHT]收到get_peers: {}", response.get("values"));
                 this.onGetPeersResponse(message, response);
             }
 
@@ -106,7 +106,7 @@ public class DhtMessageHandler extends SimpleChannelInboundHandler<DhtReceivedMe
             }
             if (response.containsKey("nodes6")) {
                 //收到nodes6
-                log.info("收到nodes6: {}", new String(response.get("nodes6").getData(), StandardCharsets.US_ASCII));
+                log.info("[DHT]收到nodes6: {}", new String(response.get("nodes6").getData(), StandardCharsets.US_ASCII));
                 this.onFindNodes6Response(response);
             }
             //没有任何有效数据则是pong
@@ -123,12 +123,12 @@ public class DhtMessageHandler extends SimpleChannelInboundHandler<DhtReceivedMe
 
     private void onPingResponse(DictBEncodeElement response, InetSocketAddress sender) {
         //ping response
-//        log.debug("pong node: {}:{} ", sender.getAddress().getHostAddress(), sender.getPort());
+//        log.debug("[DHT]pong node: {}:{} ", sender.getAddress().getHostAddress(), sender.getPort());
         byte[] nodeId = BEncodeParser.getBytes(response, "id");
         DhtNode node = new DhtNode(nodeId, sender.getAddress().getHostAddress(), sender.getPort());
         //添加或更新节点
         if (dhtManager.getRoutingTable().addNode(node)) {
-//            log.debug("添加节点成功: {}", node);
+//            log.debug("[DHT]添加节点成功: {}", node);
         }
         if (dhtManager.isRunning()) {
             DhtNode containDhtNode = dhtManager.isContainDhtNode(new NodeId(nodeId));
@@ -148,12 +148,12 @@ public class DhtMessageHandler extends SimpleChannelInboundHandler<DhtReceivedMe
 //        byte[] infoHashBytes = BencodingParser.getBytes(response, "id");
         byte[] bytes = this.dhtManager.getCache().getIfPresent(ByteUtils.bytes2HexString(BEncodeParser.getBytes(root, "t")));
         if (bytes == null) {
-            log.error("缓存不存在: {}", bytes);
+            log.error("[DHT]缓存不存在: {}", bytes);
             return;
         }
         DictBEncodeElement decode = (DictBEncodeElement) BEncodeParser.decode(bytes);
         if (!"get_peers".equals(BEncodeParser.getString(decode, "q", StandardCharsets.US_ASCII))) {
-            log.error("请求类型错误: {}", decode);
+            log.error("[DHT]请求类型错误: {}", decode);
             return;
         }
 
@@ -166,17 +166,17 @@ public class DhtMessageHandler extends SimpleChannelInboundHandler<DhtReceivedMe
                 if (value instanceof StringBEncodeElement valueString) {
                     byte[] nodeData = valueString.getStringBytes();
                     PendingPeer pendingPeer = PendingPeer.parse(nodeData, infoHashBytes);
-//                    log.debug("寻找到peer: {}", pendingPeer);
+//                    log.debug("[DHT]寻找到peer: {}", pendingPeer);
                     //保存到dhtManager
                     dhtManager.addPendingPeer(pendingPeer);
                 } else {
-                    log.error("values类型错误: {}", value);
+                    log.error("[DHT]values类型错误: {}", value);
                 }
 
 
             }
         } else {
-            log.error("values类型错误: {}", values);
+            log.error("[DHT]values类型错误: {}", values);
         }
 
 
@@ -213,19 +213,19 @@ public class DhtMessageHandler extends SimpleChannelInboundHandler<DhtReceivedMe
 
         switch (queryType) {
             case "ping":
-                log.debug("收到ping: {}", message);
+                log.debug("[DHT]收到ping: {}", message);
                 response = this.onPingRequest(message, sender);
                 break;
             case "find_node":
-                log.debug("收到find_node: {}", message);
+                log.debug("[DHT]收到find_node: {}", message);
                 response = this.onFindNodeRequest(message, sender);
                 break;
             case "get_peers":
-                log.debug("收到get_peers: {}", message);
+                log.debug("[DHT]收到get_peers: {}", message);
                 response = this.onGetPeersRequest(message, sender);
                 break;
             case "announce_peer":
-                log.debug("收到announce_peer: {}", message);
+                log.debug("[DHT]收到announce_peer: {}", message);
                 response = this.onAnnouncePeerRequest(message, sender);
                 break;
             default:
