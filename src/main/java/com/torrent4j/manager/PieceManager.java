@@ -362,7 +362,7 @@ public class PieceManager {
                         } catch (Exception e) {
                             log.error("写入文件失败!", e);
                         }
-                        if (piece.writtenDone()) {
+                        if (piece.writtenDone() && !piece.isStore()) {
                             //释放掉已经写入本地的piece
                             piece.setIsStore();
                         }
