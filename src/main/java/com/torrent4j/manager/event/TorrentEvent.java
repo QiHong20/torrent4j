@@ -3,6 +3,8 @@ package com.torrent4j.manager.event;
 import com.torrent4j.manager.Task;
 import com.torrent4j.model.TorrentHandle;
 
+import java.util.List;
+
 /**
  * 任务事件 对象
  */
@@ -23,5 +25,21 @@ public abstract class TorrentEvent extends Event {
         return task.name();
     }
 
+    /**
+     * 内存中块缓存总大小
+     */
+    public long memoryBlockCacheBytes() {
+        return task.getPieceManager().getMemoryBlockCacheBytes();
+    }
 
+    public List<Integer> downloadingPieces() {
+
+        return task.getPieceManager().getDownloadingPieces();
+    }
+
+
+    public List<Integer> downloadDonePieces() {
+        return task.getPieceManager().getDownloadDonePieces();
+
+    }
 }

@@ -304,7 +304,11 @@ public class TaskManager {
     }
 
     public TorrentHandle getTorrentHandle(String infoHashHex) {
-        return new TorrentHandle(this.tasks.get(infoHashHex));
+        Task task = this.tasks.get(infoHashHex.toUpperCase());
+        if (task == null) {
+            return null;
+        }
+        return new TorrentHandle(task);
     }
 
     /**

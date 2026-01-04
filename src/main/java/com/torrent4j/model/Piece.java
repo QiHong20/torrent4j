@@ -33,7 +33,7 @@ public class Piece {
 
     private final Set<Integer> writeenFileIndexSet = new HashSet<>();
 
-    Map<Integer, byte[]> blockDataMap = new ConcurrentHashMap<>();
+    private Map<Integer, byte[]> blockDataMap;
 
     /**
      * 是否已经存储
@@ -107,6 +107,12 @@ public class Piece {
         this.blockAmount = TorrentUtils.getBlockAmount(length);
         this.receivedBlocks = new BitSet(this.blockAmount);
         this.blockDataMap = new ConcurrentHashMap<>(this.blockAmount);
+    }
+
+    public long blockCacheBytes() {
+        return blockDataMap.values().stream()
+                .mapToInt(v -> v.length)
+                .sum();
     }
 
     public void setIsDownloading() {

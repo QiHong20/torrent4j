@@ -675,4 +675,27 @@ public class PieceManager {
         Piece piece = pieces.get(pieceIndex);
         piece.setPriority(priority);
     }
+
+    public long getMemoryBlockCacheBytes() {
+        return pieces.values().stream()
+                .filter(Piece::isDownloading)
+                .filter(v -> !v.isComplete())
+                .mapToLong(Piece::blockCacheBytes)
+                .sum();
+
+    }
+
+    public List<Integer> getDownloadingPieces() {
+        return pieces.values().stream()
+                .filter(Piece::isDownloading)
+                .map(Piece::getIndex)
+                .toList();
+    }
+
+    public List<Integer> getDownloadDonePieces() {
+        return pieces.values().stream()
+                .filter(Piece::isComplete)
+                .map(Piece::getIndex)
+                .toList();
+    }
 }

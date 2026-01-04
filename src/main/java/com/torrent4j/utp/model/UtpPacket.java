@@ -182,7 +182,12 @@ public class UtpPacket {
 
         // 1. type + version
         byte typeVersion = buffer.readByte();
-        packet.setType(PacketType.fromCode((typeVersion >> 4) & 0x0F));
+        try {
+            packet.setType(PacketType.fromCode((typeVersion >> 4) & 0x0F));
+        } catch (Exception e) {
+            log.error("异常UDP数据:{}", ByteUtils.bytes2HexString(bytes));
+            throw e;
+        }
         packet.setVer((byte) (typeVersion & 0x0F));
 
         // 2. extension
