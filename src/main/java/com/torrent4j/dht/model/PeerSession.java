@@ -13,14 +13,12 @@ import com.torrent4j.server.message.PeerMessage;
 import com.torrent4j.utils.NettyUtils;
 import com.torrent4j.utils.TorrentUtils;
 import io.netty.channel.Channel;
-import io.netty.util.concurrent.ScheduledFuture;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
 
 import java.util.BitSet;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Collectors;
 
@@ -97,6 +95,8 @@ public class PeerSession {
     @Getter
     private final Channel channel;
 
+    private AtomicBoolean isClosed = new AtomicBoolean(false);
+
     /**
      * 当前正在请求的pieceIndex+blockIndex的请求时间
      * 15秒则清除
@@ -158,54 +158,62 @@ public class PeerSession {
      * 设置定时任务
      */
     public void startTimer() {
-        //添加定时任务。心跳及检测peer补充
-        ScheduledFuture<?> timer = channel.eventLoop().scheduleAtFixedRate(() -> {
-            if (!(this.isMetadataHandShakeSent.get() && this.isMetadataHandShakeReceived.get())) {
-                return;
-            }
+        new Thread(() -> {
+            while (true) {
+                try {
+                    Thread.sleep(15000);
+                } catch (InterruptedException e) {
+                    return;
+                }
+
+                if (!peer.getPieceManager().isVerified()) {
+                    continue;
+                }
+
+                if (!(this.isMetadataHandShakeSent.get() && this.isMetadataHandShakeReceived.get())) {
+                    continue;
+                }
 
 
-            if (!channel.isActive()) {
-                log.debug("peer:{}连接已关闭", peer.getIp());
-                PeerSessionManager.getTimer(channel).cancel(true);
-                peer.onDisconnect();
-                return;
+                if (!channel.isActive() || isClosed.get()) {
+                    log.debug("peer:{}连接已关闭", peer.getIp());
+                    peer.closeConnection();
+                    return;
+                }
+                boolean isWrite = false;
 
-            }
-            boolean isWrite = false;
-
-            if ((System.currentTimeMillis() - lastLifeTime) > 60 * 1000) {
-                lastLifeTime = System.currentTimeMillis();
+                if ((System.currentTimeMillis() - lastLifeTime) > 60 * 1000) {
+                    lastLifeTime = System.currentTimeMillis();
 //                write(PeerMessageEncode.createKeepAliveMessage());
-                write(new TorrentKeepAliveMessage(peer));
-                log.debug("发送 peer:{}:{}心跳", peer.getIp(), peer.getPort());
-                isWrite = true;
+                    write(new TorrentKeepAliveMessage(peer));
+                    log.debug("发送 peer:{}:{}心跳", peer.getIp(), peer.getPort());
+                    isWrite = true;
+                }
+                PieceManager pieceManager = peer.getPieceManager();
+                //TODO 发送utPex消息
+
+                // 随机发送一个 have 消息
+                Integer pieceIndex = pieceManager.getOneNotHavePieceIndex(peer);
+                if (pieceIndex != null) {
+                    log.debug("发送peer :{},have: {}", peer.getIp(), pieceIndex);
+                    write(new TorrentHaveMessage(peer, pieceIndex));
+                    isWrite = true;
+                }
+
+                //检测是否需要获取。
+
+                peer.checkPieceBlockRequestTimeout();
+                boolean pushed = peer.requestMorePiece();
+
+
+                if (!pushed && isWrite) {
+                    channel.flush();
+                }
             }
-            PieceManager pieceManager = peer.getPieceManager();
-            //TODO 发送utPex消息
 
-            // 随机发送一个 have 消息
-            Integer pieceIndex = pieceManager.getOneNotHavePieceIndex(peer);
-            if (pieceIndex != null) {
-                log.debug("发送peer :{},have: {}", peer.getIp(), pieceIndex);
-                write(new TorrentHaveMessage(peer, pieceIndex));
-                isWrite = true;
-            }
-
-            //检测是否需要获取。
-
-            peer.checkPieceBlockRequestTimeout();
-            boolean pushed = peer.requestMorePiece();
+        }).start();
 
 
-            if (!pushed && isWrite) {
-                channel.flush();
-            }
-
-
-        }, 15, 15, TimeUnit.SECONDS);
-
-        PeerSessionManager.setTimer(channel, timer);
     }
 
     public synchronized void initHavePieces() {
@@ -279,5 +287,10 @@ public class PeerSession {
         allowFastPieces.set(pieceIndex);
     }
 
+
+    public void setClosed(boolean closed) {
+
+        this.isClosed.set(closed);
+    }
 
 }

@@ -77,12 +77,11 @@ public class Piece {
     /**
      * 下载开始时间
      */
-    private final AtomicLong downloadTime = new AtomicLong(0);
+    private final AtomicLong downloadStartTime = new AtomicLong(0);
     /**
      * 下载结束时间
      */
-    @Getter
-    private final AtomicLong downloadedTime = new AtomicLong(0);
+    private final AtomicLong downloadDoneTime = new AtomicLong(0);
 
 
     /**
@@ -117,7 +116,13 @@ public class Piece {
 
     public void setIsDownloading() {
         isDownloading.set(true);
-        this.downloadTime.set(System.currentTimeMillis());
+        this.downloadStartTime.set(System.currentTimeMillis());
+//        this.data = new byte[length];
+    }
+
+    public void setIsDownloadDone() {
+        isDownloading.set(false);
+        this.downloadDoneTime.set(System.currentTimeMillis());
 //        this.data = new byte[length];
     }
 
@@ -284,5 +289,9 @@ public class Piece {
             log.error("error is", e);
             throw new RuntimeException(e);
         }
+    }
+
+    public Long getDownloadDurationTime() {
+        return downloadDoneTime.get() - downloadStartTime.get();
     }
 }

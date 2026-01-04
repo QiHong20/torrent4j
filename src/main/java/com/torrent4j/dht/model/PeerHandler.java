@@ -108,24 +108,18 @@ public class PeerHandler {
 
     protected void onMetadataUtPexMessage(byte[] utPexData) {
         List<PexMessageItem> pexMessageItemList = PeerMessageDecode.decodePexMessage(utPexData);
-//        for (PexMessageItem pexMessageItem : pexMessageItemList) {
-//            if (pexMessageItem.isDropped()) {
-//                log.info("dropped peer:ip:{},port:{} ", pexMessageItem.getIp(), pexMessageItem.getPort());
-//            }
-//            else{
-//                log.info("new peer:ip:{},port:{} ", pexMessageItem.getIp(), pexMessageItem.getPort());
-//            }
-//        }
-
         TaskManager taskManager = peer.getTask().getTaskManager();
 
-        if (!taskManager.getDhtManager().isRunning()) {
+        //未打开utPex
+        if (!taskManager.getTaskManagerConfig().isEnableUtPex()) {
             return;
         }
         pexMessageItemList.stream()
                 .filter(v -> !v.isDropped())
-                .forEach(v -> taskManager.getDhtManager()
-                        .addPendingPeer(new PendingPeer(ConnectionRole.CLIENT, peer.getFileNodeId(), v.getIpBytes(), v.getPortBytes())));
+                .forEach(v -> {
+                    PendingPeer pendingPeer = new PendingPeer(ConnectionRole.CLIENT, peer.getFileNodeId(), v.getIpBytes(), v.getPortBytes());
+                    taskManager.getDhtManager().addPendingPeer(pendingPeer);
+                });
 
     }
 

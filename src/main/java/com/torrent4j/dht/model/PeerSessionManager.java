@@ -12,14 +12,6 @@ import java.util.BitSet;
 public class PeerSessionManager {
 
 
-    public static void setTimer(Channel channel, ScheduledFuture<?> timer) {
-        channel.attr(Keys.SCHEDULED_FUTURE).set(timer);
-    }
-
-    public static ScheduledFuture getTimer(Channel channel) {
-        return channel.attr(Keys.SCHEDULED_FUTURE).get();
-    }
-
     // 定义所有会话相关的AttributeKey
     public static class Keys {
         public static final AttributeKey<Peer> SESSION =
@@ -62,7 +54,7 @@ public class PeerSessionManager {
     }
 
     public static void clear(Channel channel) {
-        if (channel != null) {
+        if (NettyUtils.isTcp(channel)) {
             channel.attr(Keys.SESSION).set(null);
         }
     }

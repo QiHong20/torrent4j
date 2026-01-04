@@ -306,13 +306,13 @@ public class PieceManager {
                 this.task.emitEvent(new PieceVerifiedEvent(task, pieceIndex));
                 //标记 piece完成
                 havePieces.set(pieceIndex);
-                piece.getDownloadedTime().set(System.currentTimeMillis());
                 //标记该 piece已经没有请求了
                 requestedPieces.clear(pieceIndex);
                 downloadedPieces.incrementAndGet();
                 log.debug("分片 {}/{} 下载完成! ({}%%)\n",
-                        downloadedPieces.get(), getMetadataInfo().getPieceCount(),
+                        pieceIndex, getMetadataInfo().getPieceCount(),
                         (downloadedPieces.get() * 100) / getMetadataInfo().getPieceCount());
+                piece.setIsDownloadDone();
                 try {
                     completedPieces.put(piece);
 
@@ -359,6 +359,7 @@ public class PieceManager {
                             log.error("写入文件失败!", e);
                         }
                         if (piece.writtenDone()) {
+                            //释放掉已经写入本地的piece
                             piece.setIsStore();
                         }
                     }
@@ -368,11 +369,6 @@ public class PieceManager {
                         file.completeWrite();
                     }
                 });
-
-
-        //释放掉已经写入本地的piece
-
-
     }
 
 
@@ -381,17 +377,20 @@ public class PieceManager {
 
         Piece piece = pieces.get(pieceIndex);
 
-        int blockIndex = offset / (16 * 1024);
-        log.debug("收到{}的分片数据 {}:{}  大小: {},第{}/{}块,{}%", peer.getIpPort(), pieceIndex, offset / (16 * 1024), data.length, blockIndex, getMetadataInfo().getPieceLength() / (16 * 1024) - 1, piece.getCompletedRate() * 100);
-        piece.storeBlock(offset, data);
-        this.onResponsePeerBlock(peer, pieceIndex, blockIndex);
-        if (!this.checkInvalidPeer().isEmpty()) {
-            log.error("异常情况");
+        synchronized (piece) {
+            int blockIndex = offset / (16 * 1024);
+            log.debug("收到{}的分片数据 {}:{}  大小: {},第{}/{}块,{}%", peer.getIpPort(), pieceIndex, offset / (16 * 1024), data.length, blockIndex, getMetadataInfo().getPieceLength() / (16 * 1024) - 1, piece.getCompletedRate() * 100);
+            piece.storeBlock(offset, data);
+            this.onResponsePeerBlock(peer, pieceIndex, blockIndex);
+            if (!this.checkInvalidPeer().isEmpty()) {
+                log.error("异常情况");
+            }
+            if (piece.isDownloadDone()) {
+                this.onPieceCompleted(pieceIndex);
+                this.task.emitEvent(new PieceDownloadedEvent(task, pieceIndex, piece.getLength(), TorrentUtils.getBlockAmount(getMetadataInfo().getPieceLength()), piece.getDownloadDurationTime()));
+            }
         }
-        if (piece.isDownloadDone()) {
-            this.onPieceCompleted(pieceIndex);
-            this.task.emitEvent(new PieceDownloadedEvent(task, pieceIndex, piece.getLength(), TorrentUtils.getBlockAmount(getMetadataInfo().getPieceLength()), System.currentTimeMillis() - piece.getDownloadedTime().get()));
-        }
+
 
     }
 

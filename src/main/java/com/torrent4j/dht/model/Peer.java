@@ -416,7 +416,12 @@ public class Peer {
     /**
      * 当 peer 断开连接时
      */
-    public void onDisconnect() {
+    public synchronized void onDisconnect() {
+        if (this.session == null) {
+            return;
+        }
+        //发送断开连接消息（tcp处理器会忽略并且直接断开，utp会发送ST_FIN消息
+        writeAndFlush(new PeerDisconnectMessage(this));
         try {
             getTask().getTaskManager().getUdpServer().getUtpConnectionManager().removeUtpConnection(this.getIp(), this.getPort());
         } catch (Exception e) {
@@ -426,6 +431,9 @@ public class Peer {
 
         pieceManager.onPeerDisconnect(this);
         this.emitEvent(new PeerDisconnectedEvent(this, getTask()));
+        this.session.setClosed(true);
+        this.session = null;
+
 
     }
 
@@ -627,11 +635,11 @@ public class Peer {
     /**
      * 关闭该peer的连接
      */
-    public void closeConnection() {
-        //发送断开连接消息（tcp处理器会忽略并且直接断开，utp会发送ST_FIN消息
-        writeAndFlush(new PeerDisconnectMessage(this));
+    public synchronized void closeConnection() {
+        if (this.session == null) {
+            return;
+        }
         this.onDisconnect();
-        this.session = null;
     }
 
 

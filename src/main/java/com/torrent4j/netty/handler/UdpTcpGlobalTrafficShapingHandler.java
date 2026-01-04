@@ -63,7 +63,6 @@ public class UdpTcpGlobalTrafficShapingHandler extends GlobalTrafficShapingHandl
         if (NettyUtils.isTcp(ctx.channel())) {
             String ip = NetUtils.getIp(ctx);
             int port = NetUtils.getPort(ctx);
-
             taskManager.removePendingPeer(ip, port);
 
         }

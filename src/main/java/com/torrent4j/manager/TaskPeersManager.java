@@ -54,6 +54,10 @@ public class TaskPeersManager {
      * utp&Tcp 混合模式都由该方法统一检测并尝试
      */
     public synchronized void connectToPeer(PendingPeer pendingPeer) {
+        PendingPeer pendingPeerExist = getTaskManager().getPendingPeer(pendingPeer.getIp(), pendingPeer.getPort());
+        if (pendingPeerExist != null && pendingPeerExist != pendingPeer) {
+            return;
+        }
         Peer peer = peerMap.get(peerMapKey(pendingPeer.getIp(), pendingPeer.getPort()));
         //已连接或者TODO 黑名单
         if (peer != null) {
@@ -70,19 +74,8 @@ public class TaskPeersManager {
             peer = Peer.from(pendingPeer);
             task.addPeer(peer);
         }
-
-
         //添加至 pendingPeer
-        PendingPeer pendingPeerExist = getTaskManager().getPendingPeer(pendingPeer.getIp(), pendingPeer.getPort());
-        if (pendingPeerExist != null) {
-            if (pendingPeerExist != pendingPeer) {
-//                log.debug("已有该PendingPeer:{}:{}，退出", pendingPeerExist.getIp(), pendingPeerExist.getPort());
-                return;
-            }
-
-        } else {
-            getTaskManager().addPendingPeer(pendingPeer);
-        }
+        getTaskManager().addPendingPeer(pendingPeer);
         //判断是否可以连接并且切换成下一次要连接的模式
         if (!pendingPeer.canToNextConnect(getTaskManager())) {
             //不允许则退出。

@@ -27,6 +27,12 @@ public class TaskManagerConfig {
     @Getter
     @Setter
     private LogConfig logConfig;
+    /**
+     * 是否启用utPex功能（peer间的peer交换
+     */
+    @Getter
+    @Setter
+    private boolean enableUtPex = true;
 
     @Data
     public static class LogConfig {
