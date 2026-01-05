@@ -24,6 +24,11 @@ public class TorrentMetadataRequestPieceMessage extends TorrentMessage {
     private final int pieceIndex;
     private final int utMetadata;
 
+    @Override
+    public String getChineseDesc() {
+        return super.getChineseDesc() + "[metadata piece请求]";
+    }
+
 
     public TorrentMetadataRequestPieceMessage(Peer peer, int utMetadata, int pieceIndex) {
         super(peer, PeerMessageTypeEnum.METADATA_EXTENSION);

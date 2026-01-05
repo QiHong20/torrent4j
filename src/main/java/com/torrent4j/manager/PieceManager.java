@@ -150,6 +150,9 @@ public class PieceManager {
      */
     public synchronized void init() {
         MetadataInfo metadataInfo = getTask().getMetadataInfo();
+        if (metadataInfo == null) {
+            return;
+        }
         this.requestedPieces = new BitSet(metadataInfo.getPieceCount());
         //检测文件piece是否存在
 

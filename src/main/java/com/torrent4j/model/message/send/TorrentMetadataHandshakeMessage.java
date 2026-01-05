@@ -25,6 +25,11 @@ public class TorrentMetadataHandshakeMessage extends TorrentMessage {
     }
 
     @Override
+    public String getChineseDesc() {
+        return super.getChineseDesc() + "[握手]";
+    }
+
+    @Override
     public ByteBuf toMessage() {
         // -------------------------- 1. 定义扩展握手的核心参数 --------------------------
         // 1.1 自定义 ut_metadata 子类型 ID（建议用 1/2/3，和主流客户端对齐）
@@ -78,7 +83,7 @@ public class TorrentMetadataHandshakeMessage extends TorrentMessage {
         // 4.4 写入 Bencode 编码的扩展握手负载
         buf.writeBytes(handshakeBody);
 
-        log.debug("Metadata 扩展握手消息发送 | ut_metadata子类型={} | Bencode={}", MetadataExtendContants.utMetadataId, new String(handshakeBody));
+//        log.debug("Metadata 扩展握手消息发送 | ut_metadata子类型={} | Bencode={}", MetadataExtendContants.utMetadataId, new String(handshakeBody));
         return this.encrypt(buf);
 
     }

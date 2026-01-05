@@ -23,6 +23,11 @@ public class TorrentMetadataRejectMessage extends TorrentMessage {
 
     private final int pieceIndex;
 
+    @Override
+    public String getChineseDesc() {
+        return super.getChineseDesc() + "[metadata数据拒绝]";
+    }
+
 
     public TorrentMetadataRejectMessage(Peer peer, int pieceIndex) {
         super(peer, PeerMessageTypeEnum.METADATA_EXTENSION);
