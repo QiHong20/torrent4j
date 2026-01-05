@@ -1,11 +1,10 @@
-package com.torrent4j.dht.model;
+package com.torrent4j.model;
 
 import com.torrent4j.dht.DhtManager;
 import com.torrent4j.enums.ConnectionRole;
 import com.torrent4j.manager.TaskManager;
 import com.torrent4j.manager.event.BlockRequestedByPeerEvent;
 import com.torrent4j.manager.event.PeerMetadataHandshakeSuccessEvent;
-import com.torrent4j.model.PexMessageItem;
 import com.torrent4j.model.message.send.*;
 import com.torrent4j.utils.BEncodeParser;
 import com.torrent4j.utils.PeerMessageDecode;
@@ -187,7 +186,6 @@ public class PeerHandler {
 
     public void onNotInterestedMessage() {
         log.debug("收到peer:{} NotInterested消息", peer.getIpPort());
-
         peer.getPeerSessionInfo().setIsInterested(false);
     }
 

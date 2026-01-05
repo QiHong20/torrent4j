@@ -1,6 +1,6 @@
 package com.torrent4j.server.message;
 
-import com.torrent4j.dht.model.PendingPeer;
+import com.torrent4j.model.PendingPeer;
 import com.torrent4j.utp.model.UtpConnection;
 import io.netty.buffer.ByteBuf;
 import lombok.Data;

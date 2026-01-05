@@ -1,7 +1,7 @@
 package com.torrent4j.netty.handler.tcp;
 
-import com.torrent4j.dht.model.Peer;
 import com.torrent4j.enums.ConnectionMode;
+import com.torrent4j.model.Peer;
 import com.torrent4j.model.message.send.TorrentHandshakeMessage;
 import com.torrent4j.server.TcpServer;
 import com.torrent4j.utils.NetUtils;

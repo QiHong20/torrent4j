@@ -1,7 +1,7 @@
 package com.torrent4j.model.message.receive;
 
-import com.torrent4j.dht.model.Peer;
 import com.torrent4j.enums.PeerMessageTypeEnum;
+import com.torrent4j.model.Peer;
 
 public class TorrentReceiveInterestedMessage extends TorrentReceiveMessage {
     public TorrentReceiveInterestedMessage(Peer peer, byte[] payload) {

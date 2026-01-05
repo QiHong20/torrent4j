@@ -66,7 +66,7 @@ public class UdpServer {
                                 // 添加UTP 协议处理器
                                 .addLast(new UtpMessageHandler(taskManager))
                                 //添加DHT 协议处理器
-                                .addLast(new DhtMessageHandler(taskManager.getDhtManager()));
+                                .addLast(new DhtMessageHandler(taskManager, taskManager.getDhtManager()));
                     }
                 });
 

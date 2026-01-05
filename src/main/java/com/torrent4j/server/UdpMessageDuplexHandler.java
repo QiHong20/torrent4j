@@ -1,8 +1,8 @@
 package com.torrent4j.server;
 
-import com.torrent4j.dht.model.PeerDisconnectMessage;
 import com.torrent4j.manager.TaskManager;
 import com.torrent4j.model.MseHandshakeMessage;
+import com.torrent4j.model.PeerDisconnectMessage;
 import com.torrent4j.model.message.send.TorrentMessage;
 import com.torrent4j.model.message.send.TorrentPieceMessage;
 import com.torrent4j.model.message.send.TorrentRequestMessage;

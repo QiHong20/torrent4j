@@ -1,7 +1,7 @@
 package com.torrent4j.model.message.receive;
 
-import com.torrent4j.dht.model.Peer;
 import com.torrent4j.enums.PeerMessageTypeEnum;
+import com.torrent4j.model.Peer;
 import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
 

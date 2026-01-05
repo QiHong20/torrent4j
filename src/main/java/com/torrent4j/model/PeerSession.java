@@ -1,11 +1,7 @@
-package com.torrent4j.dht.model;
+package com.torrent4j.model;
 
 import com.torrent4j.enums.ConnectionMode;
 import com.torrent4j.manager.PieceManager;
-import com.torrent4j.model.FastExtendedInfo;
-import com.torrent4j.model.MetadataExtendInfo;
-import com.torrent4j.model.PeerExtendedSupportInfo;
-import com.torrent4j.model.PeerSessionInfo;
 import com.torrent4j.model.message.send.TorrentHaveMessage;
 import com.torrent4j.model.message.send.TorrentKeepAliveMessage;
 import com.torrent4j.model.message.send.TorrentMessage;

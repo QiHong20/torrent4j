@@ -1,7 +1,7 @@
 package com.torrent4j.manager.event;
 
-import com.torrent4j.dht.model.Peer;
 import com.torrent4j.manager.Task;
+import com.torrent4j.model.Peer;
 
 public abstract class TorrentPeerEvent extends TorrentEvent {
     private final Peer peer;

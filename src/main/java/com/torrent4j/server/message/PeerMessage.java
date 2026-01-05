@@ -1,6 +1,6 @@
 package com.torrent4j.server.message;
 
-import com.torrent4j.dht.model.Peer;
+import com.torrent4j.model.Peer;
 import com.torrent4j.model.message.send.TorrentMessage;
 import com.torrent4j.utp.model.UtpConnection;
 import io.netty.channel.Channel;

@@ -1,10 +1,9 @@
-package com.torrent4j.dht.model;
+package com.torrent4j.model;
 
 import com.torrent4j.encryption.MsePeConstants;
 import com.torrent4j.encryption.Rc4Cipher;
 import com.torrent4j.enums.MseHandshakeState;
 import com.torrent4j.exception.MseVCVerifyException;
-import com.torrent4j.model.MseHandshakeMessage;
 import com.torrent4j.utils.BigIntegers;
 import com.torrent4j.utils.ByteUtils;
 import com.torrent4j.utils.PeerMessageEncode;

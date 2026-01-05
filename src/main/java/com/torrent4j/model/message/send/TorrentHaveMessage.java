@@ -1,7 +1,7 @@
 package com.torrent4j.model.message.send;
 
-import com.torrent4j.dht.model.Peer;
 import com.torrent4j.enums.PeerMessageTypeEnum;
+import com.torrent4j.model.Peer;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
 

@@ -1,10 +1,10 @@
 package com.torrent4j.model.message.send;
 
 import com.torrent4j.contants.MetadataExtendContants;
-import com.torrent4j.dht.model.Peer;
 import com.torrent4j.enums.PeerMessageTypeEnum;
 import com.torrent4j.enums.ServerEncryptionMode;
 import com.torrent4j.model.MetadataInfo;
+import com.torrent4j.model.Peer;
 import com.torrent4j.utils.BEncodeParser;
 import com.torrent4j.utils.NetUtils;
 import io.netty.buffer.ByteBuf;

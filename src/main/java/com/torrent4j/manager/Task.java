@@ -1,7 +1,5 @@
 package com.torrent4j.manager;
 
-import com.torrent4j.dht.model.Peer;
-import com.torrent4j.dht.model.PendingPeer;
 import com.torrent4j.enums.ConnectionMode;
 import com.torrent4j.enums.PiecePriority;
 import com.torrent4j.enums.TaskState;
@@ -10,6 +8,8 @@ import com.torrent4j.manager.event.TorrentEvent;
 import com.torrent4j.manager.event.TorrentPausedEvent;
 import com.torrent4j.manager.event.TorrentUploadSpeedEvent;
 import com.torrent4j.model.MetadataInfo;
+import com.torrent4j.model.Peer;
+import com.torrent4j.model.PendingPeer;
 import com.torrent4j.model.TaskConfig;
 import com.torrent4j.utils.ByteUtils;
 import com.torrent4j.utils.NetUtils;

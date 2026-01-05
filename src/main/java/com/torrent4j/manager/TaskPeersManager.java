@@ -1,7 +1,7 @@
 package com.torrent4j.manager;
 
-import com.torrent4j.dht.model.Peer;
-import com.torrent4j.dht.model.PendingPeer;
+import com.torrent4j.model.Peer;
+import com.torrent4j.model.PendingPeer;
 import com.torrent4j.server.TcpServer;
 import com.torrent4j.server.UdpServer;
 import com.torrent4j.utils.NetUtils;

@@ -1,8 +1,9 @@
 package com.torrent4j.dht;
 
 import com.torrent4j.dht.model.DhtNode;
-import com.torrent4j.dht.model.PendingPeer;
 import com.torrent4j.kad.NodeId;
+import com.torrent4j.manager.TaskManager;
+import com.torrent4j.model.PendingPeer;
 import com.torrent4j.server.message.DhtReceivedMessage;
 import com.torrent4j.utils.BEncodeParser;
 import com.torrent4j.utils.ByteUtils;
@@ -27,7 +28,10 @@ public class DhtMessageHandler extends SimpleChannelInboundHandler<DhtReceivedMe
 
     private final DhtManager dhtManager;
 
-    public DhtMessageHandler(DhtManager dhtManager) {
+    private final TaskManager taskManager;
+
+    public DhtMessageHandler(TaskManager taskManager, DhtManager dhtManager) {
+        this.taskManager = taskManager;
         this.dhtManager = dhtManager;
     }
 
@@ -38,15 +42,14 @@ public class DhtMessageHandler extends SimpleChannelInboundHandler<DhtReceivedMe
 
         try {
 
-            // 解码Bencode消息
+            // 解码 BEncode消息
             if (packet instanceof DictBEncodeElement message) {
-
                 // 根据消息类型处理
                 String type = BEncodeParser.getString(message, "y", StandardCharsets.US_ASCII);
 
 
                 if ("q".equals(type)) {
-                    this.handleQuery(message, sender);
+                    this.onRequest(message, sender);
                 } else if ("r".equals(type)) {
                     //收到响应
                     this.handleResponse(message, sender);
@@ -203,7 +206,7 @@ public class DhtMessageHandler extends SimpleChannelInboundHandler<DhtReceivedMe
     }
 
 
-    private void handleQuery(DictBEncodeElement message, InetSocketAddress sender) {
+    private void onRequest(DictBEncodeElement message, InetSocketAddress sender) {
 
         String queryType = BEncodeParser.getString(message, "q", StandardCharsets.US_ASCII);
 
@@ -213,19 +216,27 @@ public class DhtMessageHandler extends SimpleChannelInboundHandler<DhtReceivedMe
 
         switch (queryType) {
             case "ping":
-                log.debug("[DHT]收到ping: {}", message);
+                if (taskManager.printDhtLog()) {
+                    log.debug("[DHT]收到ping: {}", message);
+                }
                 response = this.onPingRequest(message, sender);
                 break;
             case "find_node":
-                log.debug("[DHT]收到find_node: {}", message);
+                if (taskManager.printDhtLog()) {
+                    log.debug("[DHT]收到find_node: {}", message);
+                }
                 response = this.onFindNodeRequest(message, sender);
                 break;
             case "get_peers":
-                log.debug("[DHT]收到get_peers: {}", message);
+                if (taskManager.printDhtLog()) {
+                    log.debug("[DHT]收到get_peers: {}", message);
+                }
                 response = this.onGetPeersRequest(message, sender);
                 break;
             case "announce_peer":
-                log.debug("[DHT]收到announce_peer: {}", message);
+                if (taskManager.printDhtLog()) {
+                    log.debug("[DHT]收到announce_peer: {}", message);
+                }
                 response = this.onAnnouncePeerRequest(message, sender);
                 break;
             default:
@@ -250,7 +261,7 @@ public class DhtMessageHandler extends SimpleChannelInboundHandler<DhtReceivedMe
     }
 
     private Map<String, Object> onGetPeersRequest(DictBEncodeElement message, InetSocketAddress sender) {
-        //当前正在查询的nodeid
+        //当前正在查询的 nodeid
         if (message.get("a") instanceof DictBEncodeElement a) {
             byte[] queryingNodeId = BEncodeParser.getBytes(a, "id");
             this.addNode(queryingNodeId, sender);
@@ -261,17 +272,13 @@ public class DhtMessageHandler extends SimpleChannelInboundHandler<DhtReceivedMe
             Map<String, Object> map = new HashMap<>();
             map.put("id", dhtManager.getNodeId());
             ByteArrayOutputStream buf = new ByteArrayOutputStream();
-            closestNodes.stream().filter(DhtNode::isIpv4).forEach(node -> {
-                buf.writeBytes(node.toNodeData());
-            });
+            closestNodes.stream().filter(DhtNode::isIpv4).forEach(node -> buf.writeBytes(node.toNodeData()));
             byte[] byteArray4 = buf.toByteArray();
             if (byteArray4.length > 0) {
                 map.put("nodes", byteArray4);
             }
             ByteArrayOutputStream buf6 = new ByteArrayOutputStream();
-            closestNodes.stream().filter(DhtNode::isIpv6).forEach(node -> {
-                buf6.writeBytes(node.toNodeData());
-            });
+            closestNodes.stream().filter(DhtNode::isIpv6).forEach(node -> buf6.writeBytes(node.toNodeData()));
             byte[] byteArray = buf6.toByteArray();
             if (byteArray.length > 0) {
                 map.put("nodes6", buf6.toByteArray());

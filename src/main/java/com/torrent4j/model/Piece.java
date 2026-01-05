@@ -1,6 +1,5 @@
 package com.torrent4j.model;
 
-import com.torrent4j.dht.model.Peer;
 import com.torrent4j.enums.PiecePriority;
 import com.torrent4j.utils.TorrentUtils;
 import lombok.Getter;

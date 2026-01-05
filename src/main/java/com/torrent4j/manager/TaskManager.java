@@ -1,10 +1,6 @@
 package com.torrent4j.manager;
 
 import com.torrent4j.dht.DhtManager;
-import com.torrent4j.dht.model.Peer;
-import com.torrent4j.dht.model.PeerMessageEncryption;
-import com.torrent4j.dht.model.PeerSessionManager;
-import com.torrent4j.dht.model.PendingPeer;
 import com.torrent4j.enums.ConnectionMode;
 import com.torrent4j.enums.ConnectionRole;
 import com.torrent4j.enums.MseHandshakeState;

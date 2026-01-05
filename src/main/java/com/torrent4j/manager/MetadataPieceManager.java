@@ -1,9 +1,9 @@
 package com.torrent4j.manager;
 
-import com.torrent4j.dht.model.MetadataPieceInfo;
-import com.torrent4j.dht.model.Peer;
 import com.torrent4j.manager.event.TorrentMetadataReceivedEvent;
 import com.torrent4j.model.MetadataInfo;
+import com.torrent4j.model.MetadataPieceInfo;
+import com.torrent4j.model.Peer;
 import com.torrent4j.model.message.send.TorrentMetadataRequestPieceMessage;
 import com.torrent4j.utils.ByteUtils;
 import com.torrent4j.utils.TorrentUtils;

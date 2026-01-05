@@ -3,11 +3,11 @@ package com.torrent4j.dht;
 import com.google.common.cache.Cache;
 import com.google.common.cache.CacheBuilder;
 import com.torrent4j.dht.model.DhtNode;
-import com.torrent4j.dht.model.PendingPeer;
 import com.torrent4j.dht.utils.DhtMessageEncoder;
 import com.torrent4j.kad.NodeId;
 import com.torrent4j.kad.RoutingTable;
 import com.torrent4j.manager.TaskManager;
+import com.torrent4j.model.PendingPeer;
 import com.torrent4j.utils.BEncodeParser;
 import com.torrent4j.utils.ByteUtils;
 import com.torrent4j.utils.NetUtils;
@@ -128,7 +128,7 @@ public class DhtManager {
             long l = System.currentTimeMillis() - node.getLastSeen();
             if (l > NODE_DEAD_TIME) {
                 if (taskManager.printDhtLog()) {
-                    log.debug("节点 {} 已失效", node.getNodeId());
+                    log.debug("[DHT]节点 {} 已失效", node.getNodeId());
                 }
                 routingTable.removeNode(node.getNodeId());
             } else if (l > NODE_CHECK_TIME) {
@@ -198,7 +198,7 @@ public class DhtManager {
                 return new ArrayList<>();
             }
         } catch (Exception e) {
-            log.error("loadLocalDhtNode error", e);
+            log.error("[DHT]loadLocalDhtNode error", e);
             throw new RuntimeException(e);
         }
     }
@@ -237,13 +237,13 @@ public class DhtManager {
                 InetSocketAddress address = new InetSocketAddress(closestNode.getIp(), closestNode.getPort());
                 if (taskManager.printDhtLog()) {
 
-                    log.debug("向 {} 发送 get_peers 请求", address);
+                    log.debug("[DHT]向 {} 发送 get_peers 请求", address);
                 }
                 closestNode.updateRequestTime();
                 taskManager.getUdpServer().getChannel().writeAndFlush(new DatagramPacket(byteBuf, address));
 
             } catch (Exception e) {
-                log.error("queryPeers error is {}", e.getMessage());
+                log.error("[DHT]queryPeers error is {}", e.getMessage());
             }
         }
     }
@@ -256,7 +256,7 @@ public class DhtManager {
             DatagramPacket packet = new DatagramPacket(byteBuf, target);
             taskManager.getUdpServer().getChannel().writeAndFlush(packet);
         } catch (Exception e) {
-            log.error("发送响应失败: {}", e.getMessage());
+            log.error("[DHT]发送响应失败: {}", e.getMessage());
         }
     }
 
@@ -323,7 +323,7 @@ public class DhtManager {
             outputStream.write(encode);
             outputStream.flush();
         } catch (Exception e) {
-            log.error("存储DHT节点失败: {}", e.getMessage());
+            log.error("[DHT]存储DHT节点失败: {}", e.getMessage());
             return false;
         }
         return true;
@@ -338,12 +338,12 @@ public class DhtManager {
             ByteBuf byteBuf = Unpooled.wrappedBuffer(findNodeQuery);
             DatagramPacket packet = new DatagramPacket(byteBuf, new InetSocketAddress(dhtNode.getIp(), dhtNode.getPort()));
             if (taskManager.printDhtLog()) {
-                log.debug("向 {} 发送 find_node 请求", dhtNode.getAddress());
+                log.debug("[DHT]向 {} 发送 find_node 请求", dhtNode.getAddress());
             }
             dhtNode.updateRequestTime();
             taskManager.getUdpServer().getChannel().writeAndFlush(packet);
         } catch (Exception e) {
-            log.error("find node error is {}", e.getMessage());
+            log.error("[DHT]find node error is {}", e.getMessage());
         }
 
     }
@@ -351,7 +351,7 @@ public class DhtManager {
 
     public void startFindNode(byte[] targetId) {
         if (taskManager.printDhtLog()) {
-            log.debug("开始查询节点: {}", ByteUtils.bytes2HexString(targetId));
+            log.debug("[DHT]开始查询节点: {}", ByteUtils.bytes2HexString(targetId));
         }
 
         byte[] transactionId = DhtMessageEncoder.getTransactionId();
@@ -371,11 +371,11 @@ public class DhtManager {
                 taskManager.getUdpServer().getChannel().writeAndFlush(packet);
                 if (taskManager.printDhtLog()) {
 
-                    log.debug("发送查询节点ping: {}:{}", ip, port);
+                    log.debug("[DHT]发送查询节点ping: {}:{}", ip, port);
                 }
                 this.asyncPing(ip, port);
             } catch (Exception e) {
-                log.error("startFindNode error is {}", e.getMessage());
+                log.error("[DHT]startFindNode error is {}", e.getMessage());
             }
         }
         byteBuf.copy();
@@ -405,16 +405,16 @@ public class DhtManager {
                 ByteBuf byteBuf = Unpooled.wrappedBuffer(findNodeQueryData);
                 if (taskManager.printDhtLog()) {
 
-                    log.debug("ping node: {}:{}", ip, port);
+                    log.debug("[DHT]ping node: {}:{}", ip, port);
                 }
                 try {
                     DatagramPacket packet = new DatagramPacket(byteBuf, new InetSocketAddress(ip, port));
                     taskManager.getUdpServer().getChannel().writeAndFlush(packet);
                 } catch (Exception e) {
-                    log.error("error is {}", e.getMessage());
+                    log.error("[DHT]error is {}", e.getMessage());
                 }
             } catch (Exception e) {
-                log.error("error is {}", e.getMessage());
+                log.error("[DHT]error is {}", e.getMessage());
             }
 
         });
@@ -432,7 +432,7 @@ public class DhtManager {
         try {
             this.getFilePeersQueue(infoHash).put(pendingPeer);
         } catch (Exception e) {
-            log.error("添加peer失败: {}", e.getMessage());
+            log.error("[DHT]添加peer失败: {}", e.getMessage());
 
         }
     }
@@ -446,7 +446,7 @@ public class DhtManager {
             return;
         }
         if (nodes.length % 26 > 0) {
-            log.error("nodes长度错误: {}", nodes.length);
+            log.error("[DHT]nodes长度错误: {}", nodes.length);
         }
 
         for (int i = 0; i < nodes.length; i += 26) {
@@ -473,7 +473,7 @@ public class DhtManager {
             return;
         }
         if (nodes6.length % 38 > 0) {
-            log.error("nodes6长度错误: {}", nodes6.length);
+            log.error("[DHT]nodes6长度错误: {}", nodes6.length);
         }
         for (int i = 0; i < nodes6.length; i += 38) {
             byte[] nodeData = new byte[38];

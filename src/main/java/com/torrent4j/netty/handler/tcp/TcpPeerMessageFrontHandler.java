@@ -1,7 +1,7 @@
 package com.torrent4j.netty.handler.tcp;
 
-import com.torrent4j.dht.model.Peer;
-import com.torrent4j.dht.model.PeerSessionManager;
+import com.torrent4j.model.Peer;
+import com.torrent4j.model.PeerSessionManager;
 import com.torrent4j.model.message.receive.TorrentReceiveMessage;
 import com.torrent4j.model.message.send.TorrentKeepAliveMessage;
 import com.torrent4j.utils.ByteUtils;

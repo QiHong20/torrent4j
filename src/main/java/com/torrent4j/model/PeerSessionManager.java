@@ -1,4 +1,4 @@
-package com.torrent4j.dht.model;
+package com.torrent4j.model;
 
 import com.torrent4j.utils.NettyUtils;
 import io.netty.channel.Channel;

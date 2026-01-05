@@ -1,7 +1,7 @@
 package com.torrent4j.netty.handler.tcp;
 
-import com.torrent4j.dht.model.PeerDisconnectMessage;
 import com.torrent4j.model.MseHandshakeMessage;
+import com.torrent4j.model.PeerDisconnectMessage;
 import com.torrent4j.model.message.send.TorrentMessage;
 import com.torrent4j.server.message.PeerMessage;
 import com.torrent4j.server.message.PeerOutGoingHandshakeMessage;

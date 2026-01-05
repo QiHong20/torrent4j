@@ -1,9 +1,9 @@
 package com.torrent4j.utp.manager;
 
-import com.torrent4j.dht.model.PendingPeer;
 import com.torrent4j.enums.ConnectionMode;
 import com.torrent4j.enums.ConnectionRole;
 import com.torrent4j.manager.TaskManager;
+import com.torrent4j.model.PendingPeer;
 import com.torrent4j.server.message.UtpMessage;
 import com.torrent4j.utils.NetUtils;
 import com.torrent4j.utp.model.UtpConnection;

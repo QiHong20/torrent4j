@@ -1,7 +1,7 @@
 package com.torrent4j.utp.model;
 
-import com.torrent4j.dht.model.Peer;
 import com.torrent4j.manager.TaskManager;
+import com.torrent4j.model.Peer;
 import com.torrent4j.model.message.receive.TorrentReceiveMessage;
 import com.torrent4j.utils.ByteUtils;
 import io.netty.buffer.ByteBuf;

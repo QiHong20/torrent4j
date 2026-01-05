@@ -1,4 +1,4 @@
-package com.torrent4j.dht.model;
+package com.torrent4j.model;
 
 import com.torrent4j.enums.ConnectionMode;
 import com.torrent4j.enums.PeerMessageTypeEnum;
@@ -6,7 +6,6 @@ import com.torrent4j.manager.MetadataPieceManager;
 import com.torrent4j.manager.PieceManager;
 import com.torrent4j.manager.Task;
 import com.torrent4j.manager.event.*;
-import com.torrent4j.model.*;
 import com.torrent4j.model.message.receive.*;
 import com.torrent4j.model.message.send.*;
 import com.torrent4j.server.message.PeerMessage;

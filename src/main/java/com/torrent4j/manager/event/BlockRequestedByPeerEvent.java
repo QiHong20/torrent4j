@@ -1,6 +1,6 @@
 package com.torrent4j.manager.event;
 
-import com.torrent4j.dht.model.Peer;
+import com.torrent4j.model.Peer;
 import lombok.Getter;
 
 /**

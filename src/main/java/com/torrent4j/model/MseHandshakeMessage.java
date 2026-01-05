@@ -1,6 +1,5 @@
 package com.torrent4j.model;
 
-import com.torrent4j.dht.model.PendingPeer;
 import io.netty.buffer.ByteBuf;
 import lombok.Getter;
 
