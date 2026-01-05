@@ -314,12 +314,13 @@ public class Peer {
      */
     public void sendInitMessage() {
 
-        this.sendMetadataHandshakeMessage();
-
-        PieceManager pieceManager = this.getPieceManager();
+        if (!isConnecting()) {
+            return;
+        }
         if (!pieceManager.getVerified().get()) {
             return;
         }
+        this.sendMetadataHandshakeMessage();
         this.session.initHavePieces();
 
         //支持快速扩展

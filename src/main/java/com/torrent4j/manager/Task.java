@@ -122,7 +122,6 @@ public class Task {
         this.infoHash = this.metadataInfo.getInfoHashHex().toUpperCase();
         this.metadataPieceManager = new MetadataPieceManager(this, infoHash, new File(savePath, infoHash + ".torrent"));
         this.pieceManager = new PieceManager(this, infoHash, savePath);
-        this.pieceManager.init();
         this.taskManager = taskManager;
         this.taskPeersManager = new TaskPeersManager(this);
 
@@ -290,11 +289,13 @@ public class Task {
 
     public void start() {
         state = TaskState.RUNNING;
+        pieceManager.init();
         startFindPeer();
     }
 
     /**
-     * 停止每个 peer 连接（断开所有连接）
+     * 停止每个 peer 连接（断开所有连接）<br>
+     * TODO 同时resumeData
      */
     public void stop() {
         this.state = TaskState.STOP;

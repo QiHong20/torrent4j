@@ -1,5 +1,6 @@
 package com.torrent4j.model;
 
+import com.google.common.collect.Lists;
 import com.google.common.collect.Maps;
 import com.torrent4j.utils.BEncodeParser;
 import com.torrent4j.utils.ByteUtils;
@@ -11,8 +12,10 @@ import com.torrent4j.utils.bencode.StringBEncodeElement;
 import lombok.Getter;
 import lombok.Setter;
 
+import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
 
@@ -106,8 +109,13 @@ public class TorrentResumeData {
      * 从resumeData中获取数据 ，同时会将block数据从文件恢复
      */
     public static TorrentResumeData fromData(byte[] data) {
+
+        return fromData(new ByteArrayInputStream(data));
+    }
+
+    public static TorrentResumeData fromData(InputStream is) {
         TorrentResumeData resumeData = new TorrentResumeData();
-        DictBEncodeElement map = (DictBEncodeElement) BEncodeParser.decode(data);
+        DictBEncodeElement map = (DictBEncodeElement) BEncodeParser.decode(is);
         resumeData.infoHash = BEncodeParser.getBytes(map, "info_hash");
         //获取已完成的piece
         resumeData.completedPieces = BEncodeParser.getList(map, "completed_pieces").stream().map(v -> {
@@ -156,9 +164,11 @@ public class TorrentResumeData {
 
             Map<Integer, byte[]> blockDataMap = downloadingPieces.computeIfAbsent(pieceIndex, v -> Maps.newHashMap());
 
-            byte[] blockData = Arrays.copyOfRange(restBytes, index, index + blockLength);
+            if (restBytes != null) {
+                byte[] blockData = Arrays.copyOfRange(restBytes, index, index + blockLength);
+                blockDataMap.put(blockIndex, blockData);
+            }
 
-            blockDataMap.put(blockIndex, blockData);
             index += blockLength;
         }
         resumeData.downloadingPieces = downloadingPieces;
@@ -166,39 +176,39 @@ public class TorrentResumeData {
     }
 
 
-//    public static void main(String[] args) {
-//        TorrentResumeData resumeData = new TorrentResumeData();
-//        resumeData.infoHash = "1234567890123456789012345678901234567890".getBytes();
-//        resumeData.completedPieces = Lists.newArrayList(1, 2, 3, 4, 5, 6, 7, 8, 9, 10);
-//        resumeData.activePeers = Lists.newArrayList(new PeerInfo("192.168.1.1", 6881),
-//                new PeerInfo("240e:390:48ca:7a41:f74:788e:3cbf:f4c4", 6881),
-//                new PeerInfo("192.168.1.2", 6881));
-//        HashMap<Integer, Map<Integer, byte[]>> downloadingPieces1 = Maps.newHashMap();
-//        HashMap<Integer, byte[]> value = Maps.newHashMap();
-//        value.put(1, "1234567890123456789012345678901234567890".getBytes());
-//        value.put(2, "1234567890123456789012345678901234567890".getBytes());
-//        value.put(3, "1234567890123456789012345678901234567890".getBytes());
-//        downloadingPieces1.put(1, value);
-//
-//
-//        HashMap<Integer, byte[]> value2 = Maps.newHashMap();
-//        value2.put(1, "2222222".getBytes());
-//        value2.put(2, "3333333".getBytes());
-//        value2.put(3, "44444444".getBytes());
-//        downloadingPieces1.put(1, value2);
-//        resumeData.downloadingPieces = downloadingPieces1;
-//
-//        byte[] data = resumeData.toData();
-//        TorrentResumeData resumeData1 = TorrentResumeData.fromData(data);
-//        System.out.println(ByteUtils.bytes2HexString(resumeData1.getInfoHash()));
-//        System.out.println(resumeData1.getCompletedPieces());
-//        for (PeerInfo activePeer : resumeData1.getActivePeers()) {
-//            System.out.println(String.format("%s:%s",activePeer.getIp(),activePeer.getPort() ));
-//        }
-//        resumeData1.getDownloadingPieces().forEach((k, v) -> {
-//            v.forEach((k1, v1) -> {
-//                System.out.println(String.format("%s=>%s:%s=>%s", k,k1,v1.length,new String(v1)));
-//            });
-//        });
-//    }
+    public static void main(String[] args) {
+        TorrentResumeData resumeData = new TorrentResumeData();
+        resumeData.infoHash = "1234567890123456789012345678901234567890".getBytes();
+        resumeData.completedPieces = Lists.newArrayList(1, 2, 3, 4, 5, 6, 7, 8, 9, 10);
+        resumeData.activePeers = Lists.newArrayList(new PeerInfo("192.168.1.1", 6881),
+                new PeerInfo("240e:390:48ca:7a41:f74:788e:3cbf:f4c4", 6881),
+                new PeerInfo("192.168.1.2", 6881));
+        HashMap<Integer, Map<Integer, byte[]>> downloadingPieces1 = Maps.newHashMap();
+        HashMap<Integer, byte[]> value = Maps.newHashMap();
+        value.put(1, "1234567890123456789012345678901234567890".getBytes());
+        value.put(2, "1234567890123456789012345678901234567890".getBytes());
+        value.put(3, "1234567890123456789012345678901234567890".getBytes());
+        downloadingPieces1.put(1, value);
+
+
+        HashMap<Integer, byte[]> value2 = Maps.newHashMap();
+        value2.put(1, "2222222".getBytes());
+        value2.put(2, "3333333".getBytes());
+        value2.put(3, "44444444".getBytes());
+        downloadingPieces1.put(1, value2);
+        resumeData.downloadingPieces = downloadingPieces1;
+
+        byte[] data = resumeData.toData();
+        TorrentResumeData resumeData1 = TorrentResumeData.fromData(data);
+        System.out.println(ByteUtils.bytes2HexString(resumeData1.getInfoHash()));
+        System.out.println(resumeData1.getCompletedPieces());
+        for (PeerInfo activePeer : resumeData1.getActivePeers()) {
+            System.out.println(String.format("%s:%s", activePeer.getIp(), activePeer.getPort()));
+        }
+        resumeData1.getDownloadingPieces().forEach((k, v) -> {
+            v.forEach((k1, v1) -> {
+                System.out.println(String.format("%s=>%s:%s=>%s", k, k1, v1.length, new String(v1)));
+            });
+        });
+    }
 }

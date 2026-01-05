@@ -211,21 +211,20 @@ public class Piece {
     /**
      * 存储块数据
      *
-     * @param offset    偏移量
+     * @param blockIndex    blockIndex
      * @param blockData 块数据
      */
-    public synchronized void storeBlock(int offset, byte[] blockData) {
+    public synchronized void storeBlock(int blockIndex, byte[] blockData) {
         if (isComplete()) {
-//            log.error("piece：{}:{} 已经完成，异常重复下载：", this.getIndex(), offset / (16 * 1024));
+//            log.error("piece：{}:{} 已经完成，异常重复下载：", this.getIndex(), blockIndex);
             return;
         }
-//        System.arraycopy(blockData, 0, data, offset, blockData.length);
-        blockDataMap.put(offset / (16 * 1024), blockData);
+        blockDataMap.put(blockIndex, blockData);
 
         // 标记16KB块为已接收
-        receivedBlocks.set(offset / (16 * 1024));
+        receivedBlocks.set(blockIndex);
         // 移除已接收的块的请求记录
-        blockRequestedMap.remove(offset / (16 * 1024));
+        blockRequestedMap.remove(blockIndex);
 
     }
 

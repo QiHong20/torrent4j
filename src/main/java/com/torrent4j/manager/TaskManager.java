@@ -276,7 +276,7 @@ public class TaskManager {
         metadataInfo.setDefaultFilePriority(taskConfig.getDefaultFilePriority());
         metadataInfo.setFilePriorities(taskConfig.getFilePriorities());
 
-        //获取任务infoHash
+        //获取任务 infoHash
         Task task = new Task(this, metadataInfo, savePath);
         task.setTaskConfig(taskConfig);
 

@@ -11,7 +11,6 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.*;
 import java.util.concurrent.*;
-import java.util.concurrent.atomic.AtomicInteger;
 
 @Slf4j
 public class TorrentUtils {
@@ -268,10 +267,7 @@ public class TorrentUtils {
          * 请求的分片
          */
         private BitSet requestedPieces;
-        /**
-         * 已下载的分片数量
-         */
-        private AtomicInteger downloadedPieces;
+
 
     }
 
@@ -337,7 +333,6 @@ public class TorrentUtils {
             log.info("校验成功的piece有{}/{}个，downloaded：{}", haveDataPieceList.size(), metadataInfo.getPieceCount(), haveDataPieceList.size());
             FileVerifyResult result = new FileVerifyResult();
             BitSet havePieces = new BitSet(metadataInfo.getPieceCount());
-            result.setDownloadedPieces(new AtomicInteger(haveDataPieceList.size()));
             for (Integer i : haveDataPieceList) {
                 havePieces.set(i);
             }

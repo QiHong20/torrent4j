@@ -28,22 +28,29 @@ public class BEncodeParser {
     public static BEncodeElement decode(byte[] data) {
         try {
             ByteArrayInputStream input = new ByteArrayInputStream(data);
-            BEncodeElement decode = decode(input);
-            //剩余的字节添加至map
-            if (input.available() > 0) {
-                byte[] restBytes = new byte[input.available()];
-                input.read(restBytes);
-                decode.setRestBytes(restBytes);
-            }
-            return decode;
+
+            return decode(input);
         } catch (Exception e) {
             log.error("解析错误；hex:{}", ByteUtils.bytes2HexString(data));
             throw new RuntimeException(e);
         }
     }
 
-    private static BEncodeElement decode(InputStream input) throws IOException {
-        return decodeNext(input);
+    public static BEncodeElement decode(InputStream input) {
+        try {
+            BEncodeElement decode = decodeNext(input);
+            //剩余的字节添加至map
+            if (input.available() > 0) {
+                byte[] restBytes = new byte[input.available()];
+                input.read(restBytes);
+                decode.setRestBytes(restBytes);
+            }
+
+            return decode;
+        } catch (Exception e) {
+            log.error("解析错误", e);
+            throw new RuntimeException(e);
+        }
     }
 
     /**
