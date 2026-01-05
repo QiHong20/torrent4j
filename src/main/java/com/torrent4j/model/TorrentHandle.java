@@ -94,6 +94,10 @@ public class TorrentHandle {
         task.start();
     }
 
+    public void saveResumeData() {
+        task.saveResumeData();
+    }
+
     /**
      * 总节点数 （已连接+未连接）
      */

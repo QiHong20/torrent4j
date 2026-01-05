@@ -68,12 +68,12 @@ public class PeerMessageDecode {
             }
             //dropped ipv6
             if (pexMap.containsKey("dropped6")) {
-                byte[] addeds = BEncodeParser.getBytes(pexMap, "added6");
-                for (int i = 0; i <= addeds.length - 18; i += 18) {
-                    byte[] ipBytes = Arrays.copyOfRange(addeds, i, i + 16);
-                    byte[] portBytes = Arrays.copyOfRange(addeds, i + 16, i + 18);
-                    pexMessageItemList.add(new PexMessageItem(ipBytes, portBytes, true, (byte) 0));
-                }
+                byte[] dropped6 = BEncodeParser.getBytes(pexMap, "dropped6");
+//                for (int i = 0; i <= addeds.length - 18; i += 18) {
+//                    byte[] ipBytes = Arrays.copyOfRange(addeds, i, i + 16);
+//                    byte[] portBytes = Arrays.copyOfRange(addeds, i + 16, i + 18);
+//                    pexMessageItemList.add(new PexMessageItem(ipBytes, portBytes, true, (byte) 0));
+//                }
             }
 
         }

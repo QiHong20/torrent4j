@@ -107,10 +107,19 @@ public class Piece {
         this.blockDataMap = new ConcurrentHashMap<>(this.blockAmount);
     }
 
+    public void reInit() {
+        this.receivedBlocks.clear();
+        this.blockDataMap = new ConcurrentHashMap<>(this.blockAmount);
+    }
+
     public long blockCacheBytes() {
         return blockDataMap.values().stream()
                 .mapToInt(v -> v.length)
                 .sum();
+    }
+
+    public Map<Integer, byte[]> getBlockDataMap() {
+        return blockDataMap;
     }
 
     public void setIsDownloading() {

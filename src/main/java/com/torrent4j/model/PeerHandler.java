@@ -224,6 +224,9 @@ public class PeerHandler {
             log.error("还未检测完文件数据");
             return;
         }
+        if (blockData.length == 0) {
+            return;
+        }
 //        log.debug("收到peer:{}piece数据消息", peer.getIpPort());
 
         peer.onReceivedPieceBlock(pieceIndex, offset / (16 * 1024), blockData.length);

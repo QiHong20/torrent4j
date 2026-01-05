@@ -338,4 +338,8 @@ public class Task {
     }
 
 
+    public void saveResumeData() {
+
+        pieceManager.saveResumeData();
+    }
 }

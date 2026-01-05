@@ -4,13 +4,11 @@ import com.google.common.cache.CacheBuilder;
 import com.google.common.cache.CacheLoader;
 import com.google.common.cache.LoadingCache;
 import com.google.common.cache.Weigher;
+import com.google.common.collect.Maps;
 import com.torrent4j.enums.FilePriority;
 import com.torrent4j.enums.PiecePriority;
 import com.torrent4j.manager.event.*;
-import com.torrent4j.model.MetadataInfo;
-import com.torrent4j.model.Peer;
-import com.torrent4j.model.Piece;
-import com.torrent4j.model.TorrentFile;
+import com.torrent4j.model.*;
 import com.torrent4j.model.message.send.TorrentPieceMessage;
 import com.torrent4j.model.message.send.TorrentRequestMessage;
 import com.torrent4j.utils.ByteUtils;
@@ -19,6 +17,7 @@ import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
 
 import java.io.File;
+import java.nio.file.Files;
 import java.util.*;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -87,7 +86,7 @@ public class PieceManager {
     /**
      * 已完成的分片
      */
-    private final LinkedBlockingQueue<Piece> completedPieces = new LinkedBlockingQueue<>(100);
+    private final LinkedBlockingQueue<Piece> waitFlushPieces = new LinkedBlockingQueue<>(100);
     /**
      * 是否校验完成
      */
@@ -298,14 +297,15 @@ public class PieceManager {
                 if (!piece.verifyHash(getMetadataInfo().getPieceSha1(pieceIndex))) {
                     log.error("分片 {} 校验失败!", pieceIndex);
                     this.task.emitEvent(new PieceVerifyFailedEvent(task, pieceIndex));
+                    piece.reInit();
+                    requestedPieces.clear(pieceIndex);
                     return;
                 }
                 //上报总下载数量
                 this.task.emitEvent(new TorrentDownloadProgressEvent(task, this.downloadedLength.addAndGet(piece.getLength()), getMetadataInfo().getTotalLength()));
 
                 this.task.emitEvent(new PieceVerifiedEvent(task, pieceIndex));
-                //标记 piece完成
-                havePieces.set(pieceIndex);
+
                 //标记该 piece已经没有请求了
                 requestedPieces.clear(pieceIndex);
                 downloadedPieces.incrementAndGet();
@@ -314,7 +314,7 @@ public class PieceManager {
                         (downloadedPieces.get() * 100) / getMetadataInfo().getPieceCount());
                 piece.setIsDownloadDone();
                 try {
-                    completedPieces.put(piece);
+                    waitFlushPieces.put(piece);
 
                     this.checkPiecesFlush();
                 } catch (InterruptedException e) {
@@ -334,7 +334,7 @@ public class PieceManager {
         //大于16块或者最后十六块时，每块都直接写入
         if (!(
                 //完成数大于16
-                (completedPieces.size() >= 16)
+                (waitFlushPieces.size() >= 16)
                         //完成数等于总分片数
                         || (Objects.equals(havePieces.cardinality(), getMetadataInfo().getPieceCount()))
                         //或最后十六块
@@ -350,7 +350,7 @@ public class PieceManager {
 
         }
         List<Piece> _completedPieces = new ArrayList<>();
-        completedPieces.drainTo(_completedPieces, 100);
+        waitFlushPieces.drainTo(_completedPieces, 100);
         //将 piece批量写入
 
         files.stream()
@@ -365,6 +365,8 @@ public class PieceManager {
                         if (piece.writtenDone() && !piece.isStore()) {
                             //释放掉已经写入本地的piece
                             piece.setIsStore();
+                            //标记 piece完成
+                            havePieces.set(piece.getIndex());
                         }
                     }
 
@@ -706,5 +708,46 @@ public class PieceManager {
     public double getDownloadingPercent(int pieceIndex) {
         Piece piece = pieces.get(pieceIndex);
         return piece.getCompletedRate();
+    }
+
+    /**
+     * 保存断点数据
+     */
+    public void saveResumeData() {
+
+        fileOperationSingleThreadPool.submit(() -> {
+            TorrentResumeData torrentResumeData = new TorrentResumeData();
+            torrentResumeData.setInfoHash(getInfoHashBytes());
+
+            List<Integer> completedPieces = pieces.values().stream().filter(Piece::isStore).map(Piece::getIndex).toList();
+            torrentResumeData.setCompletedPieces(completedPieces);
+
+            Map<Integer, Map<Integer, byte[]>> downloadingPieces = Maps.newHashMap();
+
+
+            pieces.values().stream()
+                    .filter(Piece::isDownloading)
+                    .forEach(piece -> {
+                        HashMap<Integer, byte[]> value = Maps.newHashMap();
+                        Map<Integer, byte[]> blockDataMap = piece.getBlockDataMap();
+                        if (blockDataMap == null) {
+                            return;
+                        }
+                        value.putAll(blockDataMap);
+                        downloadingPieces.put(piece.getIndex(), value);
+                    });
+
+            torrentResumeData.setDownloadingPieces(downloadingPieces);
+            torrentResumeData.setActivePeers(task.getTaskPeersManager().getActivePeers().stream().map(PeerInfo::new).toList());
+
+            try {
+                File resumeDataFile = new File(savePath, task.getInfoHash() + ".resume");
+                Files.write(resumeDataFile.toPath(), torrentResumeData.toData());
+            } catch (Exception e) {
+                log.error("保存断点数据失败:", e);
+            }
+        });
+
+
     }
 }
