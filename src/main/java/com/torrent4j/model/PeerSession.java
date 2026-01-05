@@ -106,7 +106,12 @@ public class PeerSession {
     public AtomicBoolean isSendFastMessage = new AtomicBoolean(false);
     public AtomicBoolean isSendBitFieldMessage = new AtomicBoolean(false);
 
-    private long lastLifeTime = 0;
+    private long lastSendHeartBeatTime = 0;
+
+    /**
+     * 上一次的活动时间
+     */
+    private long lastActiveTime = System.currentTimeMillis();
 
     @Getter
     private final ConnectionMode connectionMode;
@@ -127,14 +132,13 @@ public class PeerSession {
         startTimer();
     }
 
+    public void updateActiveTime() {
+        this.lastActiveTime = System.currentTimeMillis();
+    }
+
     public void write(TorrentMessage data) {
         channel.write(new PeerMessage(peer, data, channel));
     }
-
-
-//public    void initUtpConnection(short connectionId) {
-//
-//    }
 
     /**
      * 是否上报过当前piece存在（上报给Piece对象
@@ -172,17 +176,25 @@ public class PeerSession {
 
 
                 if (!channel.isActive() || isClosed.get()) {
-                    log.debug("peer:{}连接已关闭", peer.getIp());
+                    log.debug("peer:{}连接已关闭", peer.getIpPort());
                     peer.closeConnection();
                     return;
                 }
+                //五分钟未响应，断开连接
+                if (System.currentTimeMillis() - lastActiveTime > 60 * 1000 * 5) {
+                    log.debug("peer:{}连接超时断开连接", peer.getIpPort());
+                    peer.closeConnection();
+                    return;
+                }
+
+
                 boolean isWrite = false;
 
-                if ((System.currentTimeMillis() - lastLifeTime) > 60 * 1000) {
-                    lastLifeTime = System.currentTimeMillis();
+                if ((System.currentTimeMillis() - lastSendHeartBeatTime) > 60 * 1000) {
+                    lastSendHeartBeatTime = System.currentTimeMillis();
 //                write(PeerMessageEncode.createKeepAliveMessage());
                     write(new TorrentKeepAliveMessage(peer));
-                    log.debug("发送 peer:{}:{}心跳", peer.getIp(), peer.getPort());
+                    log.debug("发送 peer:{}心跳", peer.getIpPort());
                     isWrite = true;
                 }
                 PieceManager pieceManager = peer.getPieceManager();
@@ -191,7 +203,7 @@ public class PeerSession {
                 // 随机发送一个 have 消息
                 Integer pieceIndex = pieceManager.getOneNotHavePieceIndex(peer);
                 if (pieceIndex != null) {
-                    log.debug("发送peer :{},have: {}", peer.getIp(), pieceIndex);
+                    log.debug("发送peer:{},have: {}", peer.getIpPort(), pieceIndex);
                     write(new TorrentHaveMessage(peer, pieceIndex));
                     isWrite = true;
                 }
@@ -288,5 +300,6 @@ public class PeerSession {
 
         this.isClosed.set(closed);
     }
+
 
 }

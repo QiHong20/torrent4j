@@ -105,7 +105,7 @@ public class UtpBtFrameMessageDispatcher {
                 cache.markReaderIndex();
                 if (length == 0) {
                     // Keep-alive消息，忽略
-                    peer.onHeartBeat();
+                    peer.getPeerHandler().updateActiveTime();
                     log.debug("收到peer:{} keep-alive消息", peer.getIpPort());
                     length = null;
                     continue;

@@ -299,4 +299,11 @@ public class PeerHandler {
     public void onMetadataRejectMessage(Integer pieceIndex) {
         log.debug("收到peer:{} MetadataReject消息", peer.getIp());
     }
+
+    /**
+     * 收到心跳包
+     */
+    public void updateActiveTime() {
+        getSession().updateActiveTime();
+    }
 }

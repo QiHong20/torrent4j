@@ -99,11 +99,7 @@ public class Peer {
     private final PeerHandler peerHandler;
 
 
-    /**
-     * 上一次交互的时间
-     */
-    @Getter
-    private long lifeTime;
+
 
     /**
      * 会话状态（每次重新连接会初始化该状态
@@ -644,6 +640,7 @@ public class Peer {
     public void onMessage(TorrentReceiveMessage torrentReceiveMessage) {
         try {
             PeerMessageTypeEnum messageTypeEnum = torrentReceiveMessage.getType();
+            peerHandler.updateActiveTime();
             switch (messageTypeEnum) {
                 case CHOKE -> peerHandler.onChokeMessage();
                 case UNCHOKE -> peerHandler.onUnchokeMessage();
@@ -761,13 +758,6 @@ public class Peer {
 
     }
 
-
-    /**
-     * 收到心跳包
-     */
-    public void onHeartBeat() {
-        this.lifeTime = System.currentTimeMillis();
-    }
 
     public void pause() {
         this.isPause.set(true);
