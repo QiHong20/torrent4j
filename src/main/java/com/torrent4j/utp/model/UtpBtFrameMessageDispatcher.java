@@ -2,6 +2,7 @@ package com.torrent4j.utp.model;
 
 import com.torrent4j.manager.TaskManager;
 import com.torrent4j.model.Peer;
+import com.torrent4j.model.message.receive.TorrentReceiveKeepAliveMessage;
 import com.torrent4j.model.message.receive.TorrentReceiveMessage;
 import com.torrent4j.utils.ByteUtils;
 import io.netty.buffer.ByteBuf;
@@ -105,9 +106,8 @@ public class UtpBtFrameMessageDispatcher {
                 cache.markReaderIndex();
                 if (length == 0) {
                     // Keep-alive消息，忽略
-                    peer.getPeerHandler().updateActiveTime();
-                    log.debug("收到peer:{} keep-alive消息", peer.getIpPort());
                     length = null;
+                    peer.onMessage(new TorrentReceiveKeepAliveMessage(peer));
                     continue;
                 }
                 if (length > 65536) {

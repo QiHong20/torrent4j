@@ -98,15 +98,14 @@ public class TorrentHandle {
      * 总节点数 （已连接+未连接）
      */
     public int numPeers() {
-        return task.getTaskPeersManager().getPeerMap().size();
+        return task.getTaskPeersManager().getPeers().size();
     }
 
     /**
      * 当前已连接的正在做种（下载进度100%)的 peer
      */
     public int numSeeds() {
-        return Math.toIntExact(task.getTaskPeersManager().getPeerMap()
-                .values()
+        return Math.toIntExact(task.getTaskPeersManager().getPeers()
                 .stream()
                 .filter(Peer::isConnecting)
                 .filter(Peer::isSeed)
@@ -126,7 +125,7 @@ public class TorrentHandle {
      * 已连接的peer
      */
     public int numConnections() {
-        return Math.toIntExact(task.getTaskPeersManager().getPeerMap().values().stream().filter(Peer::isConnecting).count());
+        return Math.toIntExact(task.getTaskPeersManager().getPeers().stream().filter(Peer::isConnecting).count());
     }
 
     public int numPieces() {

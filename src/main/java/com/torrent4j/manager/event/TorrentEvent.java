@@ -1,6 +1,7 @@
 package com.torrent4j.manager.event;
 
 import com.torrent4j.manager.Task;
+import com.torrent4j.model.PeerInfo;
 import com.torrent4j.model.TorrentHandle;
 
 import java.util.List;
@@ -44,5 +45,18 @@ public abstract class TorrentEvent extends Event {
     public List<Integer> downloadDonePieces() {
         return task.getPieceManager().getDownloadDonePieces();
 
+    }
+
+    public Integer totalPieceCount() {
+
+        try {
+            return task.getPieceManager().getMetadataInfo().getPieceCount();
+        } catch (Exception e) {
+            return -1;
+        }
+    }
+
+    public List<PeerInfo> getPeers() {
+        return task.getTaskPeersManager().getActivePeers().stream().map(PeerInfo::new).toList();
     }
 }

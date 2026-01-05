@@ -192,7 +192,6 @@ public class PeerSession {
 
                 if ((System.currentTimeMillis() - lastSendHeartBeatTime) > 60 * 1000) {
                     lastSendHeartBeatTime = System.currentTimeMillis();
-//                write(PeerMessageEncode.createKeepAliveMessage());
                     write(new TorrentKeepAliveMessage(peer));
                     log.debug("发送 peer:{}心跳", peer.getIpPort());
                     isWrite = true;

@@ -2,8 +2,8 @@ package com.torrent4j.netty.handler.tcp;
 
 import com.torrent4j.model.Peer;
 import com.torrent4j.model.PeerSessionManager;
+import com.torrent4j.model.message.receive.TorrentReceiveKeepAliveMessage;
 import com.torrent4j.model.message.receive.TorrentReceiveMessage;
-import com.torrent4j.model.message.send.TorrentKeepAliveMessage;
 import com.torrent4j.utils.ByteUtils;
 import io.netty.buffer.ByteBuf;
 import io.netty.channel.ChannelHandlerContext;
@@ -36,10 +36,8 @@ public class TcpPeerMessageFrontHandler extends ByteToMessageDecoder {
             in.markReaderIndex();
             if (length == 0) {
                 // Keep-alive消息，忽略
-                PeerSessionManager.getPeer(ctx.channel()).onHeartBeat();
-                log.debug("收到peer:{} 心跳消息", PeerSessionManager.getPeer(ctx.channel()).getIpPort());
+                peer.onMessage(new TorrentReceiveKeepAliveMessage(peer));
 
-                out.add(new TorrentKeepAliveMessage(peer));
                 length = null;
                 continue;
             } else if (length < 0) {

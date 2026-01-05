@@ -642,6 +642,8 @@ public class Peer {
             PeerMessageTypeEnum messageTypeEnum = torrentReceiveMessage.getType();
             peerHandler.updateActiveTime();
             switch (messageTypeEnum) {
+                case KEEP_ALIVE -> {
+                }
                 case CHOKE -> peerHandler.onChokeMessage();
                 case UNCHOKE -> peerHandler.onUnchokeMessage();
                 case INTERESTED -> peerHandler.onInterestedMessage();

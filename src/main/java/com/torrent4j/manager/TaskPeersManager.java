@@ -10,6 +10,7 @@ import io.netty.channel.ChannelFuture;
 import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
 
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
@@ -26,7 +27,6 @@ public class TaskPeersManager {
     /**
      * ip:port => peer
      */
-    @Getter
     private final Map<String, Peer> peerMap = new ConcurrentHashMap<>();
 
     protected TaskPeersManager(Task task) {
@@ -152,5 +152,15 @@ public class TaskPeersManager {
 
     public Peer getPeer(String ip, int port) {
         return peerMap.get(peerMapKey(ip, port));
+    }
+
+    public List<Peer> getActivePeers() {
+        return peerMap.values().stream()
+                .filter(Peer::isConnecting)
+                .toList();
+    }
+
+    public List<Peer> getPeers() {
+        return peerMap.values().stream().toList();
     }
 }
