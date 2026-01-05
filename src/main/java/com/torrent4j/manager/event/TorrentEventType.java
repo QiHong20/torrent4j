@@ -13,6 +13,8 @@ public enum TorrentEventType {
     TORRENT_CHECKED,        // 文件校验完成
     TORRENT_ERROR,          // 任务级错误（如元数据解析失败）
 
+    TORRENT_SAVE_RESUME_DATA,//  保存任务保存数据
+
 
     FILE_COMPLETED,          //一个文件下载完成
 
