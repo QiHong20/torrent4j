@@ -437,15 +437,14 @@ public class PieceManager {
     }
 
 
-    public void onBlockReceived(Peer peer, int pieceIndex, int offset, byte[] data) {
+    public void onBlockReceived(Peer peer, int pieceIndex, int blockIndex, byte[] data) {
         // 这里实现分片数据组装和验证
 
         Piece piece = pieces.get(pieceIndex);
 
         synchronized (piece) {
-            int blockIndex = offset / (16 * 1024);
-            log.debug("收到{}的分片数据 {}:{}  大小: {},第{}/{}块,{}%", peer.getIpPort(), pieceIndex, offset / (16 * 1024), data.length, blockIndex, getMetadataInfo().getPieceLength() / (16 * 1024) - 1, piece.getCompletedRate() * 100);
-            piece.storeBlock(offset / (16 * 1024), data);
+            log.debug("收到{}的分片数据 {}:{}  大小: {},第{}/{}块,{}%", peer.getIpPort(), pieceIndex, blockIndex, data.length, blockIndex, getMetadataInfo().getPieceLength() / (16 * 1024) - 1, piece.getCompletedRate() * 100);
+            piece.storeBlock(blockIndex, data);
             this.onResponsePeerBlock(peer, pieceIndex, blockIndex);
             if (!this.checkInvalidPeer().isEmpty()) {
                 log.error("异常情况");
@@ -461,8 +460,6 @@ public class PieceManager {
 
     /**
      * 检测是否有正在请求的block的peer已经断线了，（用于检测逃逸的block
-     *
-     * @return
      */
     private List<String> checkInvalidPeer() {
         List<String> blockIndexArr = new ArrayList<>();

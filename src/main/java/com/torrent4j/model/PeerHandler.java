@@ -230,7 +230,7 @@ public class PeerHandler {
 //        log.debug("收到peer:{}piece数据消息", peer.getIpPort());
 
         peer.onReceivedPieceBlock(pieceIndex, offset / (16 * 1024), blockData.length);
-        peer.getPieceManager().onBlockReceived(peer, pieceIndex, offset, blockData);
+        peer.getPieceManager().onBlockReceived(peer, pieceIndex, offset / (16 * 1024), blockData);
         this.peer.getUploaded().addAndGet(blockData.length);
         peer.requestMorePiece();
     }
