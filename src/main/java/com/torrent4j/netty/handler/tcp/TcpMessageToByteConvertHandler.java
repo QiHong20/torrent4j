@@ -29,7 +29,8 @@ public class TcpMessageToByteConvertHandler extends ChannelDuplexHandler {
                     NettyUtils.closeChannel(ctx.channel());
                 } else {
                     ByteBuf message = torrentMessage.toMessage();
-//                    log.debug("发送{}消息:{}", torrentMessage.getType().getChineseDesc(), ByteUtils.bytes2HexString(ByteUtils.copyByteBuf2Bytes(message)));
+
+                    log.debug("发送至{}，{}消息", peerMessage.getPeer().getIpPort(), torrentMessage.getChineseDesc());
                     super.write(ctx, message, promise);
                 }
 

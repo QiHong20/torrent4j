@@ -52,6 +52,11 @@ public class TorrentRequestMessage extends TorrentMessage {
 
 
     @Override
+    public String getChineseDesc() {
+        return String.format("%s,分片[%d:%d]", type.getChineseDesc(), pieceIndex, blockIndex);
+    }
+
+    @Override
     public ByteBuf toMessage() {
 
         // 校验 Piece 索引是否超出范围

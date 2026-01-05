@@ -37,13 +37,13 @@ public class TcpPeerMessageFrontHandler extends ByteToMessageDecoder {
             if (length == 0) {
                 // Keep-alive消息，忽略
                 PeerSessionManager.getPeer(ctx.channel()).onHeartBeat();
-                log.debug("收到peer:{} keep-alive消息", PeerSessionManager.getPeer(ctx.channel()).getIp());
+                log.debug("收到peer:{} 心跳消息", PeerSessionManager.getPeer(ctx.channel()).getIpPort());
 
                 out.add(new TorrentKeepAliveMessage(peer));
                 length = null;
                 continue;
             } else if (length < 0) {
-                log.error("peer:{}:{}异常情况，长度小于0", peer.getIp(), peer.getPort());
+                log.error("peer:{}:{}异常情况，长度小于0", peer.getIpPort(), peer.getPort());
             }
 
             if (in.readableBytes() < length) {

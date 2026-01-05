@@ -7,7 +7,6 @@ import com.torrent4j.enums.MseHandshakeState;
 import com.torrent4j.enums.ServerEncryptionMode;
 import com.torrent4j.exception.MseVCVerifyException;
 import com.torrent4j.manager.event.Event;
-import com.torrent4j.manager.event.PeerHandshakeSuccessEvent;
 import com.torrent4j.manager.event.TaskManagerListener;
 import com.torrent4j.manager.event.TorrentAddEvent;
 import com.torrent4j.model.*;
@@ -595,7 +594,6 @@ public class TaskManager {
             //收到握手后初始化会话
             PeerSessionManager.initSession(channel, peer, pendingPeer);
         }
-        task.emitEvent(new PeerHandshakeSuccessEvent(peer, task));
         peer.onHandshakeDone(decode);
 
         return peer;

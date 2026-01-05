@@ -356,7 +356,6 @@ public class Peer {
         }
         // 对方有没有的数据则发送 interested
         if (!this.session.mySessionInfo.getIsInterested() && isInterested()) {
-            log.debug("发送 peer :{} interested message", getIp());
             write(new TorrentInterestedMessage(this));
             this.session.mySessionInfo.setIsInterested(true);
         }

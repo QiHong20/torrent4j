@@ -18,6 +18,10 @@ public abstract class TorrentMessage {
     @Getter
     protected final Peer peer;
 
+    public String getChineseDesc() {
+        return type.getChineseDesc();
+    }
+
 
     protected byte[] encrypt(byte[] data) {
         if (peer.getPeerMessageEncryption() == null) {
