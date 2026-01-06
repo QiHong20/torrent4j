@@ -261,6 +261,10 @@ public class PieceManager {
                 currentStart = currentEnd;
             }
 
+            pieces.values().stream().filter(Piece::isStore).forEach(piece -> {
+                downloadedLength.addAndGet(piece.getLength());
+            });
+
             //校验完成
             this.verified.set(true);
             this.task.emitEvent(new TorrentCheckedEvent(this.task));
