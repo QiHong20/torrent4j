@@ -166,6 +166,8 @@ public class PieceManager {
                 torrentResumeData.getCompletedPieces().forEach(v -> this.havePieces.set(v));
                 this.downloadedPieces = new AtomicInteger(this.havePieces.cardinality());
 
+                this.downloadedLength.set(torrentResumeData.getTotalDownload());
+                this.uploadedLength.set(torrentResumeData.getTotalUpload());
                 long currentStart = 0;
                 //初始化所有piece
                 for (int pieceIndex = 0; pieceIndex < metadataInfo.getPieceCount(); pieceIndex++) {
@@ -227,12 +229,10 @@ public class PieceManager {
         //已有的piece 修改状态
         if (havePieces.get(i)) {
             piece.setIsStore();
-            this.downloadedLength.addAndGet(piece.getLength());
         }
         //不下载的 piece 则直接设置已存储及已下载
         if (piece.getPriority() == PiecePriority.IGNORE) {
             piece.setIsStore();
-            this.downloadedLength.addAndGet(piece.getLength());
             havePieces.set(piece.getIndex());
         }
         return piece;
@@ -362,8 +362,6 @@ public class PieceManager {
                     requestedPieces.clear(pieceIndex);
                     return;
                 }
-                //上报总下载数量
-                this.task.emitEvent(new TorrentDownloadProgressEvent(task, this.downloadedLength.addAndGet(piece.getLength()), getMetadataInfo().getTotalLength()));
 
                 this.task.emitEvent(new PieceVerifiedEvent(task, pieceIndex));
 
@@ -444,6 +442,8 @@ public class PieceManager {
         // 这里实现分片数据组装和验证
 
         Piece piece = pieces.get(pieceIndex);
+        //上报总下载数量
+        this.task.emitEvent(new TorrentDownloadProgressEvent(task, this.downloadedLength.addAndGet(data.length), getMetadataInfo().getTotalLength()));
 
         synchronized (piece) {
             log.debug("收到{}的分片数据 {}:{}  大小: {},第{}/{}块,{}%", peer.getIpPort(), pieceIndex, blockIndex, data.length, blockIndex, getMetadataInfo().getPieceLength() / (16 * 1024) - 1, piece.getCompletedRate() * 100);
@@ -710,16 +710,15 @@ public class PieceManager {
                 return;
             }
             try {
-                //检查waitflush队列是否有
-
                 byte[] bytes = pieceCache.get(pieceIndex);
                 byte[] blockData = Arrays.copyOfRange(bytes, blockOffset, blockOffset + blockLength);
 
                 log.debug("发送分片块至peer:{}: pieceIndex: {}, blockIndex: {}, blockLength: {}", peer.getIpPort(), pieceIndex, blockOffset / (16 * 1024), blockLength);
                 //TODO 统一发送
-//                peer.writeAndFlush(PeerMessageEncode.createPieceMessage(pieceIndex, blockOffset, blockData));
                 peer.writeAndFlush(new TorrentPieceMessage(peer, pieceIndex, blockOffset, blockData));
                 peer.getDownloaded().addAndGet(blockData.length);
+                this.uploadedLength.addAndGet(blockLength);
+
                 getTask().emitUploadData(blockLength);
 
             } catch (Exception e) {
