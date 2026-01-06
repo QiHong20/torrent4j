@@ -98,7 +98,7 @@ public class TaskManager {
 
     // 固定大小多线程池（核心线程=最大线程=EVENT_THREAD_COUNT，队列容量1000）
     private static final ExecutorService eventExecutor = Executors.newFixedThreadPool(
-            4,
+            1,
             r -> {
                 Thread thread = new Thread(r);
                 thread.setName("taskmanager-event-dispatcher-" + thread.getId());
@@ -493,7 +493,7 @@ public class TaskManager {
                     buf.readBytes(handshakeByte);
                     if (TorrentUtils.isPlainHandshake(handshakeByte)) {
                         //异常情况明文，此时直接将pendingpeer的加密器置空（明文模式
-                        log.error("异常情况,明文,peerId:{}", new String(Arrays.copyOfRange(handshakeByte, 48, 68)));
+                        log.debug("异常情况,明文,peerId:{}", new String(Arrays.copyOfRange(handshakeByte, 48, 68)));
                         pendingPeer.setPeerMessageEncryption(null);
                         return onHandshakeMessage(channel, ip, port, Unpooled.wrappedBuffer(handshakeByte));
                     } else {

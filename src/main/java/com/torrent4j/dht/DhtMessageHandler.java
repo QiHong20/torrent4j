@@ -98,7 +98,7 @@ public class DhtMessageHandler extends SimpleChannelInboundHandler<DhtReceivedMe
             //get_peers
             if (response.containsKey("values")) {
                 //收到get_peers
-//                log.info("[DHT]收到get_peers: {}", response.get("values"));
+//                log.debug("[DHT]收到get_peers: {}", response.get("values"));
                 this.onGetPeersResponse(message, response);
             }
 
@@ -109,7 +109,7 @@ public class DhtMessageHandler extends SimpleChannelInboundHandler<DhtReceivedMe
             }
             if (response.containsKey("nodes6")) {
                 //收到nodes6
-                log.info("[DHT]收到nodes6: {}", new String(response.get("nodes6").getData(), StandardCharsets.US_ASCII));
+                log.debug("[DHT]收到nodes6: {}", new String(response.get("nodes6").getData(), StandardCharsets.US_ASCII));
                 this.onFindNodes6Response(response);
             }
             //没有任何有效数据则是pong

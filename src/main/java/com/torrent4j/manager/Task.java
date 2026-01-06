@@ -3,10 +3,7 @@ package com.torrent4j.manager;
 import com.torrent4j.enums.ConnectionMode;
 import com.torrent4j.enums.PiecePriority;
 import com.torrent4j.enums.TaskState;
-import com.torrent4j.manager.event.TorrentDownloadSpeedEvent;
-import com.torrent4j.manager.event.TorrentEvent;
-import com.torrent4j.manager.event.TorrentPausedEvent;
-import com.torrent4j.manager.event.TorrentUploadSpeedEvent;
+import com.torrent4j.manager.event.*;
 import com.torrent4j.model.MetadataInfo;
 import com.torrent4j.model.Peer;
 import com.torrent4j.model.PendingPeer;
@@ -230,7 +227,7 @@ public class Task {
      * 获取当前下载进度
      */
     public Double getDownloadPercent() {
-        return (double) (this.pieceManager.getDownloadedLength().get() / this.metadataInfo.getTotalLength());
+        return ((double) this.pieceManager.getDownloadedLength().get() / this.metadataInfo.getTotalLength());
     }
 
     /**
@@ -277,6 +274,7 @@ public class Task {
 
     public void start() {
         state = TaskState.RUNNING;
+        this.emitEvent(new TorrentStartEvent(this));
         pieceManager.init();
         startFindPeer();
         //发送lsd消息 https://www.bittorrent.org/beps/bep_0014.html

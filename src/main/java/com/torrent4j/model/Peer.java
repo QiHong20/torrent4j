@@ -126,6 +126,9 @@ public class Peer {
 
 
     private Peer(byte[] fileNodeId, byte[] ipBytes, byte[] portBytes) {
+        if (fileNodeId == null) {
+            throw new RuntimeException("infoHash not be null");
+        }
         this.fileNodeId = fileNodeId;
         this.ipBytes = ipBytes;
         this.portBytes = portBytes;
@@ -560,15 +563,15 @@ public class Peer {
 
     public void writeAndFlush(TorrentMessage torrentMessage) {
         if (session == null) {
-            log.error("session is null");
+            log.debug("session is null");
             return;
         }
         if (session.getChannel() == null) {
-            log.error("channel is null");
+            log.debug("channel is null");
             return;
         }
         if (!session.getChannel().isActive()) {
-            log.error("channel is not active");
+            log.debug("channel is not active");
             return;
         }
         session.getChannel().writeAndFlush(new PeerMessage(this, torrentMessage, session.getChannel()));
@@ -589,6 +592,9 @@ public class Peer {
      */
     public boolean isSeed() {
         if (session == null) {
+            return false;
+        }
+        if (getSession().havePieces == null) {
             return false;
         }
         return haveAll() || getSession().havePieces.cardinality() >= getPieceManager().getMetadataInfo().getPieceCount();

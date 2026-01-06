@@ -2,9 +2,9 @@ package com.torrent4j.manager.event;
 
 import com.torrent4j.manager.Task;
 
-public class TorrentStartedEvent extends TorrentEvent {
+public class TorrentStartEvent extends TorrentEvent {
 
-    public TorrentStartedEvent(Task task) {
+    public TorrentStartEvent(Task task) {
         super(task);
     }
 
