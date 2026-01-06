@@ -131,7 +131,6 @@ public class Piece {
     public void setIsDownloadDone() {
         isDownloading.set(false);
         this.downloadDoneTime.set(System.currentTimeMillis());
-//        this.data = new byte[length];
     }
 
     public boolean isDownloading() {

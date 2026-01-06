@@ -45,6 +45,7 @@ public class TaskPeersManager {
                 .forEach(consumer);
     }
 
+
     private TaskManager getTaskManager() {
         return task.getTaskManager();
     }
