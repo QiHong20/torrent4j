@@ -2,6 +2,7 @@ package com.torrent4j.manager;
 
 import com.torrent4j.model.Peer;
 import com.torrent4j.model.PendingPeer;
+import com.torrent4j.model.message.send.TorrentHaveMessage;
 import com.torrent4j.server.TcpServer;
 import com.torrent4j.server.UdpServer;
 import com.torrent4j.utils.NetUtils;
@@ -163,5 +164,14 @@ public class TaskPeersManager {
 
     public List<Peer> getPeers() {
         return peerMap.values().stream().toList();
+    }
+
+    public void newHave(int pieceIndex) {
+        //广播通知其他peer
+        batchOperation(peer -> {
+            if (!peer.havePiece(pieceIndex)) {
+                peer.writeAndFlush(new TorrentHaveMessage(peer, pieceIndex));
+            }
+        });
     }
 }

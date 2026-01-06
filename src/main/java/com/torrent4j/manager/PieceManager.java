@@ -10,7 +10,6 @@ import com.torrent4j.enums.FilePriority;
 import com.torrent4j.enums.PiecePriority;
 import com.torrent4j.manager.event.*;
 import com.torrent4j.model.*;
-import com.torrent4j.model.message.send.TorrentHaveMessage;
 import com.torrent4j.model.message.send.TorrentPieceMessage;
 import com.torrent4j.model.message.send.TorrentRequestMessage;
 import com.torrent4j.utils.ByteUtils;
@@ -373,12 +372,7 @@ public class PieceManager {
                 downloadedPieces.incrementAndGet();
                 log.debug("分片 {}/{} 下载完成! ({}%%)\n", pieceIndex, getMetadataInfo().getPieceCount(), (downloadedPieces.get() * 100) / getMetadataInfo().getPieceCount());
                 piece.setIsDownloadDone();
-                //广播通知其他peer
-                this.task.getTaskPeersManager().batchOperation(peer -> {
-                    if (!peer.havePiece(pieceIndex)) {
-                        peer.writeAndFlush(new TorrentHaveMessage(peer, pieceIndex));
-                    }
-                });
+
                 try {
                     waitFlushPieces.put(piece);
                     this.checkPiecesFlush();
@@ -432,6 +426,8 @@ public class PieceManager {
                             piece.setIsStore();
                             //标记 piece完成
                             havePieces.set(piece.getIndex());
+                            this.task.getTaskPeersManager().newHave(piece.getIndex());
+
                         }
                     }
 
@@ -714,6 +710,8 @@ public class PieceManager {
                 return;
             }
             try {
+                //检查waitflush队列是否有
+
                 byte[] bytes = pieceCache.get(pieceIndex);
                 byte[] blockData = Arrays.copyOfRange(bytes, blockOffset, blockOffset + blockLength);
 
