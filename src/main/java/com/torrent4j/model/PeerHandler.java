@@ -92,16 +92,17 @@ public class PeerHandler {
 //                log.debug("peer utMetadata={},utPex={}", peer.getMetadataExtendInfo().getUtMetadata(), peer.getMetadataExtendInfo().getUtPex());
             }
             peer.metadataHandShakeReceived();
-            this.checkMetadataInfoAndSetStatus();
         }
         if (!peer.isMetadataHandShakeDone()) {
             if (peer.isSupportMetadataExtension()) {
                 // 发送 metadata 扩展信息
 //                this.writeAndFlush(PeerMessageEncode.createMetadataHandshakeMessage(peer));
                 this.writeAndFlush(new TorrentMetadataHandshakeMessage(peer));
+                peer.metadataHandShakeSent();
             }
             this.peer.emitEvent(new PeerMetadataHandshakeSuccessEvent(peer, peer.getTask()));
         }
+        this.checkMetadataInfoAndSetStatus();
     }
 
 
