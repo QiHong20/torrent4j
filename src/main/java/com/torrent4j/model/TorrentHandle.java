@@ -7,6 +7,8 @@ import com.torrent4j.utils.ByteUtils;
 import com.torrent4j.utils.NetUtils;
 import lombok.Setter;
 
+import java.util.List;
+
 public class TorrentHandle {
     @Setter
     private final Task task;
@@ -158,5 +160,15 @@ public class TorrentHandle {
         return task.getUploadSpeed();
     }
 
+    public List<FileProgress> fileProgress() {
 
+        return task.getMetadataInfo().getFiles().stream().map(v -> {
+            long beginOfTorrent = v.getBeginOfTorrent();
+            long endOfTorrent = v.getEndOfTorrent();
+            Long downloadBytes = task.getPieceManager().getDownloadBytes(beginOfTorrent, endOfTorrent);
+            return new FileProgress(v.getIndex(), v.getLength(), downloadBytes);
+        }).toList();
+
+
+    }
 }

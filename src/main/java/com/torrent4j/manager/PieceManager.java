@@ -815,4 +815,39 @@ public class PieceManager {
 
 
     }
+
+    /**
+     *
+     * 返回完成字节数
+     *
+     * @param beginOfTorrent 开始index
+     * @param endOfTorrent   结束index
+     */
+    public Long getDownloadBytes(long beginOfTorrent, long endOfTorrent) {
+        MetadataInfo metadataInfo = getMetadataInfo();
+        if (metadataInfo == null) {
+            return 0L;
+        }
+        return pieces.values().stream()
+                .filter(Piece::isComplete)
+                .filter(v -> {
+                    long pieceStart = (long) v.getIndex() * metadataInfo.getPieceLength();
+                    long pieceEnd = pieceStart + metadataInfo.getPieceLength();
+                    return (pieceStart >= beginOfTorrent && pieceStart <= endOfTorrent) || (pieceEnd >= beginOfTorrent && pieceEnd <= endOfTorrent);
+                })
+                .mapToLong(v -> {
+                    long pieceStart = (long) v.getIndex() * metadataInfo.getPieceLength();
+                    long pieceEnd = pieceStart + metadataInfo.getPieceLength();
+                    if ((pieceStart >= beginOfTorrent && pieceStart <= endOfTorrent) && (pieceEnd >= beginOfTorrent && pieceEnd <= endOfTorrent)) {
+                        return v.getLength();
+                    } else if (pieceStart >= beginOfTorrent && pieceStart <= endOfTorrent) {
+                        return pieceEnd - beginOfTorrent;
+                    } else if (pieceEnd >= beginOfTorrent && pieceEnd <= endOfTorrent) {
+                        return endOfTorrent - pieceStart;
+                    } else {
+                        return 0;
+                    }
+                })
+                .sum();
+    }
 }
