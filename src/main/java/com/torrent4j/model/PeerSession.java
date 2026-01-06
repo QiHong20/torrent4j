@@ -301,4 +301,8 @@ public class PeerSession {
     }
 
 
+    public double getProgress() {
+        return havePieces.cardinality() * 1.0d / peer.getPieceManager().getMetadataInfo().getPieceCount();
+
+    }
 }

@@ -160,6 +160,9 @@ public class TorrentHandle {
         return task.getUploadSpeed();
     }
 
+    public List<PeerInfo> getPeers() {
+        return task.getTaskPeersManager().getActivePeers().stream().map(PeerInfo::new).toList();
+    }
     public List<FileProgress> fileProgress() {
 
         return task.getMetadataInfo().getFiles().stream().map(v -> {

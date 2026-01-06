@@ -564,6 +564,7 @@ public class TaskManager {
             NettyUtils.closeChannel(channel);
             throw new RuntimeException("未找到任务");
         }
+        pendingPeer.setFileNodeId(decode.getInfoHashBytes());
         this.finishedPendingPeer(pendingPeer);
 
         Peer peer;

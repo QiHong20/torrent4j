@@ -45,12 +45,12 @@ public class Peer {
     private final byte[] portBytes;
 
     /**
-     * 已下载的字节数 对面下载的，也就是我这边上传给他的
+     * 已下载的字节数 从对面下载的
      */
     @Getter
     private final AtomicLong downloaded = new AtomicLong(0);
     /**
-     * 上传的字节数  对面上传的，也就是我这边下载的
+     * 上传的字节数  上传给对面的
      */
     @Getter
     private final AtomicLong uploaded = new AtomicLong(0);
@@ -860,4 +860,10 @@ public class Peer {
         return System.currentTimeMillis() >= nextAllowTime;
     }
 
+    public double getProgress() {
+        if (session == null) {
+            return 0.0d;
+        }
+        return getSession().getProgress();
+    }
 }
