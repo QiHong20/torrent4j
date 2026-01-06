@@ -297,7 +297,6 @@ public class Peer {
             return;
         }
         // 发送metadata扩展信息
-//        write(PeerMessageEncode.createMetadataHandshakeMessage(this));
         write(new TorrentMetadataHandshakeMessage(this));
         metadataHandShakeSent();
     }
@@ -317,10 +316,10 @@ public class Peer {
         if (!isConnecting()) {
             return;
         }
+        this.sendMetadataHandshakeMessage();
         if (!pieceManager.getVerified().get()) {
             return;
         }
-        this.sendMetadataHandshakeMessage();
         this.session.initHavePieces();
 
         //支持快速扩展
@@ -611,7 +610,7 @@ public class Peer {
         session.getChannel().flush();
     }
 
-    public void write(TorrentMessage byteBuf) {
+    public void write(TorrentMessage torrentMessage) {
         if (session == null) {
             log.error("session is null");
             return;
@@ -624,7 +623,7 @@ public class Peer {
             log.error("channel is not active");
             return;
         }
-        session.getChannel().write(new PeerMessage(this, byteBuf, session.getChannel()));
+        session.getChannel().write(new PeerMessage(this, torrentMessage, session.getChannel()));
     }
 
     /**

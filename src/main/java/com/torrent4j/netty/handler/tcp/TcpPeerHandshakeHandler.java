@@ -39,33 +39,25 @@ public class TcpPeerHandshakeHandler extends ByteToMessageDecoder {
         }
 
 
-//        while (in.readableBytes() >= 68) {
-            //通过任务管理器来接收握手消息并初始化peer对象
-//            tcpServer.getTaskManager().onHandshakeMessage(ctx.channel(), NetUtils.getIp(ctx), NetUtils.getPort(ctx), buf);
-            Peer peer = tcpServer.getTaskManager().onFrontMessage(ctx.channel(), NetUtils.getIp(ctx), NetUtils.getPort(ctx), in);
-            //torrent 握手完成
-            if (peer != null) {
-                this.toMessageHandler(ctx, peer, in);
-                ctx.writeAndFlush(new TorrentHandshakeMessage(peer, peer.getTask().getTaskManager().getDhtManager().getNodeId()));
-            }
-//            break;
-//        }
+        //通过任务管理器来接收握手消息并初始化peer对象
+        Peer peer = tcpServer.getTaskManager().onFrontMessage(ctx.channel(), NetUtils.getIp(ctx), NetUtils.getPort(ctx), in);
+        //torrent 握手完成
+        if (peer != null) {
+            this.toMessageHandler(ctx, peer, in);
+            ctx.writeAndFlush(new TorrentHandshakeMessage(peer, peer.getTask().getTaskManager().getDhtManager().getNodeId()));
+        }
     }
-
 
 
     private void toMessageHandler(ChannelHandlerContext ctx, Peer peer, ByteBuf buf) {
 
-        ctx.pipeline().addLast(
-                new TcpPeerMessageFrontHandler()
-        );
+        ctx.pipeline().addLast(new TcpPeerMessageFrontHandler());
 
         buf.retain();
         ctx.fireChannelRead(buf);
         // 握手完成后，移除自己从pipeline
         ctx.pipeline().remove(this);
     }
-
 
 
 }

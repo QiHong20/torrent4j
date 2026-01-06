@@ -137,12 +137,12 @@ public class UdpMessageDuplexHandler extends ChannelDuplexHandler {
 
                     ByteBuf message = torrentMessage.toMessage();
                     if (torrentMessage instanceof TorrentPieceMessage torrentPieceMessage) {
-//                        log.debug("发送{}，{}消息:{}", torrentMessage.getPeer().getIpPort(), torrentMessage.getType().getChineseDesc(), torrentPieceMessage.getPieceIndex());
+                        log.debug("发送{}，{}消息:{}", torrentMessage.getPeer().getIpPort(), torrentMessage.getChineseDesc(), torrentPieceMessage.getPieceIndex());
                     } else if (torrentMessage instanceof TorrentRequestMessage torrentRequestMessage) {
-//                        log.debug("发送{}，{}消息:{}:{},message:{}", torrentMessage.getPeer().getIpPort(), torrentMessage.getType().getChineseDesc(), torrentRequestMessage.getPieceIndex(), torrentRequestMessage.getBlockIndex(), ByteUtils.bytes2HexString(ByteUtils.copyByteBuf2Bytes(message)));
+                        log.debug("发送{}，{}消息:{}:{}", torrentMessage.getPeer().getIpPort(), torrentMessage.getChineseDesc(), torrentRequestMessage.getPieceIndex(), torrentRequestMessage.getBlockIndex());
 
                     } else {
-//                        log.debug("发送{}，{}消息:{}", torrentMessage.getPeer().getIpPort(), torrentMessage.getType().getChineseDesc(), ByteUtils.bytes2HexString(ByteUtils.copyByteBuf2Bytes(message)));
+                        log.debug("发送{}，{}消息", torrentMessage.getPeer().getIpPort(), torrentMessage.getChineseDesc());
                     }
                     utpConnection.write(message);
                 }

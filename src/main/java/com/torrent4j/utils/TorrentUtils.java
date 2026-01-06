@@ -26,7 +26,7 @@ public class TorrentUtils {
         if (Objects.equals(magnetUrl.length(), 40)) {
             return magnetUrl;
         }
-        return magnetUrl.substring(magnetUrl.indexOf("btih:") + 5, magnetUrl.indexOf("btih:") + 45).toUpperCase();
+        return magnetUrl.substring(magnetUrl.indexOf("btih:") + 5, magnetUrl.indexOf("btih:") + 45).toLowerCase();
     }
 
     public static boolean isPlainHandshake(byte[] bytes) {

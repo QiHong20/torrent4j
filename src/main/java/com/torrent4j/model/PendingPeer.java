@@ -84,6 +84,11 @@ public class PendingPeer {
 
     public PendingPeer(ConnectionRole role, byte[] fileNodeId, String ip, int port) {
         this(role, fileNodeId, NetUtils.parseIpToBytes(ip), NetUtils.parsePortToBytes(port));
+        if (role == ConnectionRole.CLIENT) {
+            if (fileNodeId == null) {
+                throw new RuntimeException("fileNodeId not be null");
+            }
+        }
     }
 
     /**

@@ -26,8 +26,6 @@ public class TcpServer {
     private final EventLoopGroup bossGroup;
     private final EventLoopGroup workerGroup;
     private final Map<InetSocketAddress, Channel> peerConnections;
-    //当前节点的PeerID（自身
-    private final byte[] peerId;
     private final int port;
     private final Bootstrap connectBootstrap = new Bootstrap();
 
@@ -37,13 +35,9 @@ public class TcpServer {
 
     /**
      *
-     * @param peerId      自身端口
-     * @param port        当前节点的PeerID（自身
-     * @param taskManager
      */
-    public TcpServer(byte[] peerId, int port, TaskManager taskManager) {
-        this.peerId = peerId;
-        this.port = port;
+    public TcpServer(TaskManager taskManager) {
+        this.port = taskManager.getPort();
         this.taskManager = taskManager;
         this.bossGroup = new NioEventLoopGroup(1);
         this.workerGroup = new NioEventLoopGroup();

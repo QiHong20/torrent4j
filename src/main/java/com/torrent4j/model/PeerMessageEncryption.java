@@ -147,7 +147,7 @@ public class PeerMessageEncryption {
             return;
         }
         if (this.SKEY == null || this.SKEY.length != 20) {
-            log.error("[mse]SKEY (infoHash) is invalid (must be 20 bytes)");
+            log.error("[mse]SKEY (infoHash) 错误，必须20个字节");
             return;
         }
 

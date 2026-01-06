@@ -33,6 +33,13 @@ public class TaskManagerConfig {
     @Getter
     @Setter
     private boolean enableUtPex = true;
+    /**
+     * 是否启用本地服务发现<br>
+     * <a href="https://www.bittorrent.org/beps/bep_0014.html">参考文档</a>
+     */
+    @Getter
+    @Setter
+    private boolean enableLsd = true;
 
     @Data
     public static class LogConfig {
@@ -44,6 +51,10 @@ public class TaskManagerConfig {
          * 是否打印utp相关日志
          */
         private boolean enableUtp = false;
+        /**
+         * 本地服务发现相关日志
+         */
+        private boolean enableLsd = false;
         /**
          * 是否打印dht相关日志
          */

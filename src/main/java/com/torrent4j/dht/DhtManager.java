@@ -139,7 +139,7 @@ public class DhtManager {
     }
 
     public LinkedBlockingQueue<PendingPeer> getFilePeersQueue(String fileInfoHash) {
-        return searchedPeers.computeIfAbsent(fileInfoHash.toUpperCase(), k -> new LinkedBlockingQueue<>());
+        return searchedPeers.computeIfAbsent(fileInfoHash.toLowerCase(), k -> new LinkedBlockingQueue<>());
     }
 
     /**
@@ -428,7 +428,7 @@ public class DhtManager {
 
 
     public void addPendingPeer(PendingPeer pendingPeer) {
-        String infoHash = ByteUtils.bytes2HexString(pendingPeer.getFileNodeId()).toUpperCase();
+        String infoHash = ByteUtils.bytes2HexString(pendingPeer.getFileNodeId()).toLowerCase();
         try {
             this.getFilePeersQueue(infoHash).put(pendingPeer);
         } catch (Exception e) {

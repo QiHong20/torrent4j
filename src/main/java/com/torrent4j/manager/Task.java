@@ -95,7 +95,7 @@ public class Task {
     public Task(TaskManager taskManager, String infoHash, File savePath) {
         this.taskManager = taskManager;
         this.metadataPieceManager = new MetadataPieceManager(this, infoHash, new File(savePath, infoHash + ".torrent"));
-        this.infoHash = infoHash.toUpperCase();
+        this.infoHash = infoHash.toLowerCase();
         this.pieceManager = new PieceManager(this, infoHash, savePath);
         this.taskPeersManager = new TaskPeersManager(this);
     }
@@ -107,7 +107,7 @@ public class Task {
 
     public Task(TaskManager taskManager, MetadataInfo metadataInfo, File savePath) {
         this.metadataInfo = metadataInfo;
-        this.infoHash = this.metadataInfo.getInfoHashHex().toUpperCase();
+        this.infoHash = this.metadataInfo.getInfoHashHex().toLowerCase();
         this.metadataPieceManager = new MetadataPieceManager(this, infoHash, new File(savePath, infoHash + ".torrent"));
         this.pieceManager = new PieceManager(this, infoHash, savePath);
         this.taskManager = taskManager;
@@ -279,6 +279,9 @@ public class Task {
         state = TaskState.RUNNING;
         pieceManager.init();
         startFindPeer();
+        //发送lsd消息 https://www.bittorrent.org/beps/bep_0014.html
+
+        taskManager.getUdpServer().sendAnnounce(infoHash);
     }
 
     /**
@@ -308,10 +311,15 @@ public class Task {
     public void resume() {
         this.state = TaskState.RUNNING;
         taskPeersManager.resume();
+        taskManager.getUdpServer().sendAnnounce(infoHash);
     }
 
     public boolean isPaused() {
         return state == TaskState.PAUSE;
+    }
+
+    public boolean isRunning() {
+        return state == TaskState.RUNNING;
     }
 
     public boolean isStopped() {

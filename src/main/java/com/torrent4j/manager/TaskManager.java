@@ -124,8 +124,8 @@ public class TaskManager {
                 0,
                 0);
         globalTrafficShapingHandler.trafficCounter().start();
-        this.tcpServer = new TcpServer(dhtManager.getNodeId(), port, this);
-        this.udpServer = new UdpServer(dhtManager.getNodeId(), port, this);
+        this.tcpServer = new TcpServer(this);
+        this.udpServer = new UdpServer(this);
 
         this.tcpServer.start();
 
@@ -246,7 +246,7 @@ public class TaskManager {
     public TorrentHandle download(String magnetUrl, File savePath, TaskConfig taskConfig) {
         //TODO 暂时忽略tracker相关
         //获取任务infoHash
-        String infoHash = TorrentUtils.getMagnetInfoHash(magnetUrl).toUpperCase();
+        String infoHash = TorrentUtils.getMagnetInfoHash(magnetUrl).toLowerCase();
         Task task;
         if (existTorrentCache(infoHash)) {
             MetadataInfo metadataInfo = getTorrentCache(infoHash);
@@ -258,7 +258,7 @@ public class TaskManager {
         }
 
         task.setTaskConfig(taskConfig);
-        this.tasks.put(infoHash.toUpperCase(), task);
+        this.tasks.put(infoHash.toLowerCase(), task);
         this.emitEvent(new TorrentAddEvent(task));
 
         task.start();
@@ -280,7 +280,7 @@ public class TaskManager {
         Task task = new Task(this, metadataInfo, savePath);
         task.setTaskConfig(taskConfig);
 
-        this.tasks.put(task.getInfoHash().toUpperCase(), task);
+        this.tasks.put(task.getInfoHash().toLowerCase(), task);
         this.emitEvent(new TorrentAddEvent(task));
         task.start();
         return new TorrentHandle(task);
@@ -297,13 +297,13 @@ public class TaskManager {
         //暂时忽略tracker相关
         //获取任务infoHash
         Task task = new Task(this, torrentFile, savePath);
-        this.tasks.put(task.getInfoHash().toUpperCase(), task);
+        this.tasks.put(task.getInfoHash().toLowerCase(), task);
         task.start();
         return new TorrentHandle(task);
     }
 
     public TorrentHandle getTorrentHandle(String infoHashHex) {
-        Task task = this.tasks.get(infoHashHex.toUpperCase());
+        Task task = this.tasks.get(infoHashHex.toLowerCase());
         if (task == null) {
             return null;
         }
@@ -322,12 +322,12 @@ public class TaskManager {
 
 
     public Task getTask(String infoHash) {
-        return this.tasks.get(infoHash.toUpperCase());
+        return this.tasks.get(infoHash.toLowerCase());
     }
 
     public Task getRunningTask(String infoHash) {
         //TODO
-        return this.tasks.get(infoHash.toUpperCase());
+        return this.tasks.get(infoHash.toLowerCase());
     }
 
     public MetadataInfo getMetadataInfo(File torrentFile) {
@@ -669,12 +669,34 @@ public class TaskManager {
         return getTaskManagerConfig().getLogConfig().isEnableUtp();
     }
 
+    public boolean printLsdLog() {
+        if (getTaskManagerConfig() == null) {
+            return true;
+        }
+        if (getTaskManagerConfig().getLogConfig() == null) {
+
+            return true;
+        }
+        if (!getTaskManagerConfig().getLogConfig().isEnable()) {
+            return false;
+        }
+        return getTaskManagerConfig().getLogConfig().isEnableLsd();
+    }
+
     protected boolean canFlushPiece() {
         return System.currentTimeMillis() - lastFlushPieceTime.get() > 15 * 1000;
     }
 
     protected void flushPieceOnce() {
         lastFlushPieceTime.set(System.currentTimeMillis());
+    }
+
+    public String getNodeIdHex() {
+        return ByteUtils.bytes2HexString(getDhtManager().getNodeId());
+    }
+
+    public List<String> getRunningInfoHashHexList() {
+        return tasks.values().stream().filter(Task::isRunning).map(Task::getInfoHash).toList();
     }
 
 
