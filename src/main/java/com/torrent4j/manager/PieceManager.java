@@ -776,6 +776,8 @@ public class PieceManager {
         fileOperationSingleThreadPool.submit(() -> {
             TorrentResumeData torrentResumeData = new TorrentResumeData();
             torrentResumeData.setInfoHash(getInfoHashBytes());
+            torrentResumeData.setTotalDownload(task.getDownload());
+            torrentResumeData.setTotalUpload(task.getUpload());
 
             List<Integer> completedPieces = pieces.values().stream().filter(Piece::isStore).map(Piece::getIndex).toList();
             torrentResumeData.setCompletedPieces(completedPieces);
