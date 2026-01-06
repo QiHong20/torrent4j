@@ -11,6 +11,11 @@ public class TorrentReceiveMetadataHandshakeMessage extends TorrentReceiveMessag
     @Getter
     private final byte[] handshakeData;
 
+    @Override
+    public String getChineseDesc() {
+        return super.getChineseDesc() + "[握手]";
+    }
+
     public TorrentReceiveMetadataHandshakeMessage(Peer peer, byte[] payload) {
         super(peer, PeerMessageTypeEnum.METADATA_EXTENSION, payload);
         this.handshakeData = this.decrypt(payload);

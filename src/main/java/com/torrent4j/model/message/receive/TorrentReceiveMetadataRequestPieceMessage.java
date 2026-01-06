@@ -24,6 +24,12 @@ public class TorrentReceiveMetadataRequestPieceMessage extends TorrentReceiveMes
     @Getter
     private final DictBEncodeElement infoMap;
 
+    @Override
+    public String getChineseDesc() {
+        return super.getChineseDesc() + "[piece request]";
+    }
+
+
     public TorrentReceiveMetadataRequestPieceMessage(Peer peer, byte[] payload, DictBEncodeElement infoMap, int msgType, int pieceIndex) {
         super(peer, PeerMessageTypeEnum.METADATA_EXTENSION, payload);
         this.msgType = msgType;

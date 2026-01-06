@@ -27,6 +27,10 @@ public abstract class TorrentReceiveMessage {
     @Getter
     private final byte[] originalPayload;
 
+    public String getChineseDesc() {
+        return type.getChineseDesc();
+    }
+
 
     public TorrentReceiveMessage(Peer peer, PeerMessageTypeEnum type, byte[] payload) {
         this.peer = peer;

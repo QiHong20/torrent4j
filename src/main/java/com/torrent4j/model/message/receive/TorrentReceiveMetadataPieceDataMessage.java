@@ -13,6 +13,11 @@ public class TorrentReceiveMetadataPieceDataMessage extends TorrentReceiveMessag
     @Getter
     private final Integer pieceIndex;
 
+    @Override
+    public String getChineseDesc() {
+        return super.getChineseDesc() + "[piece data]";
+    }
+
     public TorrentReceiveMetadataPieceDataMessage(Peer peer, byte[] bytes, DictBEncodeElement infoMap, Integer msgType, Integer pieceIndex) {
 
 
