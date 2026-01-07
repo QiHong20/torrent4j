@@ -55,6 +55,22 @@ public class Peer {
     @Getter
     private final AtomicLong uploaded = new AtomicLong(0);
 
+    @Getter
+    @Setter
+    private long downloadSpeed = 0;
+    @Getter
+    @Setter
+    private long uploadSpeed = 0;
+    @Getter
+    @Setter
+    private long lastSpeedSampleTime = 0;
+    @Getter
+    @Setter
+    private long lastSampleDownloaded;
+    @Getter
+    @Setter
+    private long lastSampleUploaded;
+
     /**
      * 当前该 peer 的连接模式
      */

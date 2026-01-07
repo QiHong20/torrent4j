@@ -10,27 +10,37 @@ public class PeerInfo {
     private final String ip;
     @Getter
     private final int port;
-
+    @Getter
     private byte[] peerIdBytes;
     /**
      * 下载量 从对面下载的
      */
+    @Getter
     private long download = 0;
     /**
      * 上传量 上传给对面的
      */
+    @Getter
     private long upload = 0;
+
+    @Getter
+    private long downloadSpeed;
+    @Getter
+    private long uploadSpeed;
     /**
      * 对面总进度
      */
+    @Getter
     private double progress;
     /**
      * metadata中的v
      */
+    @Getter
     private String name;
     /**
      * 连接模式
      */
+    @Getter
     private ConnectionMode connectionMode;
 
 
@@ -42,6 +52,11 @@ public class PeerInfo {
         this.connectionMode = peer.getConnectionMode();
         this.name = peer.getMetadataExtendInfo().getV();
         this.progress = peer.getProgress();
+        this.download = peer.getDownloaded().get();
+        this.upload = peer.getUploaded().get();
+        this.downloadSpeed = peer.getDownloadSpeed();
+        this.uploadSpeed = peer.getUploadSpeed();
+
     }
 
     public PeerInfo(byte[] ip, byte[] port) {

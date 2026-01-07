@@ -14,6 +14,9 @@ import lombok.extern.slf4j.Slf4j;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 
 /**
@@ -30,8 +33,65 @@ public class TaskPeersManager {
      */
     private final Map<String, Peer> peerMap = new ConcurrentHashMap<>();
 
+    // 单线程定时任务池（核心：仅 1 个线程）
+    private final ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor(r -> {
+        Thread t = new Thread(r, "peer-speed-calculator");
+        t.setDaemon(true); // 守护线程，不阻塞程序退出
+        return t;
+    });
+
+
     protected TaskPeersManager(Task task) {
         this.task = task;
+        scheduler.scheduleAtFixedRate(this::calculateAllPeerSpeed, 1000, 1000, TimeUnit.MILLISECONDS);
+
+    }
+
+    /**
+     * 批量计算所有 Peer 的速度
+     */
+    private void calculateAllPeerSpeed() {
+        long currentTime = System.currentTimeMillis();
+
+        // 从全局 Peer 管理器中获取所有在线 Peer（需替换为你的 Peer 存储逻辑）
+        List<Peer> allPeers = getActivePeers();
+        if (allPeers.isEmpty()) {
+            return;
+        }
+
+        // 遍历所有 Peer 批量计算（无锁，仅读/写 volatile 变量）
+        for (Peer peer : allPeers) {
+            long lastTime = peer.getLastSpeedSampleTime();
+            // 首次采样：初始化时间戳，速度为 0
+            if (lastTime == 0) {
+                peer.setLastSpeedSampleTime(currentTime);
+                peer.setDownloadSpeed(0);
+                peer.setUploadSpeed(0);
+                continue;
+            }
+
+            // 计算时间差（毫秒），避免除以 0
+            long timeDiff = currentTime - lastTime;
+            if (timeDiff < 100) { // 忽略短时间间隔（避免速度异常）
+                continue;
+            }
+
+            // 计算增量字节数
+            long downloadDiff = peer.getDownloaded().get() - peer.getLastSampleDownloaded();
+            long uploadDiff = peer.getUploaded().get() - peer.getLastSampleUploaded();
+
+            // 速度 = 增量字节数 / 时间差（秒）
+            long downloadSpeed = (long) (downloadDiff / (timeDiff / 1000.0));
+            long uploadSpeed = (long) (uploadDiff / (timeDiff / 1000.0));
+
+            // 更新 Peer 速度和采样信息
+            peer.setDownloadSpeed(downloadSpeed);
+            peer.setUploadSpeed(uploadSpeed);
+            peer.setLastSpeedSampleTime(currentTime);
+            // 记录本次累计值，用于下次计算增量
+            peer.setLastSampleDownloaded(peer.getDownloaded().get());
+            peer.setLastSampleUploaded(peer.getUploaded().get());
+        }
     }
 
 
