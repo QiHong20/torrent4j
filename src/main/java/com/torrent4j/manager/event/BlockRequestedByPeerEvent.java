@@ -9,8 +9,6 @@ import lombok.Getter;
  */
 public class BlockRequestedByPeerEvent extends TorrentPeerEvent {
     @Getter
-    private final Peer peer;
-    @Getter
     private final Integer blockIndex;  // Peer请求的块索引（分片内的块序号）
     @Getter
     private final Integer pieceIndex;  // Peer请求的分片索引
@@ -30,7 +28,6 @@ public class BlockRequestedByPeerEvent extends TorrentPeerEvent {
     public BlockRequestedByPeerEvent(Peer peer, Integer blockIndex, Integer pieceIndex, Integer requestBlockLength) {
         super(peer.getPieceManager().getTask(), peer);
         this.blockIndex = blockIndex;
-        this.peer = peer;
         this.pieceIndex = pieceIndex;
         this.requestBlockLength = requestBlockLength;
         this.requestTimestamp = System.currentTimeMillis();

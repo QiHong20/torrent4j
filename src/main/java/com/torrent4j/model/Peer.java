@@ -1,6 +1,7 @@
 package com.torrent4j.model;
 
 import com.torrent4j.enums.ConnectionMode;
+import com.torrent4j.enums.ConnectionRole;
 import com.torrent4j.enums.PeerMessageTypeEnum;
 import com.torrent4j.manager.MetadataPieceManager;
 import com.torrent4j.manager.PieceManager;
@@ -555,7 +556,11 @@ public class Peer {
      */
     public void initSession(Channel channel, PendingPeer pendingPeer) {
         this.failedCount.set(0);
-        this.session = new PeerSession(this, channel, pendingPeer != null ? pendingPeer.getPeerMessageEncryption() : null);
+        this.session = new PeerSession(this,
+                channel,
+                pendingPeer != null ? pendingPeer.getPeerMessageEncryption() : null,
+                pendingPeer != null ? pendingPeer.getRole() : ConnectionRole.SERVER
+        );
     }
 
 
@@ -565,6 +570,10 @@ public class Peer {
 
     public PeerSessionInfo getPeerSessionInfo() {
         return session.getPeerSessionInfo();
+    }
+
+    public PeerSessionInfo getMyPeerSessionInfo() {
+        return session.getMySessionInfo();
     }
 
     public FastExtendedInfo getFastExtendedInfo() {
@@ -881,5 +890,12 @@ public class Peer {
             return 0.0d;
         }
         return getSession().getProgress();
+    }
+
+    public ConnectionRole getRole() {
+        if (session == null) {
+            return null;
+        }
+        return session.getConnectionRole();
     }
 }

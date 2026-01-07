@@ -8,7 +8,6 @@ import lombok.Getter;
  * 块请求超时事件（发送请求后未收到响应时触发）
  */
 public class BlockRequestTimeoutEvent extends TorrentEvent {
-    @Getter
     private final Peer peer;
     @Getter
     private final Integer blockIndex;  // 超时的块索引

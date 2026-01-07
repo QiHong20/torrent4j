@@ -558,14 +558,17 @@ public class TaskManager {
         log.debug("对方地址: {}:{}", ip, port);
         //查找 task
         Task task = getRunningTask(ByteUtils.bytes2HexString(decode.getInfoHashBytes()));
-        PendingPeer pendingPeer = getPendingPeer(ip, port);
         if (task == null) {
             log.error("未找到任务");
             NettyUtils.closeChannel(channel);
             throw new RuntimeException("未找到任务");
         }
-        pendingPeer.setFileNodeId(decode.getInfoHashBytes());
-        this.finishedPendingPeer(pendingPeer);
+        PendingPeer pendingPeer = getPendingPeer(ip, port);
+        if (pendingPeer != null) {
+            pendingPeer.setFileNodeId(decode.getInfoHashBytes());
+            this.finishedPendingPeer(pendingPeer);
+        }
+
 
         Peer peer;
 

@@ -1,7 +1,9 @@
 package com.torrent4j.model;
 
 import com.torrent4j.enums.ConnectionMode;
+import com.torrent4j.enums.ConnectionRole;
 import com.torrent4j.utils.NetUtils;
+import lombok.Data;
 import lombok.Getter;
 
 public class PeerInfo {
@@ -42,6 +44,53 @@ public class PeerInfo {
      */
     @Getter
     private ConnectionMode connectionMode;
+    /**
+     * 是否加密
+     */
+    @Getter
+    private boolean isEncrypted;
+
+    @Getter
+    private PeerInfoSessionStatus mySessionStatus;
+    @Getter
+    private PeerInfoSessionStatus peerSessionStatus;
+
+    @Getter
+    private PeerInfoState state;
+    /**
+     * //TODO 来源
+     */
+    @Getter
+    private PeerSource source;
+
+    @Getter
+    private ConnectionRole role;
+
+
+    enum PeerInfoState {
+        CONNECTING,
+        CONNECTED,
+        DISCONNECTED
+    }
+
+    enum PeerSource {
+        DHT,
+        PEX,
+        TRACKER,
+    }
+
+
+    @Data
+    public static class PeerInfoSessionStatus {
+        /**
+         * 是否被阻塞
+         */
+        private Boolean isChoked = true;
+        /**
+         * 是否感兴趣
+         */
+        private Boolean isInterested = false;
+    }
 
 
     public PeerInfo(Peer peer) {
@@ -56,6 +105,18 @@ public class PeerInfo {
         this.upload = peer.getUploaded().get();
         this.downloadSpeed = peer.getDownloadSpeed();
         this.uploadSpeed = peer.getUploadSpeed();
+        this.isEncrypted = peer.getPeerMessageEncryption() != null;
+        this.mySessionStatus = new PeerInfoSessionStatus();
+        this.mySessionStatus.setIsChoked(peer.getMyPeerSessionInfo().getIsChoked());
+        this.mySessionStatus.setIsInterested(peer.getMyPeerSessionInfo().getIsInterested());
+        this.peerSessionStatus = new PeerInfoSessionStatus();
+        this.peerSessionStatus.setIsChoked(peer.getPeerSessionInfo().getIsChoked());
+        this.peerSessionStatus.setIsInterested(peer.getPeerSessionInfo().getIsInterested());
+        //TODO 状态
+        this.state = peer.isConnecting() ? PeerInfoState.CONNECTED : PeerInfoState.DISCONNECTED;
+        this.role = peer.getRole();
+        //TODO 来源
+        this.source = PeerSource.DHT;
 
     }
 

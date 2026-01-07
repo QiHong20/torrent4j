@@ -1,6 +1,7 @@
 package com.torrent4j.model;
 
 import com.torrent4j.enums.ConnectionMode;
+import com.torrent4j.enums.ConnectionRole;
 import com.torrent4j.manager.PieceManager;
 import com.torrent4j.model.message.send.TorrentHaveMessage;
 import com.torrent4j.model.message.send.TorrentKeepAliveMessage;
@@ -24,10 +25,13 @@ public class PeerSession {
     @Getter
     private final Peer peer;
 
+    @Getter
+    private final ConnectionRole connectionRole;
 
     /**
      * 本机的状态
      */
+    @Getter
     public final PeerSessionInfo mySessionInfo = new PeerSessionInfo();
 
 //    /**
@@ -119,9 +123,10 @@ public class PeerSession {
     @Getter
     private final PeerMessageEncryption peerMessageEncryption;
 
-    public PeerSession(Peer peer, Channel channel, PeerMessageEncryption peerMessageEncryption) {
+    public PeerSession(Peer peer, Channel channel, PeerMessageEncryption peerMessageEncryption, ConnectionRole connectionRole) {
         this.peer = peer;
         this.channel = channel;
+        this.connectionRole = connectionRole;
 
         if (NettyUtils.isTcp(channel)) {
             connectionMode = ConnectionMode.TCP;

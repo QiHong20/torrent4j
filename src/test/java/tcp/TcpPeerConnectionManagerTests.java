@@ -1,6 +1,7 @@
 package tcp;
 
 import com.torrent4j.enums.ConnectionMode;
+import com.torrent4j.enums.ServerEncryptionMode;
 import com.torrent4j.manager.TaskManager;
 import com.torrent4j.model.TorrentHandle;
 import lombok.extern.slf4j.Slf4j;
@@ -40,11 +41,11 @@ public class TcpPeerConnectionManagerTests {
         TaskManager taskManager = new TaskManager(port, false);
 //        taskManager.setWriteLimit(1024 * 1024);
         taskManager.setConnectionMode(ConnectionMode.TCP);
-//        taskManager.setEncryptionMode(EncryptionMode.NOT_ENCRYPTION);
-        TorrentHandle torrentHandle = taskManager.download(new File("D://111.torrent"), new File("D://testDownloadSelf1223"));
+        taskManager.setServerEncryptionMode(ServerEncryptionMode.NOT_ENCRYPTION);
+        TorrentHandle torrentHandle = taskManager.download(new File("D://111.torrent"), new File("D://testDownloadSelf0107"));
 //        torrentHandle.addAndConnectPeer("127.0.0.1", 33333);
-//        torrentHandle.addAndConnectPeer("127.0.0.1", port + 1);
-        torrentHandle.addAndConnectPeer("192.168.3.32", 12560);
+        torrentHandle.addAndConnectPeer("127.0.0.1", port + 1);
+//        torrentHandle.addAndConnectPeer("192.168.3.32", 12560);
 
         Thread.sleep(500000);
     }
@@ -57,6 +58,9 @@ public class TcpPeerConnectionManagerTests {
     public void seed() throws InterruptedException {
         TaskManager taskManager = new TaskManager(port + 1, false);
         taskManager.uploadRateLimit(1024 * 1024);
+        taskManager.setConnectionMode(ConnectionMode.TCP);
+        taskManager.setServerEncryptionMode(ServerEncryptionMode.NOT_ENCRYPTION);
+
         TorrentHandle torrentHandle = taskManager.download(new File("D://111.torrent"), new File("D://testDownload"));
         Thread.sleep(500000);
     }

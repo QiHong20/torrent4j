@@ -32,7 +32,7 @@ public class PeerSessionManager {
     }
 
     // 初始化新连接
-    public static Peer initSession(Channel channel, Peer peer, PendingPeer pendingPeer) {
+    public static void initSession(Channel channel, Peer peer, PendingPeer pendingPeer) {
         if (NettyUtils.isTcp(channel)) {
             channel.attr(Keys.SESSION).set(peer);
             channel.attr(Keys.REMOTE_HAVE).set(new BitSet());
@@ -42,7 +42,6 @@ public class PeerSessionManager {
         }
         // 初始化peer 会话
         peer.initSession(channel, pendingPeer);
-        return peer;
     }
 
 

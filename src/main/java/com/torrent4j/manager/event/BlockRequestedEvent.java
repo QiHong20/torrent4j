@@ -13,7 +13,6 @@ public class BlockRequestedEvent extends TorrentEvent {
     private final Integer blockIndex;  // 块索引（分片内的块序号）
     @Getter
     private final Integer pieceIndex;  // 分片索引
-    @Getter
     private final Peer peer;
     @Getter
     private final Long requestTimestamp; // 请求发送时间戳（用于超时判断）

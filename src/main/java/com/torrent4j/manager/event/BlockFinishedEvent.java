@@ -11,14 +11,11 @@ public class BlockFinishedEvent extends TorrentPeerEvent {
     private final Integer pieceIndex;
     @Getter
     private final Integer blockIndex;
-    @Getter
-    private final Peer peer;
 
 
     public BlockFinishedEvent(Peer peer, Task task, Integer pieceIndex, Integer blockIndex) {
         super(task, peer);
         this.blockIndex = blockIndex;
-        this.peer = peer;
         this.pieceIndex = pieceIndex;
     }
 
