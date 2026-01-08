@@ -22,11 +22,8 @@ public enum TorrentEventType {
     PEER_CONNECT,//PEER 连接握手成功
     PEER_METADATA_HANDSHAKE_SUCCEEDED,// Metadata扩展协议握手成功（如Metadata）
     PEER_DISCONNECTED,      // 与peer断开连接
+    PEER_STATUS,      // 与peer状态变化 （choke interest/download/upload
     PEER_CONNECT_FAILED,    // 连接peer失败
-    PEER_CHOKED,            // peer对本地发送choke（停止上传）
-    PEER_UNCHOKED,          // peer对本地发送unchoke（允许上传）
-    PEER_INTERESTED,        // peer对本地拥有的分片感兴趣
-    PEER_UNINTERESTED,      // peer对本地分片不感兴趣
     PEER_SNUBBED,           // peer长时间无数据传输（标记为snub）
     PEER_UNSNUBBED,         // peer恢复数据传输
     PEER_INCOMING,          // 收到 incoming peer 连接（被动连接）

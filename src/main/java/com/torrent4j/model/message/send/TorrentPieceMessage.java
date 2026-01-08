@@ -21,6 +21,11 @@ public class TorrentPieceMessage extends TorrentMessage {
     }
 
     @Override
+    public String getChineseDesc() {
+        return type.getChineseDesc() + ":pieceIndex:" + pieceIndex + ",blockIndex:" + blockOffset / (16 * 1024);
+    }
+
+    @Override
     public ByteBuf toMessage() {
         ByteBuf encrypt = this.encrypt(Unpooled.buffer(4 + 1 + 4 + 4)
                 .writeInt(blockData.length + 9)

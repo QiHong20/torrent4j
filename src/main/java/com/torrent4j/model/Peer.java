@@ -72,12 +72,7 @@ public class Peer {
     @Setter
     private long lastSampleUploaded;
 
-    /**
-     * 当前该 peer 的连接模式
-     */
-    @Getter
-    @Setter
-    private ConnectionMode connectionMode;
+
 
 
     /**
@@ -364,22 +359,25 @@ public class Peer {
             session.isSendBitFieldMessage.set(true);
         }
 
-        // 自身有数据则 unchoke
-        if (this.session.mySessionInfo.getIsChoked() && pieceManager.getDownloadedPieces().get() > 0 && !isPause.get()) {
+        if (isMetadataHandShakeDone() && this.session.havePieces != null) {
+            // 自身有数据则 unchoke
+            if (this.session.mySessionInfo.getIsChoked() && pieceManager.getDownloadedPieces().get() > 0 && !isPause.get()) {
 //            log.debug("发送 peer:{} unchoke message", getIp());
-            write(new TorrentUnchokeMessage(this));
-            this.session.mySessionInfo.setIsChoked(false);
-        }
-        // 对方有没有的数据则发送 interested
-        if (!this.session.mySessionInfo.getIsInterested() && isInterested()) {
-            write(new TorrentInterestedMessage(this));
-            this.session.mySessionInfo.setIsInterested(true);
+                write(new TorrentUnchokeMessage(this));
+                this.session.mySessionInfo.setIsChoked(false);
+                this.emitEvent(new PeerStatusEvent(this, getTask()));
+            }
+            // 对方有没有的数据则发送 interested
+            if (!this.session.mySessionInfo.getIsInterested() && isInterested()) {
+                write(new TorrentInterestedMessage(this));
+                this.session.mySessionInfo.setIsInterested(true);
+                this.emitEvent(new PeerStatusEvent(this, getTask()));
+            }
         }
 
 
-//        if (isWrite) {
+
         flush();
-//        }
 
     }
 
@@ -391,7 +389,10 @@ public class Peer {
         PieceManager pieceManager = this.getPieceManager();
         BitSet localHavePiece = pieceManager.getHavePieces();
         BitSet peerHavePiece = session.havePieces;
-        if (localHavePiece == null || peerHavePiece == null) {
+        if (localHavePiece == null) {
+            return true;
+        }
+        if (peerHavePiece == null) {
             return false;
         }
 
@@ -444,9 +445,9 @@ public class Peer {
         log.debug("peer:{}断开连接", getIp());
 
         pieceManager.onPeerDisconnect(this);
-        this.emitEvent(new PeerDisconnectedEvent(this, getTask()));
         this.session.setClosed(true);
         this.session = null;
+        this.emitEvent(new PeerDisconnectedEvent(this, getTask()));
 
 
     }
@@ -565,18 +566,30 @@ public class Peer {
 
 
     public MetadataExtendInfo getMetadataExtendInfo() {
+        if (session == null) {
+            return null;
+        }
         return session.metadataExtendInfo;
     }
 
     public PeerSessionInfo getPeerSessionInfo() {
+        if (session == null) {
+            return null;
+        }
         return session.getPeerSessionInfo();
     }
 
     public PeerSessionInfo getMyPeerSessionInfo() {
+        if (session == null) {
+            return null;
+        }
         return session.getMySessionInfo();
     }
 
     public FastExtendedInfo getFastExtendedInfo() {
+        if (session == null) {
+            return null;
+        }
         return session.fastExtendedInfo;
     }
 
@@ -897,5 +910,12 @@ public class Peer {
             return null;
         }
         return session.getConnectionRole();
+    }
+
+    public ConnectionMode getConnectionMode() {
+        if (session == null) {
+            return null;
+        }
+        return session.getConnectionMode();
     }
 }
