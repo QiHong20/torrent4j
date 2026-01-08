@@ -103,7 +103,7 @@ public class PeerInfo {
         this.port = peer.getPort();
         this.peerIdBytes = peer.getPeerId();
         this.connectionMode = peer.getConnectionMode();
-        this.name = peer.getMetadataExtendInfo().getV();
+        this.name = peer.getMetadataExtendInfo() != null ? peer.getMetadataExtendInfo().getV() : "";
         this.progress = peer.getProgress();
         this.download = peer.getDownloaded().get();
         this.upload = peer.getUploaded().get();
@@ -111,11 +111,11 @@ public class PeerInfo {
         this.uploadSpeed = peer.getUploadSpeed();
         this.isEncrypted = peer.getPeerMessageEncryption() != null;
         this.mySessionStatus = new PeerInfoSessionStatus();
-        this.mySessionStatus.setIsChoked(peer.getMyPeerSessionInfo().getIsChoked());
-        this.mySessionStatus.setIsInterested(peer.getMyPeerSessionInfo().getIsInterested());
+        this.mySessionStatus.setIsChoked(peer.getMyPeerSessionInfo() != null ? peer.getMyPeerSessionInfo().getIsChoked() : false);
+        this.mySessionStatus.setIsInterested(peer.getMyPeerSessionInfo() != null ? peer.getMyPeerSessionInfo().getIsInterested() : false);
         this.peerSessionStatus = new PeerInfoSessionStatus();
-        this.peerSessionStatus.setIsChoked(peer.getPeerSessionInfo().getIsChoked());
-        this.peerSessionStatus.setIsInterested(peer.getPeerSessionInfo().getIsInterested());
+        this.peerSessionStatus.setIsChoked(peer.getPeerSessionInfo() != null ? peer.getPeerSessionInfo().getIsChoked() : false);
+        this.peerSessionStatus.setIsInterested(peer.getPeerSessionInfo() != null ? peer.getPeerSessionInfo().getIsInterested() : false);
         //TODO 状态
         this.state = peer.isConnecting() ? PeerInfoState.CONNECTED : PeerInfoState.DISCONNECTED;
         this.role = peer.getRole();

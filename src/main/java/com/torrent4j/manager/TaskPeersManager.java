@@ -1,5 +1,6 @@
 package com.torrent4j.manager;
 
+import com.torrent4j.manager.event.PeerStatusEvent;
 import com.torrent4j.model.Peer;
 import com.torrent4j.model.PendingPeer;
 import com.torrent4j.model.message.send.TorrentHaveMessage;
@@ -54,13 +55,13 @@ public class TaskPeersManager {
         long currentTime = System.currentTimeMillis();
 
         // 从全局 Peer 管理器中获取所有在线 Peer（需替换为你的 Peer 存储逻辑）
-        List<Peer> allPeers = getActivePeers();
-        if (allPeers.isEmpty()) {
+        List<Peer> activePeers = getActivePeers();
+        if (activePeers.isEmpty()) {
             return;
         }
 
         // 遍历所有 Peer 批量计算（无锁，仅读/写 volatile 变量）
-        for (Peer peer : allPeers) {
+        for (Peer peer : activePeers) {
             long lastTime = peer.getLastSpeedSampleTime();
             // 首次采样：初始化时间戳，速度为 0
             if (lastTime == 0) {
@@ -91,6 +92,8 @@ public class TaskPeersManager {
             // 记录本次累计值，用于下次计算增量
             peer.setLastSampleDownloaded(peer.getDownloaded().get());
             peer.setLastSampleUploaded(peer.getUploaded().get());
+
+            task.emitEvent(new PeerStatusEvent(peer, task));
         }
     }
 

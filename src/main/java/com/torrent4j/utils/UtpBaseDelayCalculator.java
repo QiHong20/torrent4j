@@ -82,7 +82,7 @@ public class UtpBaseDelayCalculator {
     /**
      * 清理超过2分钟的过期记录（线程安全）
      */
-    private void cleanExpiredRecords() {
+    private synchronized void cleanExpiredRecords() {
         long expireTimeMs = System.currentTimeMillis() - TIME_WINDOW_MS;
         // 从队首开始清理（队首是最早的记录）
         while (!delayRecords.isEmpty()) {

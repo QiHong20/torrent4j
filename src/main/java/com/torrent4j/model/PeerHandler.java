@@ -3,7 +3,9 @@ package com.torrent4j.model;
 import com.torrent4j.dht.DhtManager;
 import com.torrent4j.enums.ConnectionRole;
 import com.torrent4j.manager.TaskManager;
-import com.torrent4j.manager.event.*;
+import com.torrent4j.manager.event.BlockRequestedByPeerEvent;
+import com.torrent4j.manager.event.PeerMetadataHandshakeSuccessEvent;
+import com.torrent4j.manager.event.PeerStatusEvent;
 import com.torrent4j.model.message.send.*;
 import com.torrent4j.utils.BEncodeParser;
 import com.torrent4j.utils.PeerMessageDecode;
@@ -169,14 +171,14 @@ public class PeerHandler {
     public void onChokeMessage() {
         log.debug("收到peer:{} Choke消息,节点阻塞", peer.getIpPort());
         peer.getPeerSessionInfo().setIsChoked(true);
-        peer.emitEvent(new PeerChokedEvent(peer, peer.getTask()));
+        peer.emitEvent(new PeerStatusEvent(peer, peer.getTask()));
     }
 
     public void onUnchokeMessage() {
         log.debug("收到peer:{} Unchoke消息, 节点非阻塞", peer.getIpPort());
 
         peer.getPeerSessionInfo().setIsChoked(false);
-        peer.emitEvent(new PeerUnchokeEvent(peer, peer.getTask()));
+        peer.emitEvent(new PeerStatusEvent(peer, peer.getTask()));
         //尝试请求更多的 piece
         peer.requestMorePiece();
     }
@@ -184,13 +186,13 @@ public class PeerHandler {
     public void onInterestedMessage() {
         log.debug("收到peer:{} Interested消息", peer.getIpPort());
         peer.getPeerSessionInfo().setIsInterested(true);
-        peer.emitEvent(new PeerInterestedEvent(peer, peer.getTask()));
+        peer.emitEvent(new PeerStatusEvent(peer, peer.getTask()));
     }
 
     public void onNotInterestedMessage() {
         log.debug("收到peer:{} NotInterested消息", peer.getIpPort());
         peer.getPeerSessionInfo().setIsInterested(false);
-        peer.emitEvent(new PeerUninterestedEvent(peer, peer.getTask()));
+        peer.emitEvent(new PeerStatusEvent(peer, peer.getTask()));
     }
 
 
@@ -278,7 +280,7 @@ public class PeerHandler {
     public void onHaveAllMessage() {
         log.debug("收到peer:{} Have All消息", peer.getIpPort());
         peer.getFastExtendedInfo().setHaveAll(true);
-        getSession().initHavePieces();
+        peer.sendInitMessage();
     }
 
     public void onHaveNoneMessage() {

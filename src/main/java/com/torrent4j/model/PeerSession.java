@@ -241,7 +241,7 @@ public class PeerSession {
 
             havePieces = new BitSet(pieceCount);
             havePiecesCounterToPiece = new BitSet(pieceCount);
-            havePieces.set(0, pieceCount - 1);
+            havePieces.set(0, pieceCount);
         } else if (fastExtendedInfo.getHaveNone()) {
             havePieces = new BitSet(pieceCount);
             havePiecesCounterToPiece = new BitSet(pieceCount);
