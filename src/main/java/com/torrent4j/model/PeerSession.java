@@ -207,7 +207,7 @@ public class PeerSession {
                 // 随机发送一个 have 消息
                 Integer pieceIndex = pieceManager.getOneNotHavePieceIndex(peer);
                 if (pieceIndex != null) {
-                    log.debug("发送peer:{},have: {}", peer.getIpPort(), pieceIndex);
+//                    log.debug("发送peer:{},have: {}", peer.getIpPort(), pieceIndex);
                     write(new TorrentHaveMessage(peer, pieceIndex));
                     isWrite = true;
                 }
