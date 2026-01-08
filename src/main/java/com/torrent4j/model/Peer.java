@@ -369,11 +369,13 @@ public class Peer {
 //            log.debug("发送 peer:{} unchoke message", getIp());
             write(new TorrentUnchokeMessage(this));
             this.session.mySessionInfo.setIsChoked(false);
+            this.emitEvent(new UnchokePeerEvent(this, getTask()));
         }
         // 对方有没有的数据则发送 interested
         if (!this.session.mySessionInfo.getIsInterested() && isInterested()) {
             write(new TorrentInterestedMessage(this));
             this.session.mySessionInfo.setIsInterested(true);
+            this.emitEvent(new InterestedPeerEvent(this, getTask()));
         }
 
 
@@ -444,9 +446,9 @@ public class Peer {
         log.debug("peer:{}断开连接", getIp());
 
         pieceManager.onPeerDisconnect(this);
-        this.emitEvent(new PeerDisconnectedEvent(this, getTask()));
         this.session.setClosed(true);
         this.session = null;
+        this.emitEvent(new PeerDisconnectedEvent(this, getTask()));
 
 
     }
@@ -565,6 +567,9 @@ public class Peer {
 
 
     public MetadataExtendInfo getMetadataExtendInfo() {
+        if (session == null) {
+            return null;
+        }
         return session.metadataExtendInfo;
     }
 

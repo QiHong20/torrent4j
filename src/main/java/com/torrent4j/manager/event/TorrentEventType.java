@@ -27,6 +27,10 @@ public enum TorrentEventType {
     PEER_UNCHOKED,          // peer对本地发送unchoke（允许上传）
     PEER_INTERESTED,        // peer对本地拥有的分片感兴趣
     PEER_UNINTERESTED,      // peer对本地分片不感兴趣
+    CHOKED_PEER,            // 本地对PEER发送 choke（停止下载）
+    UNCHOKED_PEER,          // 本地对 PEER发送 unchoke（允许下载）
+    INTERESTED_PEER,        // 本地对 peer发送 interested（对peer感兴趣）
+    UNINTERESTED_PEER,      //  本地对 peer发送 uninterested（对peer不感兴趣）
     PEER_SNUBBED,           // peer长时间无数据传输（标记为snub）
     PEER_UNSNUBBED,         // peer恢复数据传输
     PEER_INCOMING,          // 收到 incoming peer 连接（被动连接）

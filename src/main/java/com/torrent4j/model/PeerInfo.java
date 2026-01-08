@@ -2,6 +2,7 @@ package com.torrent4j.model;
 
 import com.torrent4j.enums.ConnectionMode;
 import com.torrent4j.enums.ConnectionRole;
+import com.torrent4j.utils.ByteUtils;
 import com.torrent4j.utils.NetUtils;
 import lombok.Data;
 import lombok.Getter;
@@ -12,6 +13,9 @@ public class PeerInfo {
     private final String ip;
     @Getter
     private final int port;
+
+    @Getter
+    private String infoHash;
     @Getter
     private byte[] peerIdBytes;
     /**
@@ -117,6 +121,7 @@ public class PeerInfo {
         this.role = peer.getRole();
         //TODO 来源
         this.source = PeerSource.DHT;
+        this.infoHash = ByteUtils.bytes2HexString(peer.getFileNodeId());
 
     }
 
