@@ -53,7 +53,7 @@ public class UtpConnection {
     /**
      * 下一个序列号
      */
-    private Short nextSeqNr = 10;       // 下一个要发送的序列号（初始随机）
+    private Short nextSeqNr = 32000;       // 下一个要发送的序列号（初始随机）
     /**
      * 已经接收到的 来自peer序列号
      */
@@ -288,16 +288,35 @@ public class UtpConnection {
      */
     private synchronized void onAckNr(short ackNr) {
 
-        if (ackNr < ackedSeqNr && !((ackedSeqNr - ackNr) >= 32768)) {
-//             log.debug("过时的消息，跳过 ackNr is {},ackedSeqNr is {}", ackNr, ackedSeqNr);
-            return;
-        } else if (ackNr < ackedSeqNr) {
-//            log.debug("循环了，ackNr is {},ackedSeqNr is {}", ackNr, ackedSeqNr);
+//        if (ackNr < ackedSeqNr && !((ackedSeqNr - ackNr) >= 32768)) {
+////             log.debug("过时的消息，跳过 ackNr is {},ackedSeqNr is {}", ackNr, ackedSeqNr);
+//            return;
+//        } else if (ackNr < ackedSeqNr) {
+////            log.debug("循环了，ackNr is {},ackedSeqNr is {}", ackNr, ackedSeqNr);
+//        }
+//        ackedSeqNr = ackNr;
+////        log.debug("当前被ackNr:{}，ackedSeqNr is{}", ackNr, ackedSeqNr);
+//        //去除缓存中的小于 ackNr的缓存数据
+//        cacheSendUtpPacket.entrySet().removeIf(entry -> (entry.getKey() <= ackNr || entry.getKey() - ackNr >= 32768));
+
+
+        if (ackedSeqNr > 0 && ackNr < 0) {
+            //表示一个循环
+            long serialNumber = this.serialNumber.addAndGet(1);
+            ackedSeqNr = ackNr;
+            cacheSendUtpPacket.entrySet().removeIf(entry -> (entry.getKey() > 0) || entry.getValue().get_serialNumber() < serialNumber);
+
+        } else {
+            long serialNumber = this.serialNumber.get();
+
+            if (ackNr < ackedSeqNr) {
+                return;
+            }
+
+            ackedSeqNr = ackNr;
+            cacheSendUtpPacket.entrySet().removeIf(entry -> (entry.getKey() <= ackNr) || entry.getValue().get_serialNumber() < serialNumber);
         }
-        ackedSeqNr = ackNr;
-//        log.debug("当前被ackNr:{}，ackedSeqNr is{}", ackNr, ackedSeqNr);
-        //去除缓存中的小于 ackNr的缓存数据
-        cacheSendUtpPacket.entrySet().removeIf(entry -> (entry.getKey() <= ackNr || entry.getKey() - ackNr >= 32768));
+
     }
 
 
@@ -408,7 +427,7 @@ public class UtpConnection {
 
     private void sendStateFrame() {
         //发送状态帧
-        UtpPacket utpPacket = new UtpPacket(serialNumber.getAndIncrement());
+        UtpPacket utpPacket = new UtpPacket(serialNumber.get());
         utpPacket.setType(UtpPacket.PacketType.ST_STATE);
         utpPacket.setConnectionId(connectionId);
         utpPacket.setWndSize(DEFAULT_WINDOW_SIZE);
@@ -428,7 +447,7 @@ public class UtpConnection {
             }
             byte[] data = new byte[Math.min(buf.readableBytes(), 1200)];
             buf.readBytes(data);
-            UtpPacket utpPacket = new UtpPacket(serialNumber.getAndIncrement());
+            UtpPacket utpPacket = new UtpPacket(serialNumber.get());
             utpPacket.setType(UtpPacket.PacketType.ST_DATA);
             utpPacket.setData(data);
             utpPacket.setTimestampDifferenceMicroseconds(this.timestampDifferenceMicroseconds);
@@ -454,7 +473,7 @@ public class UtpConnection {
                 case CONNECTING -> {
                     state = UtpConnectionState.CS_SYN_SENT;
                     sentStSynTime = System.currentTimeMillis();
-                    UtpPacket utpPacket = new UtpPacket(serialNumber.getAndIncrement());
+                    UtpPacket utpPacket = new UtpPacket(serialNumber.get());
                     utpPacket.setType(UtpPacket.PacketType.ST_SYN);
                     utpPacket.setSeqNr(nextSeqNr++);
                     utpPacket.setConnectionId((this.connectionId));
@@ -503,7 +522,7 @@ public class UtpConnection {
      */
     public void disconnect() {
         //发送ST_FIN 消息，并且清理数据
-        UtpPacket utpPacket = new UtpPacket(serialNumber.getAndIncrement());
+        UtpPacket utpPacket = new UtpPacket(serialNumber.get());
         utpPacket.setType(UtpPacket.PacketType.ST_FIN);
         utpPacket.setSeqNr(nextSeqNr++);
         utpPacket.setConnectionId((this.connectionId));
