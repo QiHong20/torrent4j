@@ -372,7 +372,7 @@ public class PieceManager {
                 //标记该 piece已经没有请求了
                 requestedPieces.clear(pieceIndex);
                 downloadedPieces.incrementAndGet();
-                log.debug("分片{} 下载完成! ({}/{},{}%)\n", pieceIndex, pieceIndex + 1, getMetadataInfo().getPieceCount(), (downloadedPieces.get() * 100) / getMetadataInfo().getPieceCount());
+                log.debug("分片{} 下载完成! ({}/{},{}%)", pieceIndex, pieceIndex + 1, getMetadataInfo().getPieceCount(), (downloadedPieces.get() * 100) / getMetadataInfo().getPieceCount());
                 piece.setIsDownloadDone();
 
                 try {
@@ -457,7 +457,8 @@ public class PieceManager {
         synchronized (piece) {
             log.debug("收到{}的分片数据 {}:{}  大小: {},第{}/{}块,{}%", peer.getIpPort(), pieceIndex, blockIndex, data.length, blockIndex, getMetadataInfo().getPieceLength() / (16 * 1024) - 1, piece.getCompletedRate() * 100);
             if (piece.isComplete()) {
-                log.error("异常情况,piece已完成");
+                log.error("异常情况,piece：{}:{}已完成", pieceIndex, blockIndex);
+                return;
             }
             piece.storeBlock(blockIndex, data);
             this.onResponsePeerBlock(peer, pieceIndex, blockIndex);
@@ -630,15 +631,16 @@ public class PieceManager {
                 if (peer.getRestPieceBlockRequestCount() <= 0) {
                     break;
                 }
-                //获取piece的下一个块
-                Integer nextDownloadBlockIndex = piece.getNextDownloadBlockIndex();
-                if (nextDownloadBlockIndex == null) break;
-
-                piece.setBlockRequesting(nextDownloadBlockIndex, peer);
-                peer.onRequestPieceBlock(piece.getIndex(), nextDownloadBlockIndex);
+                //获取 piece的下一个块
+                //TODO 最后阶段允许多个peer下载同一个block（加速下载）
+                synchronized (piece) {
+                    Integer nextDownloadBlockIndex = piece.getNextDownloadBlockIndex(peer);
+                    if (nextDownloadBlockIndex == null) break;
+                    peer.onRequestPieceBlock(piece.getIndex(), nextDownloadBlockIndex);
 //                    log.debug("请求peer:{}分片块: pieceIndex: {}, blockIndex: {}", peer.getIp(), piece.getIndex(), nextDownloadBlockIndex);
 //                    bufList.add(PeerMessageEncode.createRequestPieceMessage(piece.getIndex(), nextDownloadBlockIndex, peer.getMetadataInfo().getTotalLength(), peer.getMetadataInfo().getPieceLength()));
-                bufList.add(new TorrentRequestMessage(peer, piece.getIndex(), nextDownloadBlockIndex, peer.getMetadataInfo().getTotalLength(), peer.getMetadataInfo().getPieceLength()));
+                    bufList.add(new TorrentRequestMessage(peer, piece.getIndex(), nextDownloadBlockIndex, peer.getMetadataInfo().getTotalLength(), peer.getMetadataInfo().getPieceLength()));
+                }
             }
         }
         bufList.forEach(v -> this.onRequestPeerBlock(peer, v.getPieceIndex(), v.getBlockIndex()));
