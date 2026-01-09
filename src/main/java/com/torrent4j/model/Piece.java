@@ -151,8 +151,9 @@ public class Piece {
     }
     /**
      * 获取一个下载的块索引
+     *
      */
-    public synchronized Integer getNextDownloadBlockIndex() {
+    public Integer getNextDownloadBlockIndex(Peer peer) {
         if (this.isComplete()) {
             return null;
         }
@@ -166,6 +167,7 @@ public class Piece {
             if (isBlockRequesting(i)) {
                 continue;
             }
+            setBlockRequesting(i, peer);
             return i;
         }
         return null;
@@ -216,6 +218,10 @@ public class Piece {
     public synchronized void storeBlock(int blockIndex, byte[] blockData) {
         if (isComplete()) {
 //            log.error("piece：{}:{} 已经完成，异常重复下载：", this.getIndex(), blockIndex);
+            return;
+        }
+        if (receivedBlocks.get(blockIndex)) {
+            log.error("block：{}:{} 已经接收，异常重复下载：", this.getIndex(), blockIndex);
             return;
         }
         blockDataMap.put(blockIndex, blockData);
