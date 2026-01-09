@@ -439,6 +439,11 @@ public class PieceManager {
                     }
                 });
         getTask().getTaskManager().flushPieceOnce();
+
+
+        if (Objects.equals(havePieces.cardinality(), getMetadataInfo().getPieceCount())) {
+            task.emitEvent(new TorrentCompletedEvent(task));
+        }
     }
 
 
