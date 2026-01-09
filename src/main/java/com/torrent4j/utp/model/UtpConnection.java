@@ -19,6 +19,7 @@ import java.net.InetSocketAddress;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 
@@ -76,8 +77,7 @@ public class UtpConnection {
 
 
     // 流量控制
-//    private static final int DEFAULT_WINDOW_SIZE = 1048576; // 默认接收窗口大小（64KB）
-    private static final int DEFAULT_WINDOW_SIZE = 10485; // 默认接收窗口大小（64KB）
+    private static final int DEFAULT_WINDOW_SIZE = 1048576; // 默认接收窗口大小（64KB）
     private int sendWindowSize = DEFAULT_WINDOW_SIZE;
     private int recvWindowSize = DEFAULT_WINDOW_SIZE;
 
@@ -89,10 +89,19 @@ public class UtpConnection {
 
     private final TaskManager taskManager;
 
-    //本地版本
+    /**
+     * 本地版本
+     */
     private final AtomicLong serialNumber = new AtomicLong(0);
-    //接收的版本
+    /**
+     * 接收的版本
+     */
     private final AtomicLong receiveSerialNumber = new AtomicLong(0);
+
+    /**
+     * 50ms 间隔
+     */
+    private static final long STATE_FRAME_INTERVAL = 50;
 
 //    private final ExecutorService sendExecutor = Executors.newSingleThreadExecutor();
 
@@ -101,6 +110,10 @@ public class UtpConnection {
     @Getter
     private PendingPeer pendingPeer;
     private AtomicBoolean finished = new AtomicBoolean(false);
+
+
+    private final AtomicBoolean stateFramePending = new AtomicBoolean(false);
+
 
     private long sentStSynTime = 0;
 
@@ -182,6 +195,7 @@ public class UtpConnection {
             //发送syn数据包
             else if (synPacket != null) {
                 write(synPacket);
+
             }
         }
 
@@ -385,7 +399,7 @@ public class UtpConnection {
                     cacheReceivedUtpPacket.clear();
                     state = UtpConnectionState.CS_SYN_RECV;
                     utpBtFrameMessageDispatcher.setPeer(null);
-                    sendStateFrame();
+                    _sendStateFrame();
                 }
             }
         } catch (Exception e) {
@@ -427,17 +441,27 @@ public class UtpConnection {
     }
 
     private void sendStateFrame() {
-        //发送状态帧
-        UtpPacket utpPacket = new UtpPacket(serialNumber.get());
-        utpPacket.setType(UtpPacket.PacketType.ST_STATE);
-        utpPacket.setConnectionId(connectionId);
-        utpPacket.setWndSize(DEFAULT_WINDOW_SIZE);
-//        utpPacket.setSeqNr((short) (nextSeqNr-1));
-        utpPacket.setSeqNr(nextSeqNr);
-        utpPacket.setAckNr(receiveAckNr);
-        utpPacket.setTimestampDifferenceMicroseconds(this.timestampDifferenceMicroseconds);
-        this.write(utpPacket);
+        if (stateFramePending.compareAndSet(false, true)) {
+            utpConnectionManager.getStateFrameScheduler().schedule(this::_sendStateFrame, STATE_FRAME_INTERVAL, TimeUnit.MILLISECONDS);
+        }
+    }
 
+    private void _sendStateFrame() {
+        try {
+            //发送状态帧
+            UtpPacket utpPacket = new UtpPacket(serialNumber.get());
+            utpPacket.setType(UtpPacket.PacketType.ST_STATE);
+            utpPacket.setConnectionId(connectionId);
+            utpPacket.setWndSize(DEFAULT_WINDOW_SIZE);
+//        utpPacket.setSeqNr((short) (nextSeqNr-1));
+            utpPacket.setSeqNr(nextSeqNr);
+            utpPacket.setAckNr(receiveAckNr);
+            utpPacket.setTimestampDifferenceMicroseconds(this.timestampDifferenceMicroseconds);
+            this.write(utpPacket);
+        } finally {
+            // 重置状态，允许下一次调度
+            stateFramePending.set(false);
+        }
     }
 
     private void addNextPacket(ByteBuf buf) {

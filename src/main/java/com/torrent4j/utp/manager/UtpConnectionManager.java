@@ -8,6 +8,7 @@ import com.torrent4j.server.message.UtpMessage;
 import com.torrent4j.utils.NetUtils;
 import com.torrent4j.utp.model.UtpConnection;
 import com.torrent4j.utp.model.UtpPacket;
+import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
 
 import java.security.MessageDigest;
@@ -17,6 +18,7 @@ import java.util.Random;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
 
 /**
  * utp 连接管理器
@@ -32,6 +34,10 @@ public class UtpConnectionManager {
 
     private final TaskManager taskManager;
     private final ExecutorService cleanTask = Executors.newSingleThreadExecutor();
+
+    @Getter
+    private final ScheduledExecutorService stateFrameScheduler =
+            Executors.newSingleThreadScheduledExecutor();
 
 
     public UtpConnectionManager(TaskManager taskManager) {
