@@ -277,7 +277,7 @@ public class Peer {
 
     /**
      * 获取该peer剩余能获取的数量
-     * //TODO 考虑动态扩容 本地环境 utp协议16个并发，单per大约295KB/s
+     * //TODO 考虑动态扩容
      */
     public int getRestPieceBlockRequestCount() {
         int size = getTask().getTaskManager().getTaskManagerConfig().getPeerBaseConcurrentBlockRequests() - session.pieceBlockRequestTimestampMap.size();

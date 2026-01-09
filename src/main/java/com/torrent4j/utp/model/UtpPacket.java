@@ -66,14 +66,14 @@ public class UtpPacket {
     private long lastSendTime = 0L;
 
     @Getter
-    private final long _serialNumber;
+    private final long serialNumber;
 
     @Getter
     private Map<Byte, byte[]> extensions = new HashMap<>();
 
-    public UtpPacket(long _serialNumber) {
+    public UtpPacket(long serialNumber) {
 
-        this._serialNumber = _serialNumber;
+        this.serialNumber = serialNumber;
     }
 
     public boolean canSend() {
