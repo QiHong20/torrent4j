@@ -54,11 +54,11 @@ public class UtpTwoSeedsOnePeerTest {
 
         seed1 = new TaskManager(port1, false);
         configureSeed(seed1);
-        seed1.download(new File(TORRENT_PATH), new File(DOWNLOAD_DIR_BASE, "seed1"));
+        seed1.download(new File(TORRENT_PATH), new File(DOWNLOAD_DIR_BASE, "seed"));
 
         seed2 = new TaskManager(port2, false);
         configureSeed(seed2);
-        seed2.download(new File(TORRENT_PATH), new File(DOWNLOAD_DIR_BASE, "seed2"));
+        seed2.download(new File(TORRENT_PATH), new File(DOWNLOAD_DIR_BASE, "seed"));
 
         // === 启动 Peer 并连接两个 Seed ===
         peer = new TaskManager(33333, false);
