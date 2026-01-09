@@ -143,4 +143,8 @@ public class PeerInfo {
         return NetUtils.parseIpToBytes(ip).length == 16;
     }
 
+    public String getIpPort() {
+        return NetUtils.convertIpPort(ip, port);
+    }
+
 }

@@ -194,14 +194,6 @@ public class Peer {
         return NetUtils.convertIpPort(getIp(), getPort());
     }
 
-
-//    public void handShakeSent() {
-
-    /// /        this.session.isHandShakeSent.set(true);
-//        if (isHandshakeDone()) {
-//            this.getTask().emitEvent(new PeerHandshakeSuccessEvent(this, getTask()));
-//        }
-//    }
     public void metadataHandShakeSent() {
         this.session.isMetadataHandShakeSent.set(true);
         if (isMetadataHandShakeDone()) {
@@ -221,7 +213,7 @@ public class Peer {
      * 请求pieceBlock
      */
     public void onRequestPieceBlock(int pieceIndex, int blockIndex) {
-//        log.debug("{}:{} 设置正在下载分片,{}:{}", getIp(), getPort(), pieceIndex, blockIndex);
+//        log.debug("{} 设置正在下载分片,{}:{}", getIpPort(), pieceIndex, blockIndex);
         session.pieceBlockRequestTimestampMap.put(pieceIndex + ":" + blockIndex, System.currentTimeMillis());
         this.emitEvent(new BlockRequestedEvent(this, getTask(), pieceIndex, blockIndex));
     }
@@ -237,7 +229,7 @@ public class Peer {
     }
 
     private void setNotRequestPieceBlock(int pieceIndex, int blockIndex, String reason) {
-//        log.debug("{}:{} 设置没有正在下载分片,{}:{},reason:{}", getIp(), getPort(), pieceIndex, blockIndex, reason);
+//        log.debug("{} 设置没有正在下载分片,{}:{},reason:{}", getIpPort(), pieceIndex, blockIndex, reason);
         session.pieceBlockRequestTimestampMap.remove(pieceIndex + ":" + blockIndex);
         pieceManager.onPeerBlockRemove(this, pieceIndex, blockIndex);
     }
@@ -265,7 +257,7 @@ public class Peer {
                 String[] split = entry.getKey().split(":");
                 int pieceIndex = Integer.parseInt(split[0]);
                 int blockIndex = Integer.parseInt(split[1]);
-//                log.debug("{}:{} 设置没有正在下载分片,{}:{},reason:{}", getIp(), getPort(), pieceIndex, blockIndex, "timeout");
+//                log.debug("{} 设置没有正在下载分片,{}:{},reason:{}", getIpPort(), pieceIndex, blockIndex, "timeout");
 
                 pieceManager.onPeerBlockRemove(this, pieceIndex, blockIndex);
                 iterator.remove();
@@ -297,7 +289,7 @@ public class Peer {
 
 
     public String toString() {
-        return String.format("%s:%s,infoHash:%s", getIp(), getPort(), ByteUtils.bytes2HexString(fileNodeId));
+        return String.format("%s,infoHash:%s", getIpPort(), ByteUtils.bytes2HexString(fileNodeId));
     }
 
     /**
@@ -342,12 +334,12 @@ public class Peer {
         if (!session.isSendFastMessage.get() && isSupportFastExtension()) {
 
             if (pieceManager.isHaveAll()) {
-                log.debug("发送至peer:{},fast扩展消息:have all", getIp());
+                log.debug("发送至peer:{},fast扩展消息:have all", getIpPort());
 //                write(PeerMessageEncode.createHaveAllMessage());
                 write(new TorrentHaveAllMessage(this));
             }
             if (pieceManager.isHaveNone()) {
-                log.debug("发送至peer:{},fast扩展消息:have none", getIp());
+                log.debug("发送至peer:{},fast扩展消息:have none", getIpPort());
 //                write(PeerMessageEncode.createHaveNoneMessage());
                 write(new TorrentHaveNoneMessage(this));
             }
@@ -362,7 +354,7 @@ public class Peer {
         if (isMetadataHandShakeDone() && this.session.havePieces != null) {
             // 自身有数据则 unchoke
             if (this.session.mySessionInfo.getIsChoked() && pieceManager.getDownloadedPieces().get() > 0 && !isPause.get()) {
-//            log.debug("发送 peer:{} unchoke message", getIp());
+//            log.debug("发送 peer:{} unchoke message", getIpPort());
                 write(new TorrentUnchokeMessage(this));
                 this.session.mySessionInfo.setIsChoked(false);
                 this.emitEvent(new PeerStatusEvent(this, getTask()));
@@ -442,7 +434,7 @@ public class Peer {
         } catch (Exception e) {
             log.error("remove Utp Connection error ", e);
         }
-        log.debug("peer:{}断开连接", getIp());
+        log.debug("peer:{}断开连接", getIpPort());
 
         pieceManager.onPeerDisconnect(this);
         this.session.setClosed(true);
@@ -752,7 +744,7 @@ public class Peer {
     private void sendChokeMessage() {
 //        ByteBuf chokeMessage = PeerMessageEncode.createChokeMessage();
         writeAndFlush(new TorrentChokeMessage(this));
-        log.debug("发送choked消息到: {}:{}", this.getIp(), this.getPort());
+        log.debug("发送choked消息到: {}", this.getIpPort(), this.getPort());
     }
 
 

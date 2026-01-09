@@ -36,7 +36,7 @@ public class UtpConnectionManager {
     private final ExecutorService cleanTask = Executors.newSingleThreadExecutor();
 
     @Getter
-    private final ScheduledExecutorService stateFrameScheduler =
+    private final ScheduledExecutorService scheduler =
             Executors.newSingleThreadScheduledExecutor();
 
 

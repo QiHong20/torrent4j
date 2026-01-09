@@ -19,6 +19,7 @@ import java.net.InetSocketAddress;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
@@ -121,6 +122,9 @@ public class UtpConnection {
 
     private UtpBaseDelayCalculator delayCalculator = new UtpBaseDelayCalculator();
 
+    private ScheduledFuture<?> timeoutTask; // 超时任务句柄
+    private ScheduledFuture<?> dataReSendTask; // 超时任务句柄
+
     private final UtpConnectionManager utpConnectionManager;
 
     private void finished() {
@@ -129,9 +133,7 @@ public class UtpConnection {
         utpConnectionManager.removeUtpConnection(ip, port);
     }
 
-    public boolean isFinished() {
-        return finished.get();
-    }
+
 
     // 数据重组缓存（如果业务数据被 UTP 分片，需缓存分片数据）
     // 简化版：假设业务数据不分片，直接透传；如需分片重组，可扩展为 Map<Short, ByteBuf> 缓存分片
@@ -150,52 +152,76 @@ public class UtpConnection {
         this.taskManager = taskManager;
         this.utpBtFrameMessageDispatcher = new UtpBtFrameMessageDispatcher(taskManager, ip, port, this);
 
-        new Thread(() -> {
-            while (true) {
-                try {
-                    Thread.sleep(500);
-                    //下面是检测重发
-                    this.checkConnection();
-                    if (System.currentTimeMillis() - lastResponseTime < 5 * 1000) {
-                        continue;
-                    }
-                    if (finished.get()) {
-                        //客户端才需要重连
-                        if (this.role == ConnectionRole.CLIENT) {
-                            taskManager.reConnectPeer(this.getPendingPeer());
-                        }
-                        return;
-                    }
-
-                    //一分钟未响应也断开连接
-                    if (System.currentTimeMillis() - lastResponseTime > 360 * 1000) {
-                        //TODO 断开连接回调
-                        log.debug("utp {}:{} 超时未响应，断开连接", ip, port);
-                        finished();
-                    }
-                    if (state == UtpConnectionState.CS_CONNECTED) {
-                        // 重发消息
-                        checkSendData();
-                    }
-                } catch (Exception e) {
-                    log.error("error is ", e);
-                }
-            }
-        }).start();
+        this.init();
 
 
     }
 
+    private void init() {
+        //判断超时任务
+        this.startTimeoutTask();
+        //检测数据重发任务
+        this.startDataReSendTask();
+    }
+
+    private void startDataReSendTask() {
+        if (dataReSendTask != null) {
+            dataReSendTask.cancel(false);
+        }
+        dataReSendTask = utpConnectionManager.getScheduler().schedule(
+                () -> {
+                    try {
+                        //下面是检测重发
+                        this.checkConnection();
+                        if (finished.get()) {
+                            //客户端才需要重连
+                            if (this.role == ConnectionRole.CLIENT) {
+                                taskManager.reConnectPeer(this.getPendingPeer());
+                            }
+                            return;
+                        }
+                        if (state == UtpConnectionState.CS_CONNECTED) {
+                            // 重发消息
+                            checkSendData();
+                        }
+                    } catch (Exception e) {
+                        log.error("error is ", e);
+                    }
+                    this.startDataReSendTask();
+                },
+                500, // SYN_SENT:5s, CONNECTED:360s
+                TimeUnit.MILLISECONDS
+        );
+    }
+
+
+    private void startTimeoutTask() {
+        if (timeoutTask != null) {
+            timeoutTask.cancel(false);
+        }
+        timeoutTask = utpConnectionManager.getScheduler().schedule(
+                () -> {
+                    if (finished.get()) return;
+                    if (System.currentTimeMillis() - lastResponseTime > (state == UtpConnectionState.CS_SYN_SENT ? 5000 : 360000)) {
+                        finished();
+                    } else {
+                        startTimeoutTask(); // 重新安排下一次检查
+                    }
+                },
+                state == UtpConnectionState.CS_SYN_SENT ? 5000 : 360000, // SYN_SENT:5s, CONNECTED:360s
+                TimeUnit.MILLISECONDS
+        );
+    }
+
+
+
+
     private void checkConnection() {
         if (state == UtpConnectionState.CS_SYN_SENT) {
-            // 连接超时
-            if (System.currentTimeMillis() - sentStSynTime > 5 * 1000) {
-                finished();
-            }
-            //发送syn数据包
-            else if (synPacket != null) {
-                write(synPacket);
 
+            //发送syn数据包
+            if (synPacket != null) {
+                write(synPacket);
             }
         }
 
@@ -442,7 +468,7 @@ public class UtpConnection {
 
     private void sendStateFrame() {
         if (stateFramePending.compareAndSet(false, true)) {
-            utpConnectionManager.getStateFrameScheduler().schedule(this::_sendStateFrame, STATE_FRAME_INTERVAL, TimeUnit.MILLISECONDS);
+            utpConnectionManager.getScheduler().schedule(this::_sendStateFrame, STATE_FRAME_INTERVAL, TimeUnit.MILLISECONDS);
         }
     }
 
@@ -578,6 +604,10 @@ public class UtpConnection {
     private void release() {
         this.utpBtFrameMessageDispatcher.release();
 //        this.sendExecutor.shutdown();
+    }
+
+    public boolean isFinished() {
+        return finished.get();
     }
 
 

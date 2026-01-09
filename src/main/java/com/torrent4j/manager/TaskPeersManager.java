@@ -149,7 +149,7 @@ public class TaskPeersManager {
             peer.incrementFailedCount();
             return;
         }
-        log.debug("准备连接{}:{},连接模式：{}，是否加密:{}", pendingPeer.getIp(), pendingPeer.getPort(), pendingPeer.getConnectionAttempt().getMode(), pendingPeer.getConnectionAttempt().isEncrypted());
+        log.debug("准备连接{},连接模式：{}，是否加密:{}", pendingPeer.getIpPort(), pendingPeer.getConnectionAttempt().getMode(), pendingPeer.getConnectionAttempt().isEncrypted());
         switch (pendingPeer.getConnectionAttempt().getMode()) {
             case TCP -> //发起 tcp 连接
                     this.tcpConnect(pendingPeer);

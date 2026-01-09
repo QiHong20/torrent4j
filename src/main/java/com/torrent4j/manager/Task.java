@@ -77,7 +77,7 @@ public class Task {
     private final ExecutorService foundPeerExecutor = Executors.newSingleThreadExecutor();
 
     // 固定大小多线程池（核心线程=最大线程=EVENT_THREAD_COUNT，队列容量1000）
-    private static final ExecutorService eventExecutor = Executors.newFixedThreadPool(
+    private final ExecutorService eventExecutor = Executors.newFixedThreadPool(
             4,
             r -> {
                 Thread thread = new Thread(r);

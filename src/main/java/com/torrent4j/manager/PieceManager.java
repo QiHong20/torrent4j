@@ -372,7 +372,7 @@ public class PieceManager {
                 //标记该 piece已经没有请求了
                 requestedPieces.clear(pieceIndex);
                 downloadedPieces.incrementAndGet();
-                log.debug("分片 {}/{} 下载完成! ({}%%)\n", pieceIndex + 1, getMetadataInfo().getPieceCount(), (downloadedPieces.get() * 100) / getMetadataInfo().getPieceCount());
+                log.debug("分片{} 下载完成! ({}/{},{}%)\n", pieceIndex, pieceIndex + 1, getMetadataInfo().getPieceCount(), (downloadedPieces.get() * 100) / getMetadataInfo().getPieceCount());
                 piece.setIsDownloadDone();
 
                 try {

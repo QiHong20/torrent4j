@@ -94,10 +94,10 @@ public class TaskManager {
     /**
      * 监听器
      */
-    private static final CopyOnWriteArrayList<TaskManagerListener> listeners = new CopyOnWriteArrayList<>();
+    private final CopyOnWriteArrayList<TaskManagerListener> listeners = new CopyOnWriteArrayList<>();
 
     // 固定大小多线程池（核心线程=最大线程=EVENT_THREAD_COUNT，队列容量1000）
-    private static final ExecutorService eventExecutor = Executors.newFixedThreadPool(
+    private final ExecutorService eventExecutor = Executors.newFixedThreadPool(
             1,
             r -> {
                 Thread thread = new Thread(r);
@@ -701,6 +701,10 @@ public class TaskManager {
 
     public List<String> getRunningInfoHashHexList() {
         return tasks.values().stream().filter(Task::isRunning).map(Task::getInfoHash).toList();
+    }
+
+    public void shutdown() {
+        //TODO 关闭
     }
 
 
