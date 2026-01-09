@@ -456,11 +456,15 @@ public class PieceManager {
 
         synchronized (piece) {
             log.debug("收到{}的分片数据 {}:{}  大小: {},第{}/{}块,{}%", peer.getIpPort(), pieceIndex, blockIndex, data.length, blockIndex, getMetadataInfo().getPieceLength() / (16 * 1024) - 1, piece.getCompletedRate() * 100);
+            if (piece.isComplete()) {
+                log.error("异常情况,piece已完成");
+            }
             piece.storeBlock(blockIndex, data);
             this.onResponsePeerBlock(peer, pieceIndex, blockIndex);
             if (!this.checkInvalidPeer().isEmpty()) {
                 log.error("异常情况");
             }
+
             if (piece.isDownloadDone()) {
                 this.onPieceCompleted(pieceIndex);
                 this.task.emitEvent(new PieceDownloadedEvent(task, pieceIndex, piece.getLength(), TorrentUtils.getBlockAmount(getMetadataInfo().getPieceLength()), piece.getDownloadDurationTime()));
