@@ -5,6 +5,7 @@ import com.torrent4j.manager.TaskManager;
 import com.torrent4j.manager.event.PeerHandshakeSuccessEvent;
 import com.torrent4j.manager.event.TorrentCompletedEvent;
 import com.torrent4j.manager.event.TorrentDownloadSpeedEvent;
+import com.torrent4j.model.PeerInfo;
 import com.torrent4j.model.TorrentHandle;
 import lombok.extern.slf4j.Slf4j;
 import org.junit.jupiter.api.AfterEach;
@@ -12,6 +13,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.io.File;
+import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -86,6 +88,10 @@ public class UtpTwoSeedsOnePeerTest {
                     progressLatch.countDown();
                 }
             } else if (event instanceof TorrentCompletedEvent completedEvent) {
+                List<PeerInfo> peers = completedEvent.getPeers();
+                for (PeerInfo peerInfo : peers) {
+                    log.info("Completed download from peer: {},download:{},upload:{}", peerInfo.getIpPort(), peerInfo.getDownload(), peerInfo.getUpload());
+                }
                 downloadDoneLatch.countDown();
             }
         });
