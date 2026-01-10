@@ -3,6 +3,7 @@ package com.torrent4j.utils;
 import io.netty.buffer.ByteBuf;
 
 import java.util.HexFormat;
+import java.util.List;
 
 public class ByteUtils {
     public static byte[] int2Bytes(int value, int byteCount) {
@@ -102,6 +103,18 @@ public class ByteUtils {
         byte[] result = new byte[bytes.length + reset.length];
         System.arraycopy(bytes, 0, result, 0, bytes.length);
         System.arraycopy(reset, 0, result, bytes.length, reset.length);
+        return result;
+    }
+
+    public static byte[] concat(List<byte[]> bytesList) {
+
+        int totalLength = bytesList.stream().mapToInt(bytes -> bytes.length).sum();
+        byte[] result = new byte[totalLength];
+        int offset = 0;
+        for (byte[] bytes : bytesList) {
+            System.arraycopy(bytes, 0, result, offset, bytes.length);
+            offset += bytes.length;
+        }
         return result;
     }
 }

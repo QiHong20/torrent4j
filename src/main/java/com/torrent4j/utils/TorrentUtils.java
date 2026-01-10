@@ -7,6 +7,7 @@ import lombok.extern.slf4j.Slf4j;
 
 import java.io.*;
 import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.*;
@@ -471,5 +472,268 @@ public class TorrentUtils {
         // 剩余字节 < 默认 Block 大小 → 取剩余字节数，否则取默认大小
         return remainingBytes < defaultBlockSize ? (int) remainingBytes : defaultBlockSize;
     }
+
+
+    @Data
+    public static class GenerateTorrent {
+        private String name;
+
+        private int pieceLength;
+
+        private long totalLength;
+
+        private List<byte[]> pieceSha1List;
+
+        private List<GenerateTorrentFile> files;
+
+        @Data
+        public static class GenerateTorrentFile {
+
+            private int index;
+            private long length;
+            private String path;
+
+            private File file;
+        }
+
+        public byte[] toBytes() {
+
+            Map<String, Object> objectObjectMap = new HashMap<>();
+
+            Map<String, Object> info = new HashMap<>();
+            info.put("name", name.getBytes(StandardCharsets.UTF_8));
+
+            info.put("piece length", pieceLength);
+            info.put("pieces", ByteUtils.concat(pieceSha1List));
+
+            if (files.size() == 1) {
+                info.put("length", files.get(0).getLength());
+            } else {
+                List<Map<String, Object>> fileList = new ArrayList<>();
+
+                for (GenerateTorrentFile file : files) {
+                    Map<String, Object> fileMap = new HashMap<>();
+                    fileMap.put("length", file.getLength());
+                    fileMap.put("path", Arrays.stream(file.getPath().split("/")).map(v -> v.getBytes(StandardCharsets.UTF_8)).toList());
+                    fileList.add(fileMap);
+                }
+                info.put("files", fileList);
+            }
+            objectObjectMap.put("info", info);
+
+            return BEncodeParser.encode(objectObjectMap);
+        }
+    }
+
+    public static GenerateTorrent createMetadataInfo(File torrentSource) throws IOException {
+        // 1. 入参合法性校验
+        if (!torrentSource.exists()) {
+            throw new FileNotFoundException("种子源文件/目录不存在: " + torrentSource.getAbsolutePath());
+        }
+
+        // 2. 初始化 MetadataInfo 核心参数
+        GenerateTorrent metadataInfo = new GenerateTorrent();
+        List<GenerateTorrent.GenerateTorrentFile> torrentFiles = new ArrayList<>();
+        long totalFileLength = 0L;
+
+        // 3. 区分处理：单个文件 / 目录（递归收集所有文件）
+        String rootName = torrentSource.getName(); // 种子根名称（单个文件为文件名，目录为目录名）
+        if (torrentSource.isFile()) {
+            // 3.1 单个文件场景
+            GenerateTorrent.GenerateTorrentFile singleFile = new GenerateTorrent.GenerateTorrentFile();
+            singleFile.setIndex(0); // 单个文件索引为0
+            singleFile.setLength(torrentSource.length());
+            singleFile.setPath(torrentSource.getName()); // 文件路径段
+            singleFile.setFile(torrentSource);
+            torrentFiles.add(singleFile);
+            totalFileLength = torrentSource.length();
+            metadataInfo.setName(torrentSource.getName()); // 种子名称为文件名
+        } else {
+            // 3.2 目录场景：递归收集所有文件，按相对路径排序
+            List<File> allFiles = listAllFilesRecursively(torrentSource);
+            long currentOffset = 0L;
+            int fileIndex = 0;
+            for (File file : allFiles) {
+                // 计算文件相对于根目录的路径段（比如 "dir1/file.txt" → ["dir1", "file.txt"]）
+                String relativePath = getRelativePath(torrentSource, file);
+//                List<String> pathSegments = Arrays.asList(relativePath.split(File.separator));
+
+                GenerateTorrent.GenerateTorrentFile dirFile = new GenerateTorrent.GenerateTorrentFile();
+                dirFile.setIndex(fileIndex++);
+                dirFile.setLength(file.length());
+                dirFile.setPath(relativePath);
+                dirFile.setFile(file);
+
+//                dirFile.setBeginOfTorrent(currentOffset); // 累计偏移
+//                dirFile.setEndOfTorrent(currentOffset + file.length()); // 结束偏移
+                torrentFiles.add(dirFile);
+
+                totalFileLength += file.length();
+//                currentOffset = dirFile.getEndOfTorrent();
+            }
+            metadataInfo.setName(rootName); // 种子名称为目录名
+        }
+
+        // 4. 设置核心元数据
+        metadataInfo.setFiles(torrentFiles);
+        metadataInfo.setTotalLength(totalFileLength);
+        // 4.1 自动计算合理的分片长度（根据总大小适配，符合BT协议惯例）
+        int pieceLength = calculateOptimalPieceLength(totalFileLength);
+        metadataInfo.setPieceLength(pieceLength);
+        log.info("种子元数据初始化完成：名称={}, 总大小={}MB, 分片长度={}KB, 文件数={}",
+                metadataInfo.getName(),
+                totalFileLength / 1024 / 1024.0,
+                pieceLength / 1024,
+                torrentFiles.size());
+
+        // 5. 计算所有 Piece 的 SHA1 哈希（核心步骤）
+        List<byte[]> pieceSha1s = calculatePieceHashes(metadataInfo);
+        metadataInfo.setPieceSha1List(pieceSha1s); // 假设MetadataInfo有该字段存储分片哈希
+
+        return metadataInfo;
+
+
+    }
+
+    /**
+     * 计算所有 Piece 的 SHA1 哈希（按BT协议分块计算）
+     */
+    private static List<byte[]> calculatePieceHashes(GenerateTorrent metadataInfo) throws IOException {
+        List<byte[]> pieceSha1s = new ArrayList<>();
+        int pieceLength = metadataInfo.getPieceLength();
+        long totalLength = metadataInfo.getTotalLength();
+        long totalPieces = (totalLength + pieceLength - 1) / pieceLength; // 向上取整
+
+        // 初始化分片缓冲区
+        ByteBuffer pieceBuffer = ByteBuffer.allocate(pieceLength);
+        MessageDigest sha1;
+        try {
+            sha1 = MessageDigest.getInstance("SHA-1");
+        } catch (NoSuchAlgorithmException e) {
+            throw new RuntimeException("SHA-1算法不可用", e);
+        }
+
+        // 按文件列表读取数据，填充分片缓冲区
+        List<GenerateTorrent.GenerateTorrentFile> torrentFiles = metadataInfo.getFiles();
+        int currentPieceIndex = 0;
+        long bytesProcessed = 0L;
+
+        for (GenerateTorrent.GenerateTorrentFile torrentFile : torrentFiles) {
+            File file = torrentFile.getFile();
+
+            try (RandomAccessFile raf = new RandomAccessFile(file, "r")) {
+                long fileRemaining = torrentFile.getLength();
+                long fileOffset = 0L;
+
+                while (fileRemaining > 0) {
+                    // 计算当前分片剩余空间
+                    int bufferRemaining = pieceLength - pieceBuffer.position();
+                    if (bufferRemaining == 0) {
+                        // 分片缓冲区满，计算哈希并重置
+                        sha1.update(pieceBuffer.array());
+                        pieceSha1s.add(sha1.digest());
+                        pieceBuffer.clear();
+                        sha1.reset();
+                        currentPieceIndex++;
+                        log.debug("已计算分片 {} 的哈希（共 {} 个）", currentPieceIndex, totalPieces);
+                    }
+
+                    // 读取数据到缓冲区
+                    int readLength = (int) Math.min(bufferRemaining, fileRemaining);
+                    byte[] tempBuffer = new byte[readLength];
+                    raf.seek(fileOffset);
+                    int actualRead = raf.read(tempBuffer);
+                    if (actualRead == -1) {
+                        break; // 文件读取完毕
+                    }
+
+                    // 填充分片缓冲区
+                    pieceBuffer.put(tempBuffer, 0, actualRead);
+                    bytesProcessed += actualRead;
+                    fileOffset += actualRead;
+                    fileRemaining -= actualRead;
+                }
+            }
+        }
+
+        // 处理最后一个分片（可能不满）
+        if (pieceBuffer.position() > 0) {
+            // 截取实际数据长度，计算哈希
+            byte[] lastPieceData = Arrays.copyOfRange(pieceBuffer.array(), 0, pieceBuffer.position());
+            sha1.update(lastPieceData);
+            pieceSha1s.add(sha1.digest());
+            currentPieceIndex++;
+        }
+
+        // 校验分片数量是否匹配
+        if (pieceSha1s.size() != totalPieces) {
+            throw new IOException(String.format("分片哈希数量不匹配：计算出 %d 个，预期 %d 个",
+                    pieceSha1s.size(), totalPieces));
+        }
+
+        log.info("分片哈希计算完成：共 {} 个分片", pieceSha1s.size());
+        return pieceSha1s;
+    }
+
+    /**
+     * 根据文件总大小计算最优分片长度（BT协议惯例）
+     * 参考标准：<1GB → 256KB；1GB-5GB → 512KB；5GB-10GB → 1MB；>10GB → 2MB
+     */
+    private static int calculateOptimalPieceLength(long totalLength) {
+        long totalGB = totalLength / (1024 * 1024 * 1024);
+        if (totalGB < 1) {
+            return 256 * 1024; // 256KB
+        } else if (totalGB < 5) {
+            return 512 * 1024; // 512KB
+        } else if (totalGB < 10) {
+            return 1024 * 1024; // 1MB
+        } else {
+            return 2 * 1024 * 1024; // 2MB
+        }
+    }
+
+    /**
+     * 计算文件相对于根目录的相对路径
+     */
+    private static String getRelativePath(File rootDir, File file) throws IOException {
+        String rootPath = rootDir.getCanonicalPath();
+        String filePath = file.getCanonicalPath();
+        // 确保文件在根目录下
+        if (!filePath.startsWith(rootPath)) {
+            throw new IllegalArgumentException("文件 " + file + " 不在根目录 " + rootDir + " 下");
+        }
+        // 截取相对路径（去掉根目录部分，去掉开头的分隔符）
+        String relativePath = filePath.substring(rootPath.length());
+        if (relativePath.startsWith(File.separator)) {
+            relativePath = relativePath.substring(1);
+        }
+        return relativePath;
+    }
+
+    /**
+     * 递归列出目录下所有文件（按路径排序，保证一致性）
+     */
+    private static List<File> listAllFilesRecursively(File rootDir) {
+        List<File> fileList = new ArrayList<>();
+        File[] files = rootDir.listFiles();
+        if (files == null) {
+            return fileList;
+        }
+        // 按文件名排序，保证生成的种子哈希一致
+        Arrays.sort(files, Comparator.comparing(File::getName));
+
+        for (File file : files) {
+            if (file.isDirectory()) {
+                fileList.addAll(listAllFilesRecursively(file));
+            } else {
+                // 跳过隐藏文件/临时文件
+                if (!file.getName().startsWith(".")) {
+                    fileList.add(file);
+                }
+            }
+        }
+        return fileList;
+    }
+
 
 }

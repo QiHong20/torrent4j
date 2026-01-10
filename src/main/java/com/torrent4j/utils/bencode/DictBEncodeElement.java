@@ -31,6 +31,26 @@ public class DictBEncodeElement extends BEncodeElement {
         return map.get(stringBEncodeElement);
     }
 
+    public String getString(String key) {
+        StringBEncodeElement stringBEncodeElement = keyMap.get(key);
+        BEncodeElement bEncodeElement = map.get(stringBEncodeElement);
+        if (bEncodeElement instanceof StringBEncodeElement stringBEncodeElement1) {
+            return stringBEncodeElement1.getString(StandardCharsets.UTF_8);
+        } else {
+            throw new RuntimeException("不是字符串");
+        }
+    }
+
+    public Long getLong(String key) {
+        StringBEncodeElement stringBEncodeElement = keyMap.get(key);
+        BEncodeElement bEncodeElement = map.get(stringBEncodeElement);
+        if (bEncodeElement instanceof NumberBEncodeElement stringBEncodeElement1) {
+            return stringBEncodeElement1.getLong();
+        } else {
+            throw new RuntimeException("不是long");
+        }
+    }
+
     public boolean containsKey(String key) {
         return keyMap.containsKey(key);
     }
@@ -55,4 +75,6 @@ public class DictBEncodeElement extends BEncodeElement {
 
         return stringBuilder.toString();
     }
+
+
 }
