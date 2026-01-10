@@ -187,6 +187,7 @@ public class PeerHandler {
         log.debug("收到peer:{} Interested消息", peer.getIpPort());
         peer.getPeerSessionInfo().setIsInterested(true);
         peer.emitEvent(new PeerStatusEvent(peer, peer.getTask()));
+        peer.sendInitMessage();
     }
 
     public void onNotInterestedMessage() {
