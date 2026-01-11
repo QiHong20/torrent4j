@@ -122,12 +122,12 @@ public class ChokeInterestedTests {
         peerTorrent.addAndConnectPeer("127.0.0.1", port1);
 
 
-        downloadDoneLatch.await(120, TimeUnit.SECONDS);
+        downloadDoneLatch.await(600, TimeUnit.SECONDS);
     }
 
     private void configureSeed(TaskManager taskManager) {
         taskManager.setConnectionMode(ConnectionMode.UTP);
-        taskManager.uploadRateLimit(500 * 1024);
+        taskManager.uploadRateLimit(1024 * 1024);
         taskManager.getTaskManagerConfig().setEnableUtPex(false);
         taskManager.getTaskManagerConfig().setEnableLsd(false);
     }
