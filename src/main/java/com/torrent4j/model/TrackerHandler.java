@@ -1,5 +1,6 @@
 package com.torrent4j.model;
 
+import com.torrent4j.enums.TrackerConnectionMode;
 import com.torrent4j.manager.TrackerManager;
 import com.torrent4j.utils.BEncodeParser;
 import com.torrent4j.utils.bencode.BEncodeElement;
@@ -17,6 +18,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Collectors;
 
 @Slf4j
 public class TrackerHandler {
@@ -30,6 +32,44 @@ public class TrackerHandler {
         this.trackerManager = trackerManager;
     }
 
+    public void scrape(ScrapeRequest scrapeRequest) {
+        try {
+            Tracker tracker = scrapeRequest.getTracker();
+
+            if (tracker == null) {
+                return;
+            }
+            if (tracker.getConnectionMode() != TrackerConnectionMode.Http) {
+                return;
+            }
+
+            String announce = tracker.getAddress();
+            if (announce == null) {
+                return;
+            }
+            String trackerUrl = this.buildScrapeUrl(scrapeRequest);
+            log.debug("scaperUrl is {}", trackerUrl);
+            HttpRequest request = HttpRequest.newBuilder()
+                    .uri(URI.create(trackerUrl))
+                    .timeout(Duration.ofSeconds(15))
+                    .build();
+            httpClient.sendAsync(request, HttpResponse.BodyHandlers.ofByteArray())
+                    .thenAccept(response -> {
+                        trackerManager.onScrape(scrapeRequest, response.body());
+                    });
+//            HttpResponse<byte[]> response = httpClient.send(request,
+//                    HttpResponse.BodyHandlers.ofByteArray());
+//
+//            return this.parseTrackerResponse(response.body());
+
+        } catch (Exception e) {
+            log.error("Tracker通信失败: {}", e.getMessage());
+//            return Collections.emptyList();
+        }
+    }
+
+
+
     public void announce(AnnounceRequest announceRequest) {
         try {
             Tracker tracker = announceRequest.getTracker();
@@ -37,7 +77,7 @@ public class TrackerHandler {
             if (tracker == null) {
                 return;
             }
-            if (tracker.getConnectionMode() != Tracker.TrackerConnectionMode.Http) {
+            if (tracker.getConnectionMode() != TrackerConnectionMode.Http) {
                 return;
             }
 
@@ -46,7 +86,7 @@ public class TrackerHandler {
                 return;
             }
             String trackerUrl = this.buildAnnounceUrl(announceRequest);
-            log.info("trackerUrl is {}", trackerUrl);
+            log.debug("announceUrl is {}", trackerUrl);
             HttpRequest request = HttpRequest.newBuilder()
                     .uri(URI.create(trackerUrl))
                     .timeout(Duration.ofSeconds(15))
@@ -67,10 +107,30 @@ public class TrackerHandler {
         }
     }
 
-    enum TrackerEvent {
+    enum TrackerAnnounceEvent {
         STARTED,
         STOPPED,
         COMPLETED
+    }
+
+    private String buildScrapeUrl(ScrapeRequest scrapeRequest) {
+
+//        announceUrl = "https://tracker.moeblog.cn:443/announce";
+
+        String address = scrapeRequest.getTracker().getAddress();
+        address = address.replace("announce", "scrape");
+
+        String param = scrapeRequest.getInfoHash().stream().map(infoHash -> {
+//            String infoHashItem = URLEncoder.encode(
+//                    new String(infoHash, StandardCharsets.US_ASCII),
+//                    StandardCharsets.US_ASCII);
+
+//            String infoHashItem = ByteUtils.bytes2HexString(infoHash);
+            String infoHashItem = UrlEncoder.encodeBytes(infoHash);
+
+            return "info_hash=" + infoHashItem;
+        }).collect(Collectors.joining("&"));
+        return address + "?" + param;
     }
 
     private String buildAnnounceUrl(AnnounceRequest announceRequest) {
@@ -89,7 +149,7 @@ public class TrackerHandler {
                 "left=" + announceRequest.getLeft(),
                 //紧凑
                 "compact=1",
-                "event=" + (announceRequest.getEvent() == TrackerEvent.STARTED ? "started" : announceRequest.getEvent() == TrackerEvent.STOPPED ? "stopped" : announceRequest.getEvent() == TrackerEvent.COMPLETED ? "completed" : "")
+                "event=" + (announceRequest.getEvent() == TrackerAnnounceEvent.STARTED ? "started" : announceRequest.getEvent() == TrackerAnnounceEvent.STOPPED ? "stopped" : announceRequest.getEvent() == TrackerAnnounceEvent.COMPLETED ? "completed" : "")
         );
     }
 
@@ -133,4 +193,31 @@ public class TrackerHandler {
 //        trackerHandler.announce(metadataInfo, metadataInfo.totalSize(), 6881);
 //
 //    }
+
+
+    public static class UrlEncoder {
+        // 安全字符：0-9, a-z, A-Z, '-', '.', '_', '～'
+        private static boolean isUnreserved(int b) {
+            return (b >= '0' && b <= '9') ||
+                    (b >= 'a' && b <= 'z') ||
+                    (b >= 'A' && b <= 'Z') ||
+                    b == '-' || b == '.' || b == '_' || b == '～';
+        }
+
+        /**
+         * 将原始字节数组按 BitTorrent 规范进行 URL 编码
+         */
+        public static String encodeBytes(byte[] data) {
+            StringBuilder sb = new StringBuilder();
+            for (byte b : data) {
+                int unsigned = b & 0xFF; // 转为 0～255
+                if (isUnreserved(unsigned)) {
+                    sb.append((char) unsigned);
+                } else {
+                    sb.append(String.format("%%%02X", unsigned)); // 大写十六进制
+                }
+            }
+            return sb.toString();
+        }
+    }
 }

@@ -34,5 +34,5 @@ public class AnnounceRequest {
     /**
      * 触发事件
      */
-    private TrackerHandler.TrackerEvent event;
+    private TrackerHandler.TrackerAnnounceEvent event;
 }

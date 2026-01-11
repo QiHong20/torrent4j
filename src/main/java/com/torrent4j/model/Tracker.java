@@ -1,5 +1,7 @@
 package com.torrent4j.model;
 
+import com.torrent4j.enums.TrackerConnectionMode;
+import com.torrent4j.enums.TrackerState;
 import lombok.Getter;
 
 public class Tracker {
@@ -28,25 +30,6 @@ public class Tracker {
 
     @Getter
     private TrackerState state = TrackerState.UNKNOWN;
-
-    enum TrackerState {
-        /**
-         * 状态未知
-         */
-        UNKNOWN,
-        /**
-         * 已连接
-         */
-        CONNECTED,
-        /**
-         * 无法连接
-         */
-        CANNOT_CONNECT
-    }
-
-    enum TrackerConnectionMode {
-        Http, Udp,
-    }
 
     public Tracker(String address) {
         this.address = address;

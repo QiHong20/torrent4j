@@ -6,6 +6,7 @@ import lombok.Setter;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * 字典
@@ -29,6 +30,10 @@ public class DictBEncodeElement extends BEncodeElement {
     public BEncodeElement get(String key) {
         StringBEncodeElement stringBEncodeElement = keyMap.get(key);
         return map.get(stringBEncodeElement);
+    }
+
+    public BEncodeElement get(StringBEncodeElement key) {
+        return map.get(key);
     }
 
     public String getString(String key) {
@@ -77,4 +82,7 @@ public class DictBEncodeElement extends BEncodeElement {
     }
 
 
+    public Set<StringBEncodeElement> keySet() {
+        return map.keySet();
+    }
 }
