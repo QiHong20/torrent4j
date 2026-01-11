@@ -55,7 +55,7 @@ public class TorrentMetadataUtPexMessage extends TorrentMessage {
         return this.encrypt(Unpooled.buffer()
                 .writeInt(2 + encode.length)
                 .writeByte(20)
-                .writeByte(peer.getMetadataExtendInfo().getUtMetadata())
+                .writeByte(peer.getMetadataExtendInfo().getUtPex())
                 .writeBytes(encode));
     }
 }
