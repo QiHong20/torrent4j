@@ -422,6 +422,10 @@ public class TaskManager {
         }
     }
 
+    public boolean isEnableUtPex() {
+        return taskManagerConfig.isEnableUtPex();
+    }
+
     public Peer onFrontMessage(Channel channel, String ip, int port, ByteBuf buf) {
         PendingPeer pendingPeer = getPendingPeer(ip, port);
         if (pendingPeer == null) {

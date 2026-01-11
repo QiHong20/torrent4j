@@ -117,4 +117,14 @@ public class ByteUtils {
         }
         return result;
     }
+
+    public static byte[] concatByteList(List<Byte> byteList) {
+
+        byte[] result = new byte[byteList.size()];
+
+        for (int i = 0; i < byteList.size(); i++) {
+            result[i] = byteList.get(i);
+        }
+        return result;
+    }
 }

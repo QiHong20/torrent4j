@@ -7,6 +7,7 @@ import lombok.extern.slf4j.Slf4j;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.UnknownHostException;
+import java.util.Arrays;
 
 @Slf4j
 public class NetUtils {
@@ -69,6 +70,14 @@ public class NetUtils {
         }
     }
 
+    public static boolean equals(String ipPort1, String ipPort2) {
+        IpPort ipPortEntity1 = convertIpPort(ipPort1);
+        IpPort ipPortEntity2 = convertIpPort(ipPort2);
+
+        return Arrays.equals(ipPortEntity1.getIpBytes(), ipPortEntity2.getIpBytes()) && Arrays.equals(ipPortEntity1.getPortBytes(), ipPortEntity2.getPortBytes());
+
+    }
+
     public static int getPort(ChannelHandlerContext ctx) {
         if (ctx.channel().remoteAddress() instanceof InetSocketAddress inetSocketAddress) {
            return inetSocketAddress.getPort();
@@ -87,6 +96,14 @@ public class NetUtils {
 
     }
 
+    public static boolean isIpv4(byte[] ipBytes) {
+        return ipBytes.length == 4;
+    }
+
+    public static boolean isIpv6(byte[] ipBytes) {
+        return ipBytes.length == 16;
+    }
+
     @Data
     public static class IpPort {
         private final String ip;
@@ -99,6 +116,14 @@ public class NetUtils {
 
         public String toString() {
             return ip + ":" + port;
+        }
+
+        public byte[] getIpBytes() {
+            return parseIpToBytes(ip);
+        }
+
+        public byte[] getPortBytes() {
+            return parsePortToBytes(port);
         }
     }
 
@@ -152,6 +177,10 @@ public class NetUtils {
     public static String convertIpPort(String ip, int port) {
         //ip
         return getRealIp(ip) + ":" + port;
+    }
+
+    public static String convertIpPort(byte[] ip, byte[] port) {
+        return NetUtils.convertIp(ip) + ":" + NetUtils.convertPort(port);
     }
 
     private static String getRealIp(String ip) {

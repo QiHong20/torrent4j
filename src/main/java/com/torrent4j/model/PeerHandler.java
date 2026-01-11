@@ -111,8 +111,8 @@ public class PeerHandler {
         List<PexMessageItem> pexMessageItemList = PeerMessageDecode.decodePexMessage(utPexData);
         TaskManager taskManager = peer.getTask().getTaskManager();
 
-        //未打开utPex
-        if (!taskManager.getTaskManagerConfig().isEnableUtPex()) {
+        //未打开 utPex
+        if (!taskManager.isEnableUtPex()) {
             return;
         }
         pexMessageItemList.stream()
@@ -123,6 +123,7 @@ public class PeerHandler {
                 });
 
     }
+
 
     /**
      * 检测是否需要修改非阻塞和感兴趣

@@ -3,6 +3,7 @@ package com.torrent4j.manager;
 import com.torrent4j.manager.event.PeerStatusEvent;
 import com.torrent4j.model.Peer;
 import com.torrent4j.model.PendingPeer;
+import com.torrent4j.model.UtPexNode;
 import com.torrent4j.model.message.send.TorrentHaveMessage;
 import com.torrent4j.server.TcpServer;
 import com.torrent4j.server.UdpServer;
@@ -236,5 +237,13 @@ public class TaskPeersManager {
                 peer.writeAndFlush(new TorrentHaveMessage(peer, pieceIndex));
             }
         });
+    }
+
+    public List<UtPexNode> getUtPexNodeList() {
+        return peerMap.values().stream()
+                .filter(Peer::isConnecting)
+                .map(UtPexNode::new)
+                .toList();
+
     }
 }

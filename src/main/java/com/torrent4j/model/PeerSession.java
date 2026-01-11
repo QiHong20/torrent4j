@@ -6,7 +6,9 @@ import com.torrent4j.manager.PieceManager;
 import com.torrent4j.model.message.send.TorrentHaveMessage;
 import com.torrent4j.model.message.send.TorrentKeepAliveMessage;
 import com.torrent4j.model.message.send.TorrentMessage;
+import com.torrent4j.model.message.send.TorrentMetadataUtPexMessage;
 import com.torrent4j.server.message.PeerMessage;
+import com.torrent4j.utils.NetUtils;
 import com.torrent4j.utils.NettyUtils;
 import com.torrent4j.utils.TorrentUtils;
 import io.netty.channel.Channel;
@@ -15,6 +17,7 @@ import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
 
 import java.util.BitSet;
+import java.util.List;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Collectors;
@@ -113,6 +116,11 @@ public class PeerSession {
     private long lastSendHeartBeatTime = 0;
 
     /**
+     * 上一次发送的 utPex时间
+     */
+    private long lastSendUtPexTime = 0;
+
+    /**
      * 上一次的活动时间
      */
     private long lastActiveTime = System.currentTimeMillis();
@@ -159,6 +167,7 @@ public class PeerSession {
         this.havePiecesCounterToPiece = null;
     }
 
+
     /**
      * 设置定时任务
      */
@@ -175,10 +184,9 @@ public class PeerSession {
                     continue;
                 }
 
-                if (!(this.isMetadataHandShakeSent.get() && this.isMetadataHandShakeReceived.get())) {
+                if (!isMetadataHandShakeDone()) {
                     continue;
                 }
-
 
                 if (!channel.isActive() || isClosed.get()) {
                     log.debug("peer:{}连接已关闭", peer.getIpPort());
@@ -202,7 +210,20 @@ public class PeerSession {
                     isWrite = true;
                 }
                 PieceManager pieceManager = peer.getPieceManager();
-                //TODO 发送utPex消息
+                if (peer.getTask().getTaskManager().isEnableUtPex()) {
+                    if ((System.currentTimeMillis() - lastSendUtPexTime) > 60 * 1000) {
+                        //一分钟发送一次 utPex消息
+                        lastSendUtPexTime = System.currentTimeMillis();
+                        //TODO 发送utPex消息
+
+
+                        List<UtPexNode> utPexNodeList = peer.getTask().getTaskPeersManager().getUtPexNodeList();
+                        //排除自身
+                        utPexNodeList = utPexNodeList.stream().filter(utPexNode -> !NetUtils.equals(peer.getIpPort(), utPexNode.getIpPort())).collect(Collectors.toList());
+                        write(new TorrentMetadataUtPexMessage(peer, utPexNodeList));
+                    }
+                }
+
 
                 // 随机发送一个 have 消息
                 Integer pieceIndex = pieceManager.getOneNotHavePieceIndex(peer);
@@ -265,9 +286,6 @@ public class PeerSession {
             //复制一个fast pieces
             this.allowFastPieces = new BitSet(this.havePieces.length());
         }
-        if (this.havePieces != null) {
-
-        }
 
         bitfield = null;
 
@@ -315,5 +333,9 @@ public class PeerSession {
         }
         return havePieces.cardinality() * 1.0d / peer.getPieceManager().getMetadataInfo().getPieceCount();
 
+    }
+
+    public boolean isMetadataHandShakeDone() {
+        return this.isMetadataHandShakeSent.get() && this.isMetadataHandShakeReceived.get();
     }
 }

@@ -11,6 +11,10 @@ import java.util.Arrays;
 import java.util.List;
 
 public class PeerMessageDecode {
+    /**
+     * 解析Pex消息
+     * https://www.bittorrent.org/beps/bep_0011.html
+     */
     public static List<PexMessageItem> decodePexMessage(byte[] data) {
         BEncodeElement decode = BEncodeParser.decode(data);
         // 参考资料 https://www.bittorrent.org/beps/bep_0011.html
@@ -25,15 +29,18 @@ public class PeerMessageDecode {
                 if (pexMap.containsKey("added.f")) {
                     addFlags = BEncodeParser.getBytes(pexMap, "added.f");
                 }
-                for (int i = 0; i <= addeds.length - 6; i += 6) {
-                    byte[] ipBytes = Arrays.copyOfRange(addeds, i, i + 4);
-                    byte[] portBytes = Arrays.copyOfRange(addeds, i + 4, i + 6);
-                    byte flag = 0;
-                    if (addFlags != null && addFlags.length > 0) {
-                        flag = addFlags[i / 6];
+                if (addeds != null) {
+                    for (int i = 0; i <= addeds.length - 6; i += 6) {
+                        byte[] ipBytes = Arrays.copyOfRange(addeds, i, i + 4);
+                        byte[] portBytes = Arrays.copyOfRange(addeds, i + 4, i + 6);
+                        byte flag = 0;
+                        if (addFlags != null && addFlags.length > 0) {
+                            flag = addFlags[i / 6];
+                        }
+                        pexMessageItemList.add(new PexMessageItem(ipBytes, portBytes, false, flag));
                     }
-                    pexMessageItemList.add(new PexMessageItem(ipBytes, portBytes, false, flag));
                 }
+
 
             }
             //ipv6 添加
@@ -45,25 +52,29 @@ public class PeerMessageDecode {
                     addFlags = BEncodeParser.getBytes(pexMap, "added6.f");
 
                 }
-                for (int i = 0; i <= addeds.length - 18; i += 18) {
-                    byte[] ipBytes = Arrays.copyOfRange(addeds, i, i + 16);
-                    byte[] portBytes = Arrays.copyOfRange(addeds, i + 16, i + 18);
-                    byte flag = 0;
-                    if (addFlags != null && addFlags.length > 0) {
-                        flag = addFlags[i / 18];
+                if (addeds != null) {
+                    for (int i = 0; i <= addeds.length - 18; i += 18) {
+                        byte[] ipBytes = Arrays.copyOfRange(addeds, i, i + 16);
+                        byte[] portBytes = Arrays.copyOfRange(addeds, i + 16, i + 18);
+                        byte flag = 0;
+                        if (addFlags != null && addFlags.length > 0) {
+                            flag = addFlags[i / 18];
+                        }
+                        pexMessageItemList.add(new PexMessageItem(ipBytes, portBytes, false, flag));
                     }
-                    pexMessageItemList.add(new PexMessageItem(ipBytes, portBytes, false, flag));
                 }
             }
 
 
             //dropped ipv4
             if (pexMap.containsKey("dropped")) {
-                byte[] addeds = BEncodeParser.getBytes(pexMap, "dropped");
-                for (int i = 0; i <= addeds.length - 6; i += 6) {
-                    byte[] ipBytes = Arrays.copyOfRange(addeds, i, i + 4);
-                    byte[] portBytes = Arrays.copyOfRange(addeds, i + 4, i + 6);
-                    pexMessageItemList.add(new PexMessageItem(ipBytes, portBytes, true, (byte) 0));
+                byte[] dropped = BEncodeParser.getBytes(pexMap, "dropped");
+                if (dropped != null) {
+                    for (int i = 0; i <= dropped.length - 6; i += 6) {
+                        byte[] ipBytes = Arrays.copyOfRange(dropped, i, i + 4);
+                        byte[] portBytes = Arrays.copyOfRange(dropped, i + 4, i + 6);
+                        pexMessageItemList.add(new PexMessageItem(ipBytes, portBytes, true, (byte) 0));
+                    }
                 }
             }
             //dropped ipv6

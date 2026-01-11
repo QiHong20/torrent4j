@@ -39,8 +39,12 @@ public class PeerMessageEncode {
 
     /**
      * 创建扩展数据
+     * https://www.bittorrent.org/beps/bep_0004.html
+     * https://www.bittorrent.org/beps/bep_0005.html
+     * https://www.bittorrent.org/beps/bep_0006.html
+     * https://www.bittorrent.org/beps/bep_0010.html
      */
-    private static ByteBuf createExtensionData() {
+    public static ByteBuf createExtensionData() {
 
         ByteBuf buf = Unpooled.buffer(8);
         byte[] reserved = new byte[8];

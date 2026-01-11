@@ -34,7 +34,7 @@ public class Peer {
 
 
     /**
-     * 连接的节点的id
+     * 连接的节点的 id
      */
     @Setter
     @Getter
@@ -158,7 +158,11 @@ public class Peer {
 
 
     public boolean isMetadataHandShakeDone() {
-        return this.session.isMetadataHandShakeSent.get() && this.session.isMetadataHandShakeReceived.get();
+        if (session == null) {
+            return false;
+        }
+        return session.isMetadataHandShakeDone();
+
     }
 
     public boolean isMetadataHandShakeSent() {
@@ -905,4 +909,6 @@ public class Peer {
         }
         return session.getConnectionMode();
     }
+
+
 }

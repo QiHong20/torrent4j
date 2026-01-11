@@ -1,4 +1,4 @@
-package utp;
+package utpPacket;
 
 import com.torrent4j.utils.ByteUtils;
 import com.torrent4j.utp.model.UtpPacket;

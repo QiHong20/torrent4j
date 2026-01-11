@@ -20,5 +20,5 @@ public class MetadataExtendInfo {
     private String v;
 
 
-    private int e;
+    private int e = 0;
 }

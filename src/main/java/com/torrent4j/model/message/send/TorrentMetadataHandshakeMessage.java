@@ -44,7 +44,7 @@ public class TorrentMetadataHandshakeMessage extends TorrentMessage {
         extMap.put("ut_metadata", (int) MetadataExtendContants.utMetadataId); // 核心：声明支持 ut_metadata 扩展
 
         //是否启用utPex
-        if (peer.getTask().getTaskManager().getTaskManagerConfig().isEnableUtPex()) {
+        if (peer.getTask().getTaskManager().isEnableUtPex()) {
             extMap.put("ut_pex", (int) MetadataExtendContants.utPex); // 核心：声明支持 ut_pex 扩展
         }
         if (peer.getTask().getTaskManager().getServerEncryptionMode() == ServerEncryptionMode.NOT_ENCRYPTION) {
