@@ -4,6 +4,7 @@ import com.torrent4j.enums.FilePriority;
 import com.torrent4j.utils.BEncodeParser;
 import com.torrent4j.utils.ByteUtils;
 import com.torrent4j.utils.TorrentUtils;
+import com.torrent4j.utils.bencode.ArrayBEncodeElement;
 import com.torrent4j.utils.bencode.BEncodeElement;
 import com.torrent4j.utils.bencode.DictBEncodeElement;
 import com.torrent4j.utils.bencode.StringBEncodeElement;
@@ -48,7 +49,17 @@ public class MetadataInfo {
     private final boolean isSingleFile;
 
 
-    private String announce;
+    @Getter
+    private Set<String> announceList;
+
+    @Getter
+    private Long creationDate;
+
+    @Getter
+    private String comment;
+
+    @Getter
+    private String magnet;
 
 
 
@@ -131,7 +142,6 @@ public class MetadataInfo {
             BEncodeElement decode = BEncodeParser.decode(data);
             if (decode instanceof DictBEncodeElement torrentInfo) {
                 this.torrentInfo = torrentInfo;
-
                 if (this.torrentInfo.get("info") instanceof DictBEncodeElement info) {
                     this.metadata = info;
                 } else {
@@ -139,7 +149,35 @@ public class MetadataInfo {
 
                 }
                 this.infoHash = calculateInfoHash(this.metadata.getData());
-                this.announce = BEncodeParser.getString(this.metadata, "announce", StandardCharsets.UTF_8);
+
+                this.creationDate = BEncodeParser.getLong(this.torrentInfo, "creation date");
+                this.comment = BEncodeParser.getString(this.torrentInfo, "comment", StandardCharsets.UTF_8);
+                this.magnet = BEncodeParser.getString(this.torrentInfo, "magnet", StandardCharsets.UTF_8);
+
+                String announce = BEncodeParser.getString(this.torrentInfo, "announce", StandardCharsets.UTF_8);
+                if (announce != null) {
+                    this.announceList = new HashSet<>();
+                    this.announceList.add(announce);
+                }
+
+                List<BEncodeElement> announceList = BEncodeParser.getList(this.torrentInfo, "announce-list");
+                if (announceList != null) {
+                    for (BEncodeElement element : announceList) {
+                        if (element instanceof StringBEncodeElement stringBEncodeElement) {
+                            this.announceList.add(stringBEncodeElement.getString(StandardCharsets.UTF_8));
+                        } else if (element instanceof ArrayBEncodeElement arrayBEncodeElement) {
+                            for (BEncodeElement bEncodeElement : arrayBEncodeElement.getList()) {
+                                if (bEncodeElement instanceof StringBEncodeElement stringBEncodeElement) {
+                                    this.announceList.add(stringBEncodeElement.getString(StandardCharsets.UTF_8));
+                                }
+                            }
+                        }
+                    }
+                }
+
+                new Date(BEncodeParser.getLong(this.torrentInfo, "creation date") * 1000);
+
+
                 this.name = BEncodeParser.getString(info, "name", StandardCharsets.UTF_8);
                 this.pieceLength = BEncodeParser.getInt(info, "piece length");
                 this.pieces = BEncodeParser.getBytes(info, "pieces");
