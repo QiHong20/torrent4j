@@ -63,16 +63,20 @@ public class TaskManager {
     @Getter
     private ServerEncryptionMode serverEncryptionMode = ServerEncryptionMode.WHATEVER;
 
+
     /**
      * 连接模式
      */
     @Getter
     private ConnectionMode connectionMode = ConnectionMode.UTP_TCP;
     /**
-     * DHT实例
+     * DHT管理器
      */
     @Getter
     private final DhtManager dhtManager;
+
+    @Getter
+    private final TrackerManager trackerManager;
 
     /**
      * 全局限速器
@@ -115,6 +119,7 @@ public class TaskManager {
     public TaskManager(int port, boolean startDhtNetwork) {
         this.port = port;
         this.dhtManager = new DhtManager(this);
+        this.trackerManager = new TrackerManager(this);
         globalTrafficShapingHandler = new UdpTcpGlobalTrafficShapingHandler(
                 this,
                 new MultiThreadIoEventLoopGroup(NioIoHandler.newFactory()),
@@ -698,6 +703,14 @@ public class TaskManager {
 
     public String getNodeIdHex() {
         return ByteUtils.bytes2HexString(getDhtManager().getNodeId());
+    }
+
+    public void addTracker(String address) {
+        trackerManager.addTracker(address);
+    }
+
+    public void addTrackers(List<String> addresses) {
+        addresses.forEach(this::addTracker);
     }
 
     public List<String> getRunningInfoHashHexList() {

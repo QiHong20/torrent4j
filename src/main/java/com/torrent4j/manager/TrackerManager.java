@@ -7,11 +7,11 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 public class TrackerManager {
+
     /**
      * 任务管理器
      */
     private final TaskManager taskManager;
-
 
     /**
      * address => tracker
@@ -24,6 +24,9 @@ public class TrackerManager {
         this.taskManager = taskManager;
     }
 
+    /**
+     * 抓取
+     */
     public void scaper() {
         //TODO
     }
@@ -35,5 +38,12 @@ public class TrackerManager {
 
     public void onAnnounce(Tracker tracker, byte[] infoHash, byte[] data) {
 
+    }
+
+    public void addTracker(String address) {
+        if (trackerMap.containsKey(address)) {
+            return;
+        }
+        trackerMap.put(address, new Tracker(address));
     }
 }

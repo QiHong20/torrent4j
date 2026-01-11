@@ -9,6 +9,10 @@ public class Tracker {
 
     private long interval;
     private long minInterval;
+    /**
+     * 连接id （udpTracker）
+     */
+    private byte[] connectionId;
 
     private byte[] trackerId;
     /**
@@ -21,6 +25,24 @@ public class Tracker {
     private String failureReason;
     @Getter
     private final TrackerConnectionMode connectionMode;
+
+    @Getter
+    private TrackerState state = TrackerState.UNKNOWN;
+
+    enum TrackerState {
+        /**
+         * 状态未知
+         */
+        UNKNOWN,
+        /**
+         * 已连接
+         */
+        CONNECTED,
+        /**
+         * 无法连接
+         */
+        CANNOT_CONNECT
+    }
 
     enum TrackerConnectionMode {
         Http, Udp,
