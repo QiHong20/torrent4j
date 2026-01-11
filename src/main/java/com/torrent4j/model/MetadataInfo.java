@@ -23,6 +23,7 @@ public class MetadataInfo {
     @Getter
     private DictBEncodeElement metadata;
 
+    @Getter
     private final byte[] infoHash;
 
     @Getter
@@ -50,7 +51,7 @@ public class MetadataInfo {
 
 
     @Getter
-    private Set<String> announceList;
+    private List<String> announceList = new ArrayList<>();
 
     @Getter
     private Long creationDate;
@@ -60,7 +61,6 @@ public class MetadataInfo {
 
     @Getter
     private String magnet;
-
 
 
     public byte[] getMetadataBytes() {
@@ -156,7 +156,6 @@ public class MetadataInfo {
 
                 String announce = BEncodeParser.getString(this.torrentInfo, "announce", StandardCharsets.UTF_8);
                 if (announce != null) {
-                    this.announceList = new HashSet<>();
                     this.announceList.add(announce);
                 }
 
@@ -164,11 +163,18 @@ public class MetadataInfo {
                 if (announceList != null) {
                     for (BEncodeElement element : announceList) {
                         if (element instanceof StringBEncodeElement stringBEncodeElement) {
-                            this.announceList.add(stringBEncodeElement.getString(StandardCharsets.UTF_8));
+                            String string = stringBEncodeElement.getString(StandardCharsets.UTF_8);
+                            if (!this.announceList.contains(string)) {
+                                this.announceList.add(string);
+                            }
+
                         } else if (element instanceof ArrayBEncodeElement arrayBEncodeElement) {
                             for (BEncodeElement bEncodeElement : arrayBEncodeElement.getList()) {
                                 if (bEncodeElement instanceof StringBEncodeElement stringBEncodeElement) {
-                                    this.announceList.add(stringBEncodeElement.getString(StandardCharsets.UTF_8));
+                                    String string = stringBEncodeElement.getString(StandardCharsets.UTF_8);
+                                    if (!this.announceList.contains(string)) {
+                                        this.announceList.add(string);
+                                    }
                                 }
                             }
                         }
@@ -258,6 +264,7 @@ public class MetadataInfo {
         return bytesToHex(infoHash);
     }
 
+
     private String bytesToHex(byte[] bytes) {
         StringBuilder sb = new StringBuilder();
         for (byte b : bytes) {
@@ -293,10 +300,19 @@ public class MetadataInfo {
             file.setPriority(defaultFilePriority);
         }
     }
+
     public static MetadataInfo getMetadataInfo(File file) {
         return new MetadataInfo(file);
     }
+
     public static MetadataInfo getMetadataInfo(byte[] data) {
         return new MetadataInfo(data);
+    }
+
+    public String getAnnounce() {
+        if (this.announceList != null && !this.announceList.isEmpty()) {
+            return this.announceList.get(0);
+        }
+        return null;
     }
 }
