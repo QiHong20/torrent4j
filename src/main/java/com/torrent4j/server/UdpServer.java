@@ -3,6 +3,7 @@ package com.torrent4j.server;
 import com.torrent4j.contants.LsdConstants;
 import com.torrent4j.dht.DhtMessageHandler;
 import com.torrent4j.enums.ConnectionRole;
+import com.torrent4j.enums.PeerSource;
 import com.torrent4j.manager.Task;
 import com.torrent4j.manager.TaskManager;
 import com.torrent4j.model.PendingPeer;
@@ -210,7 +211,7 @@ public class UdpServer {
                 // 添加BT连接处理逻辑
                 Task task = taskManager.getTask(infoHashes[0]);
                 if (task != null && task.isRunning()) {
-                    task.connectToPeer(new PendingPeer(ConnectionRole.CLIENT, ByteUtils.hex2Bytes(infoHashes[0]), senderIp.getHostAddress(), btPort));
+                    task.connectToPeer(new PendingPeer(ConnectionRole.CLIENT, PeerSource.LSD, ByteUtils.hex2Bytes(infoHashes[0]), senderIp.getHostAddress(), btPort));
                 }
 
             } catch (Exception e) {

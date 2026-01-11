@@ -1,10 +1,7 @@
 package com.torrent4j.manager;
 
 import com.torrent4j.dht.DhtManager;
-import com.torrent4j.enums.ConnectionMode;
-import com.torrent4j.enums.ConnectionRole;
-import com.torrent4j.enums.MseHandshakeState;
-import com.torrent4j.enums.ServerEncryptionMode;
+import com.torrent4j.enums.*;
 import com.torrent4j.exception.MseVCVerifyException;
 import com.torrent4j.manager.event.Event;
 import com.torrent4j.manager.event.TaskManagerListener;
@@ -429,7 +426,7 @@ public class TaskManager {
     public Peer onFrontMessage(Channel channel, String ip, int port, ByteBuf buf) {
         PendingPeer pendingPeer = getPendingPeer(ip, port);
         if (pendingPeer == null) {
-            pendingPeer = new PendingPeer(ConnectionRole.SERVER, ip, port);
+            pendingPeer = new PendingPeer(ConnectionRole.SERVER, PeerSource.INCOME, ip, port);
             this.addPendingPeer(pendingPeer);
             if (getServerEncryptionMode() != ServerEncryptionMode.NOT_ENCRYPTION && !TorrentUtils.isPlainHandshake(ByteUtils.copyByteBuf2Bytes(buf))) {
                 pendingPeer.initEncryption();
@@ -577,7 +574,7 @@ public class TaskManager {
         Peer peer;
 
         if (pendingPeer == null || pendingPeer.getRole() == ConnectionRole.SERVER) {
-            //TODO encryption相关逻辑,如果是加密握手，则先生成pendingPeer，并且返回握手消息
+            // encryption相关逻辑,如果是加密握手，则先生成pendingPeer，并且返回握手消息
 
             peer = task.getPeer(ip, port);
             // 没有则直接生成peer并挂载到Task对象中,并且发送握手消息
@@ -585,7 +582,7 @@ public class TaskManager {
                 if (pendingPeer != null) {
                     peer = Peer.from(pendingPeer);
                 } else {
-                    peer = Peer.from(infoHashBytes, ip, port);
+                    peer = Peer.from(infoHashBytes, PeerSource.INCOME, ip, port);
                 }
             }
             task.addPeer(peer);

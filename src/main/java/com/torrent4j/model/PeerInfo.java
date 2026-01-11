@@ -2,6 +2,7 @@ package com.torrent4j.model;
 
 import com.torrent4j.enums.ConnectionMode;
 import com.torrent4j.enums.ConnectionRole;
+import com.torrent4j.enums.PeerSource;
 import com.torrent4j.utils.ByteUtils;
 import com.torrent4j.utils.NetUtils;
 import lombok.Data;
@@ -77,12 +78,6 @@ public class PeerInfo {
         DISCONNECTED
     }
 
-    enum PeerSource {
-        DHT,
-        PEX,
-        TRACKER,
-    }
-
 
     @Data
     public static class PeerInfoSessionStatus {
@@ -119,8 +114,8 @@ public class PeerInfo {
         //TODO 状态
         this.state = peer.isConnecting() ? PeerInfoState.CONNECTED : PeerInfoState.DISCONNECTED;
         this.role = peer.getRole();
-        //TODO 来源
-        this.source = PeerSource.DHT;
+        // 来源
+        this.source = peer.getSource();
         this.infoHash = ByteUtils.bytes2HexString(peer.getFileNodeId());
 
     }

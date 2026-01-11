@@ -214,9 +214,7 @@ public class PeerSession {
                     if ((System.currentTimeMillis() - lastSendUtPexTime) > 60 * 1000) {
                         //一分钟发送一次 utPex消息
                         lastSendUtPexTime = System.currentTimeMillis();
-                        //TODO 发送utPex消息
-
-
+                        // 发送utPex消息
                         List<UtPexNode> utPexNodeList = peer.getTask().getTaskPeersManager().getUtPexNodeList();
                         //排除自身
                         utPexNodeList = utPexNodeList.stream().filter(utPexNode -> !NetUtils.equals(peer.getIpPort(), utPexNode.getIpPort())).collect(Collectors.toList());

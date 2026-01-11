@@ -7,6 +7,7 @@ import com.google.common.cache.Weigher;
 import com.google.common.collect.Maps;
 import com.torrent4j.enums.ConnectionRole;
 import com.torrent4j.enums.FilePriority;
+import com.torrent4j.enums.PeerSource;
 import com.torrent4j.enums.PiecePriority;
 import com.torrent4j.manager.event.*;
 import com.torrent4j.model.*;
@@ -190,7 +191,7 @@ public class PieceManager {
                 this.verified.set(true);
                 fileOperationSingleThreadPool.submit(() -> {
                     for (PeerInfo activePeer : torrentResumeData.getActivePeers()) {
-                        task.connectToPeer(new PendingPeer(ConnectionRole.CLIENT, activePeer.getIp(), activePeer.getPort()));
+                        task.connectToPeer(new PendingPeer(ConnectionRole.CLIENT, PeerSource.LOCAL_CACHE, activePeer.getIp(), activePeer.getPort()));
                     }
                 });
 

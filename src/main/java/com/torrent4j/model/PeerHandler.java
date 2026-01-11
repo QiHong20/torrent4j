@@ -2,6 +2,7 @@ package com.torrent4j.model;
 
 import com.torrent4j.dht.DhtManager;
 import com.torrent4j.enums.ConnectionRole;
+import com.torrent4j.enums.PeerSource;
 import com.torrent4j.manager.TaskManager;
 import com.torrent4j.manager.event.BlockRequestedByPeerEvent;
 import com.torrent4j.manager.event.PeerMetadataHandshakeSuccessEvent;
@@ -118,7 +119,7 @@ public class PeerHandler {
         pexMessageItemList.stream()
                 .filter(v -> !v.isDropped())
                 .forEach(v -> {
-                    PendingPeer pendingPeer = new PendingPeer(ConnectionRole.CLIENT, peer.getFileNodeId(), v.getIpBytes(), v.getPortBytes());
+                    PendingPeer pendingPeer = new PendingPeer(ConnectionRole.CLIENT, PeerSource.PEX, peer.getFileNodeId(), v.getIpBytes(), v.getPortBytes());
                     taskManager.getDhtManager().addPendingPeer(pendingPeer);
                 });
 

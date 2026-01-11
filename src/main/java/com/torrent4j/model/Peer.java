@@ -3,6 +3,7 @@ package com.torrent4j.model;
 import com.torrent4j.enums.ConnectionMode;
 import com.torrent4j.enums.ConnectionRole;
 import com.torrent4j.enums.PeerMessageTypeEnum;
+import com.torrent4j.enums.PeerSource;
 import com.torrent4j.manager.MetadataPieceManager;
 import com.torrent4j.manager.PieceManager;
 import com.torrent4j.manager.Task;
@@ -131,29 +132,35 @@ public class Peer {
 
     @Getter
     private final long connectionTime = System.currentTimeMillis();
+    /**
+     *
+     */
+    @Getter
+    private final PeerSource source;
 
 
-    private Peer(byte[] fileNodeId, byte[] ipBytes, byte[] portBytes) {
+    private Peer(byte[] fileNodeId, PeerSource source, byte[] ipBytes, byte[] portBytes) {
         if (fileNodeId == null) {
             throw new RuntimeException("infoHash not be null");
         }
         this.fileNodeId = fileNodeId;
         this.ipBytes = ipBytes;
+        this.source = source;
         this.portBytes = portBytes;
         this.peerHandler = new PeerHandler(this);
     }
 
-    private Peer(byte[] fileNodeId, String ip, int port) {
-        this(fileNodeId, NetUtils.parseIpToBytes(ip), NetUtils.parsePortToBytes(port));
+    private Peer(byte[] fileNodeId, PeerSource source, String ip, int port) {
+        this(fileNodeId, source, NetUtils.parseIpToBytes(ip), NetUtils.parsePortToBytes(port));
     }
 
     public static Peer from(PendingPeer pendingPeer) {
-        return new Peer(pendingPeer.getFileNodeId(), pendingPeer.getIp(), pendingPeer.getPort());
+        return new Peer(pendingPeer.getFileNodeId(), pendingPeer.getSource(), pendingPeer.getIp(), pendingPeer.getPort());
 
     }
 
-    public static Peer from(byte[] infoHashBytes, String ip, int port) {
-        return new Peer(infoHashBytes, ip, port);
+    public static Peer from(byte[] infoHashBytes, PeerSource source, String ip, int port) {
+        return new Peer(infoHashBytes, source, ip, port);
     }
 
 

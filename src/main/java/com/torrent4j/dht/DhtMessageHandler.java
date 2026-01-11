@@ -168,7 +168,7 @@ public class DhtMessageHandler extends SimpleChannelInboundHandler<DhtReceivedMe
             for (BEncodeElement value : valuesList.getList()) {
                 if (value instanceof StringBEncodeElement valueString) {
                     byte[] nodeData = valueString.getStringBytes();
-                    PendingPeer pendingPeer = PendingPeer.parse(nodeData, infoHashBytes);
+                    PendingPeer pendingPeer = PendingPeer.parseFromDht(nodeData, infoHashBytes);
 //                    log.debug("[DHT]寻找到peer: {}", pendingPeer);
                     //保存到dhtManager
                     dhtManager.addPendingPeer(pendingPeer);

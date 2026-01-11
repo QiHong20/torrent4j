@@ -3,6 +3,7 @@ package com.torrent4j.model;
 import com.torrent4j.enums.ClientConnectEncryptionMode;
 import com.torrent4j.enums.ConnectionMode;
 import com.torrent4j.enums.ConnectionRole;
+import com.torrent4j.enums.PeerSource;
 import com.torrent4j.manager.TaskManager;
 import com.torrent4j.utils.ByteUtils;
 import com.torrent4j.utils.NetUtils;
@@ -56,6 +57,11 @@ public class PendingPeer {
 
     @Getter
     private final long createTimestamp = System.currentTimeMillis();
+    /**
+     *
+     */
+    @Getter
+    private final PeerSource source;
 
 
     /**
@@ -70,20 +76,21 @@ public class PendingPeer {
     }
 
 
-    public PendingPeer(ConnectionRole role, byte[] fileNodeId, byte[] ipBytes, byte[] portBytes) {
+    public PendingPeer(ConnectionRole role, PeerSource source, byte[] fileNodeId, byte[] ipBytes, byte[] portBytes) {
         this.ipBytes = ipBytes;
         this.portBytes = portBytes;
         this.fileNodeId = fileNodeId;
         this.role = role;
+        this.source = source;
     }
 
-    public PendingPeer(ConnectionRole role, String ip, int port) {
-        this(role, null, ip, port);
+    public PendingPeer(ConnectionRole role, PeerSource source, String ip, int port) {
+        this(role, source, null, ip, port);
     }
 
 
-    public PendingPeer(ConnectionRole role, byte[] fileNodeId, String ip, int port) {
-        this(role, fileNodeId, NetUtils.parseIpToBytes(ip), NetUtils.parsePortToBytes(port));
+    public PendingPeer(ConnectionRole role, PeerSource source, byte[] fileNodeId, String ip, int port) {
+        this(role, source, fileNodeId, NetUtils.parseIpToBytes(ip), NetUtils.parsePortToBytes(port));
         if (role == ConnectionRole.CLIENT) {
             if (fileNodeId == null) {
                 throw new RuntimeException("fileNodeId not be null");
@@ -166,12 +173,12 @@ public class PendingPeer {
         return NetUtils.convertPort(portBytes);
     }
 
-    public static PendingPeer parse(byte[] nodeData, byte[] infoHashBytes) {
+    public static PendingPeer parseFromDht(byte[] nodeData, byte[] infoHashBytes) {
         //ipv4
         if (nodeData.length <= 6) {
-            return new PendingPeer(ConnectionRole.CLIENT, infoHashBytes, Arrays.copyOfRange(nodeData, 0, 4), Arrays.copyOfRange(nodeData, 4, 6));
+            return new PendingPeer(ConnectionRole.CLIENT, PeerSource.DHT, infoHashBytes, Arrays.copyOfRange(nodeData, 0, 4), Arrays.copyOfRange(nodeData, 4, 6));
         } else {
-            return new PendingPeer(ConnectionRole.CLIENT, infoHashBytes, Arrays.copyOfRange(nodeData, 0, 16), Arrays.copyOfRange(nodeData, 16, 18));
+            return new PendingPeer(ConnectionRole.CLIENT, PeerSource.DHT, infoHashBytes, Arrays.copyOfRange(nodeData, 0, 16), Arrays.copyOfRange(nodeData, 16, 18));
 
         }
     }
