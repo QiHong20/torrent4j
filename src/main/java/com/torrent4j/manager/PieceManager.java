@@ -861,4 +861,15 @@ public class PieceManager {
                 })
                 .sum();
     }
+
+    public long getLeft() {
+        MetadataInfo metadataInfo = getMetadataInfo();
+        if (metadataInfo == null) {
+            return 0L;
+        }
+        return pieces.values().stream()
+                .filter(v -> !v.isComplete())
+                .mapToLong(Piece::getLength)
+                .sum();
+    }
 }

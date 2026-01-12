@@ -21,4 +21,17 @@ public class ScaperTests {
         Thread.sleep(100000);
 
     }
+
+    @Test
+    public void udpScaper() throws InterruptedException {
+        TaskManager taskManager = new TaskManager(6881, false);
+        taskManager.addTracker("udp://tracker.opentrackr.org:1337/announce");
+
+        TrackerManager trackerManager = taskManager.getTrackerManager();
+
+        trackerManager.scaper(Lists.newArrayList(ByteUtils.hex2Bytes("e2467cbf021192c241367b892230dc1e05c0580e")));
+
+        Thread.sleep(100000);
+
+    }
 }

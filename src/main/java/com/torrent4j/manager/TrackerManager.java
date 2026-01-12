@@ -2,6 +2,7 @@ package com.torrent4j.manager;
 
 import com.torrent4j.enums.TrackerConnectionMode;
 import com.torrent4j.enums.TrackerState;
+import com.torrent4j.model.AnnounceRequest;
 import com.torrent4j.model.ScrapeRequest;
 import com.torrent4j.model.Tracker;
 import com.torrent4j.model.TrackerHandler;
@@ -44,20 +45,28 @@ public class TrackerManager {
         trackerMap.values()
                 .stream()
                 .filter(v -> v.getState() != TrackerState.CANNOT_CONNECT)
-                .forEach(v -> {
-                    if (v.getConnectionMode() == TrackerConnectionMode.Http) {
-                        trackerHandler.scrape(new ScrapeRequest(v, infoHashList));
+                .forEach(tracker -> {
+                    if (tracker.getConnectionMode() == TrackerConnectionMode.Http) {
+                        trackerHandler.scrape(new ScrapeRequest(tracker, infoHashList));
                     } else {
                         throw new RuntimeException("暂未实现");
                     }
                 });
-
-
-        //
     }
 
-    public void announce() {
-        //TODO
+    public void announce(Task task) {
+
+        trackerMap.values()
+                .stream()
+                .filter(v -> v.getState() != TrackerState.CANNOT_CONNECT)
+                .forEach(tracker -> {
+                    if (tracker.getConnectionMode() == TrackerConnectionMode.Http) {
+                        AnnounceRequest announceRequest = new AnnounceRequest(tracker, task);
+                        trackerHandler.announce(announceRequest);
+                    } else {
+                        throw new RuntimeException("暂未实现");
+                    }
+                });
     }
 
 

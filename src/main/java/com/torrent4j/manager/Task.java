@@ -4,10 +4,7 @@ import com.torrent4j.enums.ConnectionMode;
 import com.torrent4j.enums.PiecePriority;
 import com.torrent4j.enums.TaskState;
 import com.torrent4j.manager.event.*;
-import com.torrent4j.model.MetadataInfo;
-import com.torrent4j.model.Peer;
-import com.torrent4j.model.PendingPeer;
-import com.torrent4j.model.TaskConfig;
+import com.torrent4j.model.*;
 import com.torrent4j.utils.ByteUtils;
 import com.torrent4j.utils.NetUtils;
 import com.torrent4j.utils.SlidingWindowSpeedCalculator;
@@ -16,6 +13,8 @@ import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
 
 import java.io.File;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -44,6 +43,10 @@ public class Task {
      */
     @Getter
     private final PieceManager pieceManager;
+    /**
+     * 已经announce的tracker
+     */
+    private Map<String, Tracker> announceTrackers = new ConcurrentHashMap<>();
 
     private final SlidingWindowSpeedCalculator downloadSpeedCalculator = new SlidingWindowSpeedCalculator(2000, 100);
     private final SlidingWindowSpeedCalculator uploadSpeedCalculator = new SlidingWindowSpeedCalculator(2000, 100);
@@ -336,5 +339,20 @@ public class Task {
     public void saveResumeData() {
 
         pieceManager.saveResumeData();
+    }
+
+    /**
+     * 获取剩余字节数
+     */
+    public long getLeft() {
+        return pieceManager.getLeft();
+    }
+
+    public boolean haveTracker(Tracker tracker) {
+        return announceTrackers.containsKey(tracker.getAddress());
+    }
+
+    public void addTracker(Tracker tracker) {
+        announceTrackers.put(tracker.getAddress(), tracker);
     }
 }

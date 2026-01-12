@@ -705,6 +705,10 @@ public class TaskManager {
         return ByteUtils.bytes2HexString(getDhtManager().getNodeId());
     }
 
+    public byte[] getNodeIdBytes() {
+        return getDhtManager().getNodeId();
+    }
+
     public void addTracker(String address) {
         trackerManager.addTracker(address);
     }
