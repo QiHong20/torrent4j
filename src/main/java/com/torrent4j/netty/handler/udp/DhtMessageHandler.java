@@ -1,5 +1,6 @@
-package com.torrent4j.dht;
+package com.torrent4j.netty.handler.udp;
 
+import com.torrent4j.dht.DhtManager;
 import com.torrent4j.dht.model.DhtNode;
 import com.torrent4j.kad.NodeId;
 import com.torrent4j.manager.TaskManager;
@@ -11,8 +12,11 @@ import com.torrent4j.utils.bencode.ArrayBEncodeElement;
 import com.torrent4j.utils.bencode.BEncodeElement;
 import com.torrent4j.utils.bencode.DictBEncodeElement;
 import com.torrent4j.utils.bencode.StringBEncodeElement;
+import io.netty.buffer.ByteBuf;
+import io.netty.buffer.Unpooled;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.SimpleChannelInboundHandler;
+import io.netty.channel.socket.DatagramPacket;
 import lombok.extern.slf4j.Slf4j;
 
 import java.io.ByteArrayOutputStream;
@@ -245,10 +249,20 @@ public class DhtMessageHandler extends SimpleChannelInboundHandler<DhtReceivedMe
 
         // 发送响应
         if (response != null) {
-            dhtManager.sendResponse(sender, response);
+            this.sendResponse(sender, response);
         }
     }
 
+    private void sendResponse(InetSocketAddress target, Map<String, Object> response) {
+        try {
+            byte[] data = BEncodeParser.encode(response);
+            ByteBuf byteBuf = Unpooled.wrappedBuffer(data);
+            DatagramPacket packet = new DatagramPacket(byteBuf, target);
+            taskManager.getUdpServer().getChannel().writeAndFlush(packet);
+        } catch (Exception e) {
+            log.error("[DHT]发送响应失败: {}", e.getMessage());
+        }
+    }
     private Map<String, Object> createErrorResponse(String tid, int i, String methodUnknown) {
         //TODO
         return null;

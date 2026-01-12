@@ -35,7 +35,7 @@ public class AnnounceRequest {
     /**
      * 触发事件
      */
-    private TrackerHandler.TrackerAnnounceEvent event;
+    private HttpTrackerHandler.TrackerAnnounceEvent event;
 
     public AnnounceRequest(Tracker tracker, Task task) {
         this.tracker = tracker;
@@ -46,7 +46,7 @@ public class AnnounceRequest {
         this.downloaded = task.getDownload();
         this.uploaded = task.getUpload();
         if (!task.haveTracker(tracker)) {
-            this.event = TrackerHandler.TrackerAnnounceEvent.STARTED;
+            this.event = HttpTrackerHandler.TrackerAnnounceEvent.STARTED;
         }
         //TODO completed事件
     }

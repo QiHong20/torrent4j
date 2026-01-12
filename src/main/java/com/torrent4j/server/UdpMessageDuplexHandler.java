@@ -4,11 +4,9 @@ import com.torrent4j.manager.TaskManager;
 import com.torrent4j.model.MseHandshakeMessage;
 import com.torrent4j.model.PeerDisconnectMessage;
 import com.torrent4j.model.message.send.TorrentMessage;
+import com.torrent4j.netty.handler.udp.DhtMessageHandler;
 import com.torrent4j.netty.handler.udp.UtpMessageHandler;
-import com.torrent4j.server.message.DhtReceivedMessage;
-import com.torrent4j.server.message.PeerMessage;
-import com.torrent4j.server.message.PeerOutGoingHandshakeMessage;
-import com.torrent4j.server.message.UtpMessage;
+import com.torrent4j.server.message.*;
 import com.torrent4j.utils.BEncodeParser;
 import com.torrent4j.utp.model.UtpConnection;
 import com.torrent4j.utp.model.UtpPacket;
@@ -31,7 +29,7 @@ public class UdpMessageDuplexHandler extends ChannelDuplexHandler {
      * 检测数据包是否为DHT数据包/utp数据包
      * DHT数据包
      *
-     * @see com.torrent4j.dht.DhtMessageHandler
+     * @see DhtMessageHandler
      * @see UtpMessageHandler
      */
     @Override
@@ -53,10 +51,15 @@ public class UdpMessageDuplexHandler extends ChannelDuplexHandler {
                 //判断是Dht数据包还是utp数据包
                 if (data[0] == 'd') {
                     ctx.fireChannelRead(new DhtReceivedMessage(BEncodeParser.decode(data), packet.sender()));
-                } else {
+                } else if (UtpPacket.isUtpPacket(data)) {
+
                     UtpPacket decode = UtpPacket.decode(data);
                     // 接下来是 UtpMessageHandler处理
                     ctx.fireChannelRead(new UtpMessage(decode, packet.sender()));
+                } else {
+                    //tracker 消息
+                    // 接下来是 UtpMessageHandler处理
+                    ctx.fireChannelRead(new TrackerMessage(data, packet.sender()));
                 }
             } catch (Exception e) {
                 log.error("处理 UDP 数据包失败：", e);

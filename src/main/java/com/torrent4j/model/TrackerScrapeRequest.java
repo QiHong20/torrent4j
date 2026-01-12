@@ -5,7 +5,7 @@ import lombok.Data;
 import java.util.List;
 
 @Data
-public class ScrapeRequest {
+public class TrackerScrapeRequest {
 
     private Tracker tracker;
     /**
@@ -13,7 +13,7 @@ public class ScrapeRequest {
      */
     private List<byte[]> infoHash;
 
-    public ScrapeRequest(Tracker tracker, List<byte[]> infoHash) {
+    public TrackerScrapeRequest(Tracker tracker, List<byte[]> infoHash) {
         this.tracker = tracker;
         this.infoHash = infoHash;
     }

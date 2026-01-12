@@ -40,6 +40,12 @@ public class TaskManagerConfig {
     @Getter
     @Setter
     private boolean enableLsd = true;
+    /**
+     * 是否启用tracker功能
+     */
+    @Getter
+    @Setter
+    private boolean enableTracker = true;
 
     @Data
     public static class LogConfig {
@@ -59,6 +65,10 @@ public class TaskManagerConfig {
          * 是否打印dht相关日志
          */
         private boolean enableDht = false;
+        /**
+         * 是否打印tracker相关日志
+         */
+        private boolean enableTracker = false;
 //        /**
 //         * 是否打印mse加密相关日志
 //         */

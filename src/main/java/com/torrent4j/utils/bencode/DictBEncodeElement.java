@@ -39,6 +39,9 @@ public class DictBEncodeElement extends BEncodeElement {
     public String getString(String key) {
         StringBEncodeElement stringBEncodeElement = keyMap.get(key);
         BEncodeElement bEncodeElement = map.get(stringBEncodeElement);
+        if (bEncodeElement == null) {
+            return null;
+        }
         if (bEncodeElement instanceof StringBEncodeElement stringBEncodeElement1) {
             return stringBEncodeElement1.getString(StandardCharsets.UTF_8);
         } else {
@@ -49,10 +52,39 @@ public class DictBEncodeElement extends BEncodeElement {
     public Long getLong(String key) {
         StringBEncodeElement stringBEncodeElement = keyMap.get(key);
         BEncodeElement bEncodeElement = map.get(stringBEncodeElement);
+        if (bEncodeElement == null) {
+            return null;
+        }
         if (bEncodeElement instanceof NumberBEncodeElement stringBEncodeElement1) {
             return stringBEncodeElement1.getLong();
         } else {
             throw new RuntimeException("不是long");
+        }
+    }
+
+    public Integer getInteger(String key) {
+        StringBEncodeElement stringBEncodeElement = keyMap.get(key);
+        BEncodeElement bEncodeElement = map.get(stringBEncodeElement);
+        if (bEncodeElement == null) {
+            return null;
+        }
+        if (bEncodeElement instanceof NumberBEncodeElement stringBEncodeElement1) {
+            return stringBEncodeElement1.getInt();
+        } else {
+            throw new RuntimeException("不是Int");
+        }
+    }
+
+    public byte[] getBytes(String key) {
+        StringBEncodeElement stringBEncodeElement = keyMap.get(key);
+        BEncodeElement bEncodeElement = map.get(stringBEncodeElement);
+        if (bEncodeElement == null) {
+            return null;
+        }
+        if (bEncodeElement instanceof StringBEncodeElement stringBEncodeElement1) {
+            return stringBEncodeElement1.getStringBytes();
+        } else {
+            throw new RuntimeException("不是String");
         }
     }
 

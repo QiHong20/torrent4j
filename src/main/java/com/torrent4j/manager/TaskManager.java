@@ -665,6 +665,22 @@ public class TaskManager {
         return getTaskManagerConfig().getLogConfig().isEnableUtp();
     }
 
+    public boolean printTrackerLog() {
+        if (getTaskManagerConfig() == null) {
+            return true;
+        }
+        if (getTaskManagerConfig().getLogConfig() == null) {
+
+            return true;
+        }
+        if (!getTaskManagerConfig().getLogConfig().isEnable()) {
+            return false;
+        }
+        return getTaskManagerConfig().getLogConfig().isEnableTracker();
+
+    }
+
+
     public boolean printDhtLog() {
         if (getTaskManagerConfig() == null) {
             return true;
@@ -709,8 +725,8 @@ public class TaskManager {
         return getDhtManager().getNodeId();
     }
 
-    public void addTracker(String address) {
-        trackerManager.addTracker(address);
+    public Tracker addTracker(String address) {
+        return trackerManager.addTracker(address);
     }
 
     public void addTrackers(List<String> addresses) {
@@ -723,6 +739,10 @@ public class TaskManager {
 
     public void shutdown() {
         //TODO 关闭
+    }
+
+    public Task getTask(byte[] infoHash) {
+        return tasks.get(ByteUtils.bytes2HexString(infoHash));
     }
 
 

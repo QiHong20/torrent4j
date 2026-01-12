@@ -6,6 +6,10 @@ public enum TrackerState {
      */
     UNKNOWN,
     /**
+     * 正在连接
+     */
+    CONNECTING,
+    /**
      * 已连接
      */
     CONNECTED,

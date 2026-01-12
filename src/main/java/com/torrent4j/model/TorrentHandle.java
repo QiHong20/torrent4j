@@ -6,12 +6,14 @@ import com.torrent4j.enums.PiecePriority;
 import com.torrent4j.manager.Task;
 import com.torrent4j.utils.ByteUtils;
 import com.torrent4j.utils.NetUtils;
+import lombok.Getter;
 import lombok.Setter;
 
 import java.util.List;
 
 public class TorrentHandle {
     @Setter
+    @Getter
     private final Task task;
 
     public TorrentHandle(Task task) {

@@ -20,6 +20,26 @@ public class TorrentUtils {
             (byte) 0x13, 'B', 'i', 't', 'T', 'o', 'r', 'r', 'e', 'n', 't', ' ', 'p', 'r', 'o', 't', 'o', 'c', 'o', 'l'
     };
 
+    public static List<NetUtils.IpPort> parsePeers(byte[] peers) {
+        List<NetUtils.IpPort> ipPorts = new ArrayList<>();
+        for (int i = 0; i < peers.length; i += 6) {
+            byte[] ipBytes = Arrays.copyOfRange(peers, i, i + 4);
+            byte[] portBytes = Arrays.copyOfRange(peers, i + 4, i + 6);
+            ipPorts.add(new NetUtils.IpPort(NetUtils.convertIp(ipBytes), NetUtils.convertPort(portBytes)));
+        }
+        return ipPorts;
+    }
+
+    public static List<NetUtils.IpPort> parsePeers6(byte[] peers) {
+        List<NetUtils.IpPort> ipPorts = new ArrayList<>();
+        for (int i = 0; i < peers.length; i += 18) {
+            byte[] ipBytes = Arrays.copyOfRange(peers, i, i + 16);
+            byte[] portBytes = Arrays.copyOfRange(peers, i + 16, i + 18);
+            ipPorts.add(new NetUtils.IpPort(NetUtils.convertIp(ipBytes), NetUtils.convertPort(portBytes)));
+        }
+        return ipPorts;
+    }
+
     public static String getMagnetInfoHash(String magnetUrl) {
         if (magnetUrl == null || magnetUrl.isEmpty()) {
             throw new RuntimeException("magnetUrl is null");

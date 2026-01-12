@@ -249,17 +249,6 @@ public class DhtManager {
     }
 
 
-    protected void sendResponse(InetSocketAddress target, Map<String, Object> response) {
-        try {
-            byte[] data = BEncodeParser.encode(response);
-            ByteBuf byteBuf = Unpooled.wrappedBuffer(data);
-            DatagramPacket packet = new DatagramPacket(byteBuf, target);
-            taskManager.getUdpServer().getChannel().writeAndFlush(packet);
-        } catch (Exception e) {
-            log.error("[DHT]发送响应失败: {}", e.getMessage());
-        }
-    }
-
     /**
      * 停止DHT节点
      */

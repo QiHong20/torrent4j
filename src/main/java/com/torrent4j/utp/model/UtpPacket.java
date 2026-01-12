@@ -172,6 +172,19 @@ public class UtpPacket {
         return buffer;
     }
 
+    public static boolean isUtpPacket(byte[] bytes) {
+        try {
+            if (bytes.length < 20) {
+                return false;
+            }
+            byte typeVersion = bytes[0];
+            byte type = (byte) (typeVersion >> 4);
+            return PacketType.fromCode(type) != null;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
     // 反序列化：字节数组 → UTP 包（用于 Netty 接收）
     public static UtpPacket decode(byte[] bytes) {
         if (bytes.length < 20) {

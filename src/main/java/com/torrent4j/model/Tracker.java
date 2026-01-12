@@ -3,24 +3,47 @@ package com.torrent4j.model;
 import com.torrent4j.enums.TrackerConnectionMode;
 import com.torrent4j.enums.TrackerState;
 import lombok.Getter;
+import lombok.Setter;
 
 public class Tracker {
 
     @Getter
     private final String address;
 
+    /**
+     * 连接间隔（秒）
+     */
+    @Getter
+    @Setter
     private long interval;
+    /**
+     * 最小连接间隔（秒）
+     */
+    @Getter
+    @Setter
     private long minInterval;
     /**
      * 连接id （udpTracker）
      */
+    @Getter
+    @Setter
     private byte[] connectionId;
+
 
     private byte[] trackerId;
     /**
      * 上一次发送的时间
      */
+    @Getter
+    @Setter
     private long lastSendTime;
+    @Getter
+    @Setter
+    private long lastReceiveTime;
+
+    @Getter
+    @Setter
+    private int transactionId;
     /**
      * 失败原因
      */
@@ -29,7 +52,9 @@ public class Tracker {
     private final TrackerConnectionMode connectionMode;
 
     @Getter
+    @Setter
     private TrackerState state = TrackerState.UNKNOWN;
+
 
     public Tracker(String address) {
         this.address = address;

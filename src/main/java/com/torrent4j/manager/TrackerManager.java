@@ -1,16 +1,18 @@
 package com.torrent4j.manager;
 
+import com.torrent4j.enums.ConnectionRole;
+import com.torrent4j.enums.PeerSource;
 import com.torrent4j.enums.TrackerConnectionMode;
 import com.torrent4j.enums.TrackerState;
-import com.torrent4j.model.AnnounceRequest;
-import com.torrent4j.model.ScrapeRequest;
-import com.torrent4j.model.Tracker;
-import com.torrent4j.model.TrackerHandler;
+import com.torrent4j.model.*;
 import com.torrent4j.utils.BEncodeParser;
 import com.torrent4j.utils.ByteUtils;
+import com.torrent4j.utils.NetUtils;
+import com.torrent4j.utils.TorrentUtils;
 import com.torrent4j.utils.bencode.BEncodeElement;
 import com.torrent4j.utils.bencode.DictBEncodeElement;
 import com.torrent4j.utils.bencode.StringBEncodeElement;
+import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
 
 import java.nio.charset.StandardCharsets;
@@ -25,6 +27,7 @@ public class TrackerManager {
     /**
      * 任务管理器
      */
+    @Getter
     private final TaskManager taskManager;
 
     /**
@@ -32,7 +35,8 @@ public class TrackerManager {
      */
     private final Map<String, Tracker> trackerMap = new ConcurrentHashMap<>();
 
-    private final TrackerHandler trackerHandler = new TrackerHandler(this);
+    private final HttpTrackerHandler httpTrackerHandler = new HttpTrackerHandler(this);
+    private final UdpTrackerHandler udpTrackerHandler = new UdpTrackerHandler(this);
 
     public TrackerManager(TaskManager taskManager) {
         this.taskManager = taskManager;
@@ -46,23 +50,46 @@ public class TrackerManager {
                 .stream()
                 .filter(v -> v.getState() != TrackerState.CANNOT_CONNECT)
                 .forEach(tracker -> {
+                    TrackerScrapeRequest trackerScrapeRequest = new TrackerScrapeRequest(tracker, infoHashList);
                     if (tracker.getConnectionMode() == TrackerConnectionMode.Http) {
-                        trackerHandler.scrape(new ScrapeRequest(tracker, infoHashList));
+                        httpTrackerHandler.scrape(trackerScrapeRequest);
                     } else {
-                        throw new RuntimeException("暂未实现");
+//                        udpTrackerHandler.scrape(trackerScrapeRequest);
                     }
                 });
     }
 
-    public void announce(Task task) {
+    /**
+     * 连接
+     */
+    public void connect() {
+        trackerMap.values()
+                .stream()
+                .filter(v -> v.getState() != TrackerState.CANNOT_CONNECT)
+                .forEach(tracker -> {
+                    TrackerConnectRequest trackerScrapeRequest = new TrackerConnectRequest(tracker);
+                    if (tracker.getConnectionMode() == TrackerConnectionMode.Udp) {
+                        udpTrackerHandler.connect(trackerScrapeRequest);
+                    }
+                });
+    }
 
+    public void connect(Tracker tracker) {
+        if (tracker.getConnectionMode() != TrackerConnectionMode.Udp) {
+            return;
+        }
+        TrackerConnectRequest trackerScrapeRequest = new TrackerConnectRequest(tracker);
+        udpTrackerHandler.connect(trackerScrapeRequest);
+    }
+
+    public void announce(Task task) {
         trackerMap.values()
                 .stream()
                 .filter(v -> v.getState() != TrackerState.CANNOT_CONNECT)
                 .forEach(tracker -> {
                     if (tracker.getConnectionMode() == TrackerConnectionMode.Http) {
                         AnnounceRequest announceRequest = new AnnounceRequest(tracker, task);
-                        trackerHandler.announce(announceRequest);
+                        httpTrackerHandler.announce(announceRequest);
                     } else {
                         throw new RuntimeException("暂未实现");
                     }
@@ -71,18 +98,57 @@ public class TrackerManager {
 
 
     public void onAnnounce(Tracker tracker, byte[] infoHash, byte[] data) {
+        log.debug("onAnnounce: {}", ByteUtils.bytes2HexString(data));
+        // 解析响应
+        BEncodeElement decode = BEncodeParser.decode(data);
+        if (decode instanceof DictBEncodeElement dict) {
+            Long interval = dict.getLong("interval");
+            Integer minInterval = dict.getInteger("min interval");
 
-    }
+            //TODO 这俩待定
+            Integer complete = dict.getInteger("interval");
+            Integer incomplete = dict.getInteger("incomplete");
 
-    public void addTracker(String address) {
-        if (trackerMap.containsKey(address)) {
-            return;
+            tracker.setInterval(interval);
+            tracker.setMinInterval(minInterval);
+
+
+            byte[] peers = dict.getBytes("peers");
+            Task task = taskManager.getTask(infoHash);
+            if (peers != null && peers.length > 0) {
+                // 解析peers 并且尝试连接
+                List<NetUtils.IpPort> ipPorts = TorrentUtils.parsePeers(peers);
+                for (NetUtils.IpPort ipPort : ipPorts) {
+                    task.connectToPeer(new PendingPeer(ConnectionRole.CLIENT, PeerSource.TRACKER, ipPort.getIp(), ipPort.getPort()));
+                }
+            }
+
+            byte[] peers6 = dict.getBytes("peers6");
+            if (peers6 != null && peers6.length > 0) {
+                // 解析peers6 并且尝试连接
+                List<NetUtils.IpPort> ipPorts = TorrentUtils.parsePeers6(peers6);
+                for (NetUtils.IpPort ipPort : ipPorts) {
+                    task.connectToPeer(new PendingPeer(ConnectionRole.CLIENT, PeerSource.TRACKER, ipPort.getIp(), ipPort.getPort()));
+                }
+            }
+
+
         }
-        trackerMap.put(address, new Tracker(address));
+
+
     }
 
-    public void onScrape(ScrapeRequest scrapeRequest, byte[] body) {
-        log.debug("Scrape: ", scrapeRequest);
+    public Tracker addTracker(String address) {
+        if (trackerMap.containsKey(address)) {
+            return null;
+        }
+        Tracker value = new Tracker(address);
+        trackerMap.put(address, value);
+        return value;
+    }
+
+    public void onScrape(TrackerScrapeRequest trackerScrapeRequest, byte[] body) {
+        log.debug("Scrape: {}", trackerScrapeRequest);
 
         BEncodeElement decode = BEncodeParser.decode(body);
 

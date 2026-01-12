@@ -21,20 +21,20 @@ import java.util.List;
 import java.util.stream.Collectors;
 
 @Slf4j
-public class TrackerHandler {
+public class HttpTrackerHandler {
     private final HttpClient httpClient = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(10))
             .build();
 
     private final TrackerManager trackerManager;
 
-    public TrackerHandler(TrackerManager trackerManager) {
+    public HttpTrackerHandler(TrackerManager trackerManager) {
         this.trackerManager = trackerManager;
     }
 
-    public void scrape(ScrapeRequest scrapeRequest) {
+    public void scrape(TrackerScrapeRequest trackerScrapeRequest) {
         try {
-            Tracker tracker = scrapeRequest.getTracker();
+            Tracker tracker = trackerScrapeRequest.getTracker();
 
             if (tracker == null) {
                 return;
@@ -47,7 +47,7 @@ public class TrackerHandler {
             if (announce == null) {
                 return;
             }
-            String trackerUrl = this.buildScrapeUrl(scrapeRequest);
+            String trackerUrl = this.buildScrapeUrl(trackerScrapeRequest);
             log.debug("scaperUrl is {}", trackerUrl);
             HttpRequest request = HttpRequest.newBuilder()
                     .uri(URI.create(trackerUrl))
@@ -55,7 +55,7 @@ public class TrackerHandler {
                     .build();
             httpClient.sendAsync(request, HttpResponse.BodyHandlers.ofByteArray())
                     .thenAccept(response -> {
-                        trackerManager.onScrape(scrapeRequest, response.body());
+                        trackerManager.onScrape(trackerScrapeRequest, response.body());
                     });
 //            HttpResponse<byte[]> response = httpClient.send(request,
 //                    HttpResponse.BodyHandlers.ofByteArray());
@@ -113,19 +113,14 @@ public class TrackerHandler {
         COMPLETED
     }
 
-    private String buildScrapeUrl(ScrapeRequest scrapeRequest) {
+    private String buildScrapeUrl(TrackerScrapeRequest trackerScrapeRequest) {
 
 //        announceUrl = "https://tracker.moeblog.cn:443/announce";
 
-        String address = scrapeRequest.getTracker().getAddress();
+        String address = trackerScrapeRequest.getTracker().getAddress();
         address = address.replace("announce", "scrape");
 
-        String param = scrapeRequest.getInfoHash().stream().map(infoHash -> {
-//            String infoHashItem = URLEncoder.encode(
-//                    new String(infoHash, StandardCharsets.US_ASCII),
-//                    StandardCharsets.US_ASCII);
-
-//            String infoHashItem = ByteUtils.bytes2HexString(infoHash);
+        String param = trackerScrapeRequest.getInfoHash().stream().map(infoHash -> {
             String infoHashItem = UrlEncoder.encodeBytes(infoHash);
 
             return "info_hash=" + infoHashItem;
@@ -185,14 +180,6 @@ public class TrackerHandler {
 
         return peers;
     }
-
-//    public static void main(String[] args) {
-//        MetadataInfo metadataInfo = new MetadataInfo(new File("D://ubuntu-19.10-desktop-amd64.torrent"));
-//
-//        TrackerHandler trackerHandler = new TrackerHandler();
-//        trackerHandler.announce(metadataInfo, metadataInfo.totalSize(), 6881);
-//
-//    }
 
 
     public static class UrlEncoder {
