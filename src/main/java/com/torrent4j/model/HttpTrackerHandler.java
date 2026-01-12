@@ -1,5 +1,6 @@
 package com.torrent4j.model;
 
+import com.torrent4j.enums.TrackerAnnounceEvent;
 import com.torrent4j.enums.TrackerConnectionMode;
 import com.torrent4j.manager.TrackerManager;
 import com.torrent4j.utils.BEncodeParser;
@@ -107,11 +108,6 @@ public class HttpTrackerHandler {
         }
     }
 
-    enum TrackerAnnounceEvent {
-        STARTED,
-        STOPPED,
-        COMPLETED
-    }
 
     private String buildScrapeUrl(TrackerScrapeRequest trackerScrapeRequest) {
 

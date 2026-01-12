@@ -50,6 +50,7 @@ public class Tracker {
     @Getter
     @Setter
     private int transactionId;
+
     /**
      * 失败原因
      */

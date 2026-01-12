@@ -1,5 +1,7 @@
 package com.torrent4j.manager;
 
+import com.google.common.cache.Cache;
+import com.google.common.cache.CacheBuilder;
 import com.torrent4j.enums.ConnectionRole;
 import com.torrent4j.enums.PeerSource;
 import com.torrent4j.enums.TrackerConnectionMode;
@@ -23,6 +25,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.TimeUnit;
 
 @Slf4j
 public class TrackerManager {
@@ -41,6 +44,12 @@ public class TrackerManager {
     private final HttpTrackerHandler httpTrackerHandler = new HttpTrackerHandler(this);
     private final UdpTrackerHandler udpTrackerHandler = new UdpTrackerHandler(this);
 
+    /**
+     * transactionId => infoHash
+     */
+    @Getter
+    private final Cache<Integer, byte[]> cache = CacheBuilder.newBuilder().maximumSize(1000).expireAfterWrite(2, TimeUnit.MINUTES).build();
+
     public TrackerManager(TaskManager taskManager) {
         this.taskManager = taskManager;
     }
@@ -57,7 +66,10 @@ public class TrackerManager {
                     if (tracker.getConnectionMode() == TrackerConnectionMode.Http) {
                         httpTrackerHandler.scrape(trackerScrapeRequest);
                     } else {
-//                        udpTrackerHandler.scrape(trackerScrapeRequest);
+                        Integer transactionId = udpTrackerHandler.scrape(trackerScrapeRequest);
+                        if (transactionId != null) {
+                            cache.put(transactionId, ByteUtils.concat(infoHashList));
+                        }
                     }
                 });
     }
@@ -90,11 +102,14 @@ public class TrackerManager {
                 .stream()
                 .filter(v -> v.getState() != TrackerState.CANNOT_CONNECT)
                 .forEach(tracker -> {
+                    AnnounceRequest announceRequest = new AnnounceRequest(tracker, task);
                     if (tracker.getConnectionMode() == TrackerConnectionMode.Http) {
-                        AnnounceRequest announceRequest = new AnnounceRequest(tracker, task);
                         httpTrackerHandler.announce(announceRequest);
                     } else {
-                        throw new RuntimeException("暂未实现");
+                        Integer transactionId = udpTrackerHandler.announce(announceRequest);
+                        if (transactionId != null) {
+                            cache.put(transactionId, announceRequest.getInfoHash());
+                        }
                     }
                 });
     }

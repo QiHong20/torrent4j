@@ -1,5 +1,6 @@
 package com.torrent4j.model;
 
+import com.torrent4j.enums.TrackerAnnounceEvent;
 import com.torrent4j.manager.Task;
 import lombok.Data;
 
@@ -35,7 +36,7 @@ public class AnnounceRequest {
     /**
      * 触发事件
      */
-    private HttpTrackerHandler.TrackerAnnounceEvent event;
+    private TrackerAnnounceEvent event;
 
     public AnnounceRequest(Tracker tracker, Task task) {
         this.tracker = tracker;
@@ -46,7 +47,7 @@ public class AnnounceRequest {
         this.downloaded = task.getDownload();
         this.uploaded = task.getUpload();
         if (!task.haveTracker(tracker)) {
-            this.event = HttpTrackerHandler.TrackerAnnounceEvent.STARTED;
+            this.event = TrackerAnnounceEvent.STARTED;
         }
         //TODO completed事件
     }
