@@ -8,6 +8,7 @@ import com.torrent4j.netty.handler.udp.DhtMessageHandler;
 import com.torrent4j.netty.handler.udp.UtpMessageHandler;
 import com.torrent4j.server.message.*;
 import com.torrent4j.utils.BEncodeParser;
+import com.torrent4j.utils.ByteUtils;
 import com.torrent4j.utp.model.UtpConnection;
 import com.torrent4j.utp.model.UtpPacket;
 import io.netty.buffer.ByteBuf;
@@ -16,6 +17,8 @@ import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.ChannelPromise;
 import io.netty.channel.socket.DatagramPacket;
 import lombok.extern.slf4j.Slf4j;
+
+import java.util.Arrays;
 
 @Slf4j
 public class UdpMessageDuplexHandler extends ChannelDuplexHandler {
@@ -51,16 +54,30 @@ public class UdpMessageDuplexHandler extends ChannelDuplexHandler {
                 //判断是Dht数据包还是utp数据包
                 if (data[0] == 'd') {
                     ctx.fireChannelRead(new DhtReceivedMessage(BEncodeParser.decode(data), packet.sender()));
-                } else if (UtpPacket.isUtpPacket(data)) {
-
-                    UtpPacket decode = UtpPacket.decode(data);
-                    // 接下来是 UtpMessageHandler处理
-                    ctx.fireChannelRead(new UtpMessage(decode, packet.sender()));
                 } else {
-                    //tracker 消息
-                    // 接下来是 UtpMessageHandler处理
-                    ctx.fireChannelRead(new TrackerMessage(data, packet.sender()));
+                    if (data.length == 16 || !UtpPacket.isUtpPacket(data)) {
+                        //tracker 消息
+                        // 接下来是 UtpMessageHandler处理
+                        ctx.fireChannelRead(new TrackerMessage(data, packet.sender()));
+                    } else {
+                        //先尝试通过tracker 的transactionId 查找，
+
+                        int transactionId = ByteUtils.bytes2Int(Arrays.copyOfRange(data, 4, 8));
+
+                        byte[] infoHash = taskManager.getTrackerManager().getByTransactionId(transactionId);
+                        if (infoHash != null) {
+                            ctx.fireChannelRead(new TrackerMessage(data, packet.sender()));
+                        } else {
+                            UtpPacket decode = UtpPacket.decode(data);
+                            // 接下来是 UtpMessageHandler处理
+                            ctx.fireChannelRead(new UtpMessage(decode, packet.sender()));
+                        }
+
+                    }
+
+
                 }
+
             } catch (Exception e) {
                 log.error("处理 UDP 数据包失败：", e);
             }

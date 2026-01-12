@@ -35,7 +35,7 @@ public class TrackerMessageHandler extends SimpleChannelInboundHandler<TrackerMe
             // 处理 tracker 消息
             taskManager.getTrackerManager().onConnect(data);
         } else {
-            byte[] bytes = Arrays.copyOfRange(data, 8, 12);
+            byte[] bytes = Arrays.copyOfRange(data, 0, 4);
             int action = ByteUtils.bytes2Int(bytes);
             if (action == 1) {
                 // 处理 tracker 消息

@@ -6,6 +6,8 @@ import lombok.Getter;
 import lombok.Setter;
 
 import java.net.URI;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
 public class Tracker {
 
@@ -62,6 +64,9 @@ public class Tracker {
     @Setter
     private TrackerState state = TrackerState.UNKNOWN;
 
+    private final CountDownLatch connectLatch = new CountDownLatch(1);
+
+
 
     public Tracker(String address) {
         this.address = address;
@@ -80,5 +85,10 @@ public class Tracker {
     public void onConnected(byte[] connectionId) {
         this.connectionId = connectionId;
         this.state = TrackerState.CONNECTED;
+        connectLatch.countDown();
+    }
+
+    public void waitConnected() throws InterruptedException {
+        connectLatch.await(120, TimeUnit.SECONDS);
     }
 }

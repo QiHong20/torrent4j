@@ -127,7 +127,12 @@ public class TrackerManager {
 
         trackerMap.values().stream().filter(v -> v.getState() == TrackerState.CONNECTING)
                 .filter(v -> Objects.equals(v.getTransactionId(), transactionId))
-                .forEach(v -> v.onConnected(connectionId));
+                .forEach(v -> {
+                    if (taskManager.printTrackerLog()) {
+                        log.debug("tracker 连接成功: {} {}", v.getHost(), v.getPort());
+                    }
+                    v.onConnected(connectionId);
+                });
 
 
     }
@@ -136,6 +141,21 @@ public class TrackerManager {
      * udp announce 消息
      */
     public void onAnnounce(byte[] data) {
+        ByteBuf buf = Unpooled.wrappedBuffer(data);
+        int action = buf.readInt();
+        int transactionId = buf.readInt();
+        int interval = buf.readInt();
+        int leechers = buf.readInt();
+        int seeders = buf.readInt();
+
+        byte[] bytes = ByteUtils.byteBuf2Bytes(buf);
+
+        List<NetUtils.IpPort> ipPorts = TorrentUtils.parsePeers(bytes);
+
+        for (NetUtils.IpPort ipPort : ipPorts) {
+            log.debug("peer:{}:{}", ipPort.getIp(), ipPort.getPort());
+        }
+
 
     }
 
@@ -196,7 +216,20 @@ public class TrackerManager {
      * udp scrape 消息
      */
     public void onScrape(byte[] data) {
+        ByteBuf buf = Unpooled.wrappedBuffer(data);
+        int action = buf.readInt();
+        int transactionId = buf.readInt();
+        int seeders = buf.readInt();
+        int completed = buf.readInt();
+        int leechers = buf.readInt();
 
+        byte[] bytes = ByteUtils.byteBuf2Bytes(buf);
+
+        List<NetUtils.IpPort> ipPorts = TorrentUtils.parsePeers(bytes);
+
+        for (NetUtils.IpPort ipPort : ipPorts) {
+            log.debug("peer:{}:{}", ipPort.getIp(), ipPort.getPort());
+        }
     }
 
     /**
@@ -236,4 +269,7 @@ public class TrackerManager {
         }
     }
 
+    public byte[] getByTransactionId(int transactionId) {
+        return cache.getIfPresent(transactionId);
+    }
 }
