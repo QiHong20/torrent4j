@@ -12,12 +12,15 @@ import com.torrent4j.utils.TorrentUtils;
 import com.torrent4j.utils.bencode.BEncodeElement;
 import com.torrent4j.utils.bencode.DictBEncodeElement;
 import com.torrent4j.utils.bencode.StringBEncodeElement;
+import io.netty.buffer.ByteBuf;
+import io.netty.buffer.Unpooled;
 import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
 
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -96,7 +99,34 @@ public class TrackerManager {
                 });
     }
 
+    /**
+     * udp connect 消息
+     */
+    public void onConnect(byte[] data) {
+        ByteBuf buf = Unpooled.wrappedBuffer(data);
+        int action = buf.readInt();
+        int transactionId = buf.readInt();
 
+        byte[] connectionId = new byte[8];
+        buf.readBytes(connectionId);
+
+        trackerMap.values().stream().filter(v -> v.getState() == TrackerState.CONNECTING)
+                .filter(v -> Objects.equals(v.getTransactionId(), transactionId))
+                .forEach(v -> v.onConnected(connectionId));
+
+
+    }
+
+    /**
+     * udp announce 消息
+     */
+    public void onAnnounce(byte[] data) {
+
+    }
+
+    /**
+     * http announce 消息
+     */
     public void onAnnounce(Tracker tracker, byte[] infoHash, byte[] data) {
         log.debug("onAnnounce: {}", ByteUtils.bytes2HexString(data));
         // 解析响应
@@ -147,6 +177,16 @@ public class TrackerManager {
         return value;
     }
 
+    /**
+     * udp scrape 消息
+     */
+    public void onScrape(byte[] data) {
+
+    }
+
+    /**
+     * http scrape 消息
+     */
     public void onScrape(TrackerScrapeRequest trackerScrapeRequest, byte[] body) {
         log.debug("Scrape: {}", trackerScrapeRequest);
 
@@ -180,4 +220,5 @@ public class TrackerManager {
             }
         }
     }
+
 }

@@ -8,6 +8,8 @@ import io.netty.channel.SimpleChannelInboundHandler;
 import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
 
+import java.util.Arrays;
+
 @Slf4j
 public class TrackerMessageHandler extends SimpleChannelInboundHandler<TrackerMessage> {
     @Getter
@@ -28,11 +30,24 @@ public class TrackerMessageHandler extends SimpleChannelInboundHandler<TrackerMe
             log.info("收到tracker消息 {}:{} ：{}", hostAddress, port, ByteUtils.bytes2HexString(data));
         }
 
-        //TODO 处理tracker消息
-//        taskManager
-//                .getUdpServer()
-//                .getUtpConnectionManager()
-//                .onMessage(msg);
+        //处理 tracker消息
+        if (data.length == 16) {
+            // 处理 tracker 消息
+            taskManager.getTrackerManager().onConnect(data);
+        } else {
+            byte[] bytes = Arrays.copyOfRange(data, 8, 12);
+            int action = ByteUtils.bytes2Int(bytes);
+            if (action == 1) {
+                // 处理 tracker 消息
+                taskManager.getTrackerManager().onAnnounce(data);
+            } else if (action == 2) {
+                // 处理 tracker 消息
+                taskManager.getTrackerManager().onScrape(data);
+            } else {
+                log.warn("未知的 tracker 消息: {}", ByteUtils.bytes2HexString(data));
+            }
+
+        }
 
 
     }

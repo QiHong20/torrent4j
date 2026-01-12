@@ -5,10 +5,16 @@ import com.torrent4j.enums.TrackerState;
 import lombok.Getter;
 import lombok.Setter;
 
+import java.net.URI;
+
 public class Tracker {
 
     @Getter
     private final String address;
+    @Getter
+    private final String host;
+    @Getter
+    private final int port;
 
     /**
      * 连接间隔（秒）
@@ -63,5 +69,15 @@ public class Tracker {
         } else {
             this.connectionMode = TrackerConnectionMode.Http;
         }
+
+        URI uri = URI.create(address);
+        this.host = uri.getHost();
+        this.port = uri.getPort();
+
+    }
+
+    public void onConnected(byte[] connectionId) {
+        this.connectionId = connectionId;
+        this.state = TrackerState.CONNECTED;
     }
 }

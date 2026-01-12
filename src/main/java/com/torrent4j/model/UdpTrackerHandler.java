@@ -43,8 +43,15 @@ public class UdpTrackerHandler {
             }
             ByteBuf byteBuf = this.buildConnectByteBuf(tracker);
 //            DatagramPacket packet = new DatagramPacket(byteBuf, new InetSocketAddress("tracker.opentrackr.org", 1337));
-            DatagramPacket packet = new DatagramPacket(byteBuf, new InetSocketAddress("open.stealth.si", 80));
+//            DatagramPacket packet = new DatagramPacket(byteBuf, new InetSocketAddress("open.stealth.si", 80));
 //            DatagramPacket packet = new DatagramPacket(byteBuf, new InetSocketAddress("93.158.213.92", 1337));
+
+            //截取udp地址
+//            String[] parts = announce.split(":");
+//            String host = parts[0].substring(parts[0].indexOf("//") + 2);
+//            int port = Integer.parseInt(parts[1]);
+            DatagramPacket packet = new DatagramPacket(byteBuf, new InetSocketAddress(tracker.getHost(), tracker.getPort()));
+
             writeAndFlush(packet);
         } catch (Exception e) {
             log.error("Tracker通信失败: {}", e.getMessage());
