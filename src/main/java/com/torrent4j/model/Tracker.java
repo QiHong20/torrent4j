@@ -19,18 +19,6 @@ public class Tracker {
     private final int port;
 
     /**
-     * 连接间隔（秒）
-     */
-    @Getter
-    @Setter
-    private long interval;
-    /**
-     * 最小连接间隔（秒）
-     */
-    @Getter
-    @Setter
-    private long minInterval;
-    /**
      * 连接id （udpTracker）
      */
     @Getter
@@ -39,24 +27,12 @@ public class Tracker {
 
 
     private byte[] trackerId;
-    /**
-     * 上一次发送的时间
-     */
-    @Getter
-    @Setter
-    private long lastSendTime;
-    @Getter
-    @Setter
-    private long lastReceiveTime;
+
 
     @Getter
     @Setter
     private int transactionId;
 
-    /**
-     * 失败原因
-     */
-    private String failureReason;
     @Getter
     private final TrackerConnectionMode connectionMode;
 

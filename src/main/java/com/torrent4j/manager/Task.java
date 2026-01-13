@@ -46,7 +46,7 @@ public class Task {
     /**
      * 已经announce的tracker
      */
-    private Map<String, Tracker> announceTrackers = new ConcurrentHashMap<>();
+    private Map<String, TaskTracker> announceTrackers = new ConcurrentHashMap<>();
 
     private final SlidingWindowSpeedCalculator downloadSpeedCalculator = new SlidingWindowSpeedCalculator(2000, 100);
     private final SlidingWindowSpeedCalculator uploadSpeedCalculator = new SlidingWindowSpeedCalculator(2000, 100);
@@ -302,8 +302,6 @@ public class Task {
         this.state = TaskState.PAUSE;
         taskPeersManager.pause();
         this.emitEvent(new TorrentPausedEvent(this));
-
-
     }
 
     /**
@@ -337,7 +335,6 @@ public class Task {
 
 
     public void saveResumeData() {
-
         pieceManager.saveResumeData();
     }
 
@@ -353,6 +350,18 @@ public class Task {
     }
 
     public void addTracker(Tracker tracker) {
-        announceTrackers.put(tracker.getAddress(), tracker);
+        announceTrackers.put(tracker.getAddress(), new TaskTracker(tracker, this));
+    }
+
+    public void updateTrackerInterval(Tracker tracker, Integer interval, Integer minInterval, Integer complete, Integer incomplete) {
+        TaskTracker taskTracker = announceTrackers.get(tracker.getAddress());
+        if (taskTracker == null) {
+            return;
+        }
+        taskTracker.setInterval(interval);
+        taskTracker.setMinInterval(minInterval);
+        taskTracker.setComplete(complete);
+        taskTracker.setIncomplete(incomplete);
+        taskTracker.setLastReceiveTime(System.currentTimeMillis());
     }
 }

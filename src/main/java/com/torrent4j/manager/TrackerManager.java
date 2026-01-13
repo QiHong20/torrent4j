@@ -44,15 +44,27 @@ public class TrackerManager {
     private final HttpTrackerHandler httpTrackerHandler = new HttpTrackerHandler(this);
     private final UdpTrackerHandler udpTrackerHandler = new UdpTrackerHandler(this);
 
+
     /**
      * transactionId => infoHash
+     * 用于在udp消息接收的时候判断是utp还是tracker
      */
     @Getter
-    private final Cache<Integer, byte[]> cache = CacheBuilder.newBuilder().maximumSize(1000).expireAfterWrite(2, TimeUnit.MINUTES).build();
+    private final Cache<Integer, TrackerMessageCache> cache = CacheBuilder.newBuilder().maximumSize(1000).expireAfterWrite(2, TimeUnit.MINUTES).build();
 
     public TrackerManager(TaskManager taskManager) {
         this.taskManager = taskManager;
     }
+
+    public Tracker addTracker(String address) {
+        if (trackerMap.containsKey(address)) {
+            return null;
+        }
+        Tracker value = new Tracker(address);
+        trackerMap.put(address, value);
+        return value;
+    }
+
 
     /**
      * 抓取
@@ -68,7 +80,7 @@ public class TrackerManager {
                     } else {
                         Integer transactionId = udpTrackerHandler.scrape(trackerScrapeRequest);
                         if (transactionId != null) {
-                            cache.put(transactionId, ByteUtils.concat(infoHashList));
+                            cache.put(transactionId, new TrackerMessageCache(infoHashList, tracker));
                         }
                     }
                 });
@@ -77,7 +89,7 @@ public class TrackerManager {
     /**
      * 连接
      */
-    public void connect() {
+    public void connectAll() {
         trackerMap.values()
                 .stream()
                 .filter(v -> v.getState() != TrackerState.CANNOT_CONNECT)
@@ -89,7 +101,7 @@ public class TrackerManager {
                 });
     }
 
-    public void connect(Tracker tracker) {
+    public void connectAll(Tracker tracker) {
         if (tracker.getConnectionMode() != TrackerConnectionMode.Udp) {
             return;
         }
@@ -108,7 +120,7 @@ public class TrackerManager {
                     } else {
                         Integer transactionId = udpTrackerHandler.announce(announceRequest);
                         if (transactionId != null) {
-                            cache.put(transactionId, announceRequest.getInfoHash());
+                            cache.put(transactionId, new TrackerMessageCache(announceRequest.getInfoHash(), tracker));
                         }
                     }
                 });
@@ -145,19 +157,24 @@ public class TrackerManager {
         int action = buf.readInt();
         int transactionId = buf.readInt();
         int interval = buf.readInt();
+        //正在下载的
         int leechers = buf.readInt();
         int seeders = buf.readInt();
-
+        TrackerMessageCache byTransactionId = getByTransactionId(transactionId);
+        Task task = taskManager.getTask(byTransactionId.getInfoHash());
+        if (task == null) {
+            return;
+        }
+        task.updateTrackerInterval(byTransactionId.getTracker(), interval, interval, seeders, leechers);
         byte[] bytes = ByteUtils.byteBuf2Bytes(buf);
 
         List<NetUtils.IpPort> ipPorts = TorrentUtils.parsePeers(bytes);
 
         for (NetUtils.IpPort ipPort : ipPorts) {
-            log.debug("peer:{}:{}", ipPort.getIp(), ipPort.getPort());
+            log.debug("tracker return peer:{}:{}", ipPort.getIp(), ipPort.getPort());
         }
-
-
     }
+
 
     /**
      * http announce 消息
@@ -166,20 +183,21 @@ public class TrackerManager {
         log.debug("onAnnounce: {}", ByteUtils.bytes2HexString(data));
         // 解析响应
         BEncodeElement decode = BEncodeParser.decode(data);
+        Task task = taskManager.getTask(infoHash);
+        if (task == null) {
+            return;
+        }
         if (decode instanceof DictBEncodeElement dict) {
-            Long interval = dict.getLong("interval");
+
+            Integer interval = dict.getInteger("interval");
             Integer minInterval = dict.getInteger("min interval");
 
             //TODO 这俩待定
             Integer complete = dict.getInteger("interval");
             Integer incomplete = dict.getInteger("incomplete");
-
-            tracker.setInterval(interval);
-            tracker.setMinInterval(minInterval);
-
-
+            task.updateTrackerInterval(tracker, interval, minInterval, complete, incomplete);
             byte[] peers = dict.getBytes("peers");
-            Task task = taskManager.getTask(infoHash);
+
             if (peers != null && peers.length > 0) {
                 // 解析peers 并且尝试连接
                 List<NetUtils.IpPort> ipPorts = TorrentUtils.parsePeers(peers);
@@ -203,14 +221,6 @@ public class TrackerManager {
 
     }
 
-    public Tracker addTracker(String address) {
-        if (trackerMap.containsKey(address)) {
-            return null;
-        }
-        Tracker value = new Tracker(address);
-        trackerMap.put(address, value);
-        return value;
-    }
 
     /**
      * udp scrape 消息
@@ -237,9 +247,7 @@ public class TrackerManager {
      */
     public void onScrape(TrackerScrapeRequest trackerScrapeRequest, byte[] body) {
         log.debug("Scrape: {}", trackerScrapeRequest);
-
         BEncodeElement decode = BEncodeParser.decode(body);
-
         if (decode instanceof DictBEncodeElement dict) {
             BEncodeElement bEncodeElement = dict.get("files");
             if (bEncodeElement instanceof DictBEncodeElement files) {
@@ -269,7 +277,7 @@ public class TrackerManager {
         }
     }
 
-    public byte[] getByTransactionId(int transactionId) {
+    public TrackerMessageCache getByTransactionId(int transactionId) {
         return cache.getIfPresent(transactionId);
     }
 }

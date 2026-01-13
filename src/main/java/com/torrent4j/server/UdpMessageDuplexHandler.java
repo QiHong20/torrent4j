@@ -3,6 +3,7 @@ package com.torrent4j.server;
 import com.torrent4j.manager.TaskManager;
 import com.torrent4j.model.MseHandshakeMessage;
 import com.torrent4j.model.PeerDisconnectMessage;
+import com.torrent4j.model.TrackerMessageCache;
 import com.torrent4j.model.message.send.TorrentMessage;
 import com.torrent4j.netty.handler.udp.DhtMessageHandler;
 import com.torrent4j.netty.handler.udp.UtpMessageHandler;
@@ -64,8 +65,8 @@ public class UdpMessageDuplexHandler extends ChannelDuplexHandler {
 
                         int transactionId = ByteUtils.bytes2Int(Arrays.copyOfRange(data, 4, 8));
 
-                        byte[] infoHash = taskManager.getTrackerManager().getByTransactionId(transactionId);
-                        if (infoHash != null) {
+                        TrackerMessageCache byTransactionId = taskManager.getTrackerManager().getByTransactionId(transactionId);
+                        if (byTransactionId != null) {
                             ctx.fireChannelRead(new TrackerMessage(data, packet.sender()));
                         } else {
                             UtpPacket decode = UtpPacket.decode(data);

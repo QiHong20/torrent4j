@@ -50,7 +50,7 @@ public class TrackerTests {
         taskManager.getTaskManagerConfig().getLogConfig().setEnableTracker(true);
         Tracker tracker = taskManager.addTracker("udp://tracker.opentrackr.org:1337/announce");
         TrackerManager trackerManager = taskManager.getTrackerManager();
-        trackerManager.connect(tracker);
+        trackerManager.connectAll(tracker);
         Thread.sleep(100000000);
 
     }
@@ -66,7 +66,7 @@ public class TrackerTests {
 //        Tracker tracker = taskManager.addTracker("udp://tracker3.t-1.org:6969/announce");
 //        Tracker tracker = taskManager.addTracker("udp://tracker.ducks.party:1984/announce");
         TrackerManager trackerManager = taskManager.getTrackerManager();
-        trackerManager.connect(tracker);
+        trackerManager.connectAll(tracker);
 
         tracker.waitConnected();
 
@@ -91,7 +91,7 @@ public class TrackerTests {
 //        Tracker tracker = taskManager.addTracker("udp://tracker.0x7c0.com:6969/announce");
 //        Tracker tracker = taskManager.addTracker("udp://tracker3.t-1.org:6969/announce");
 //        Tracker tracker = taskManager.addTracker("udp://tracker.ducks.party:1984/announce");
-        trackerManager.connect(tracker);
+        trackerManager.connectAll(tracker);
 
         tracker.waitConnected();
         trackerManager.announce(download.getTask());
