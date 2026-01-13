@@ -135,7 +135,7 @@ public class UdpMessageDuplexHandler extends ChannelDuplexHandler {
                             .getUdpServer()
                             .getUtpConnectionManager().getUtpConnection(peerMessage.getPeer().getIp(), peerMessage.getPeer().getPort());
                     if (utpConnection != null) {
-                        utpConnection.disconnect();
+                        utpConnection.finished();
                         taskManager
                                 .getUdpServer()
                                 .getUtpConnectionManager().removeUtpConnection(peerMessage.getPeer().getIp(), peerMessage.getPeer().getPort());

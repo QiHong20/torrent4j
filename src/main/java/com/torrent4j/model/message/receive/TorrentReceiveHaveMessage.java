@@ -9,6 +9,11 @@ public class TorrentReceiveHaveMessage extends TorrentReceiveMessage {
     @Getter
     private final int pieceIndex;
 
+    @Override
+    public String getChineseDesc() {
+        return super.getChineseDesc() + "[" + pieceIndex + "]";
+    }
+
     public TorrentReceiveHaveMessage(Peer peer, byte[] payload) {
         super(peer, PeerMessageTypeEnum.HAVE, payload);
         byte[] decrypt = this.decrypt(payload);

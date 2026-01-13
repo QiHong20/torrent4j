@@ -127,12 +127,16 @@ public class UtpConnection {
 
     private final UtpConnectionManager utpConnectionManager;
 
-    private void finished() {
+    public void finished() {
+        this.disconnect();
         this.finished.set(true);
         this.release();
         utpConnectionManager.removeUtpConnection(ip, port);
+        //客户端才需要重连
+        if (this.role == ConnectionRole.CLIENT) {
+            taskManager.reConnectPeer(this.getPendingPeer());
+        }
     }
-
 
 
     // 数据重组缓存（如果业务数据被 UTP 分片，需缓存分片数据）
@@ -170,16 +174,13 @@ public class UtpConnection {
         }
         dataReSendTask = utpConnectionManager.getScheduler().schedule(
                 () -> {
+                    if (finished.get()) {
+                        return;
+                    }
                     try {
                         //下面是检测重发
                         this.checkConnection();
-                        if (finished.get()) {
-                            //客户端才需要重连
-                            if (this.role == ConnectionRole.CLIENT) {
-                                taskManager.reConnectPeer(this.getPendingPeer());
-                            }
-                            return;
-                        }
+
                         if (state == UtpConnectionState.CS_CONNECTED) {
                             // 重发消息
                             checkSendData();
@@ -212,8 +213,6 @@ public class UtpConnection {
                 TimeUnit.MILLISECONDS
         );
     }
-
-
 
 
     private void checkConnection() {
@@ -580,7 +579,7 @@ public class UtpConnection {
     /**
      * 主动断开
      */
-    public void disconnect() {
+    private void disconnect() {
         //发送ST_FIN 消息，并且清理数据
         short seqNr = nextSeqNr++;
         if (Objects.equals((short) -32768, seqNr)) {
@@ -594,7 +593,7 @@ public class UtpConnection {
         utpPacket.setAckNr(receiveAckNr);
         utpPacket.setWndSize(0);
         this.write(utpPacket);
-        finished();
+
 
     }
 

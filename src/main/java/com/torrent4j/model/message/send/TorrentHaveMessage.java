@@ -15,6 +15,11 @@ public class TorrentHaveMessage extends TorrentMessage {
     }
 
     @Override
+    public String getChineseDesc() {
+        return super.getChineseDesc() + "[" + pieceIndex + "]";
+    }
+
+    @Override
     public ByteBuf toMessage() {
         ByteBuf haveMsg = Unpooled.buffer(9);
             // 3. 写入协议头：4字节长度前缀（固定为5，因为 1字节类型 + 4字节索引 = 5）
