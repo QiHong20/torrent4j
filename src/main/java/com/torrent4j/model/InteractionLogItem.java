@@ -22,6 +22,7 @@ public class InteractionLogItem {
     @Getter
     private final long timestamp;
 
+    @Getter
     private final String desc;
 //        /**
 //         * 消息大小（字节）
