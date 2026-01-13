@@ -124,6 +124,7 @@ public enum PeerMessageTypeEnum {
     HandShake((byte) 97, "握手", "handShake"),
 
     KEEP_ALIVE((byte) 98, "心跳", "heartBeat"),
+    DISCONNECT((byte) 101, "断开连接", "disconnect"),
 
     /**
      *

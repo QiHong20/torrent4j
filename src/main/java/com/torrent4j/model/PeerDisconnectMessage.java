@@ -1,5 +1,6 @@
 package com.torrent4j.model;
 
+import com.torrent4j.enums.PeerMessageTypeEnum;
 import com.torrent4j.model.message.send.TorrentMessage;
 import io.netty.buffer.ByteBuf;
 import lombok.Getter;
@@ -9,7 +10,7 @@ public class PeerDisconnectMessage extends TorrentMessage {
     private final Peer peer;
 
     public PeerDisconnectMessage(Peer peer) {
-        super(peer, null);
+        super(peer, PeerMessageTypeEnum.DISCONNECT);
         this.peer = peer;
     }
 

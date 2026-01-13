@@ -274,13 +274,25 @@ public class Peer {
                 int pieceIndex = Integer.parseInt(split[0]);
                 int blockIndex = Integer.parseInt(split[1]);
 //                log.debug("{} 设置没有正在下载分片,{}:{},reason:{}", getIpPort(), pieceIndex, blockIndex, "timeout");
-
                 pieceManager.onPeerBlockRemove(this, pieceIndex, blockIndex);
                 iterator.remove();
             }
         }
+    }
 
+    public void clearPieceBlockRequest() {
 
+        Set<Map.Entry<String, Long>> entries = session.pieceBlockRequestTimestampMap.entrySet();
+        Iterator<Map.Entry<String, Long>> iterator = entries.iterator();
+        while (iterator.hasNext()) {
+            Map.Entry<String, Long> entry = iterator.next();
+            String[] split = entry.getKey().split(":");
+            int pieceIndex = Integer.parseInt(split[0]);
+            int blockIndex = Integer.parseInt(split[1]);
+//                log.debug("{} 设置没有正在下载分片,{}:{},reason:{}", getIpPort(), pieceIndex, blockIndex, "timeout");
+            pieceManager.onPeerBlockRemove(this, pieceIndex, blockIndex);
+            iterator.remove();
+        }
     }
 
     /**

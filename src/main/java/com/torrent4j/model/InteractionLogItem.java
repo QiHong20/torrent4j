@@ -21,6 +21,8 @@ public class InteractionLogItem {
      */
     @Getter
     private final long timestamp;
+
+    private final String desc;
 //        /**
 //         * 消息大小（字节）
 //         */
@@ -30,6 +32,7 @@ public class InteractionLogItem {
         this.messageType = torrentMessage.getType();
         this.incoming = false;
         this.timestamp = System.currentTimeMillis();
+        this.desc = torrentMessage.getChineseDesc();
 //            this.messageSize = torrentMessage.toMessage().readableBytes();
     }
 
@@ -37,6 +40,7 @@ public class InteractionLogItem {
         this.messageType = torrentReceiveMessage.getType();
         this.incoming = true;
         this.timestamp = System.currentTimeMillis();
+        this.desc = torrentReceiveMessage.getChineseDesc();
 //            this.messageSize = torrentMessage.toMessage().readableBytes();
     }
 }

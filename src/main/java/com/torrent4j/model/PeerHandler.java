@@ -173,6 +173,8 @@ public class PeerHandler {
     public void onChokeMessage() {
         log.debug("收到peer:{} Choke消息,节点阻塞", peer.getIpPort());
         peer.getPeerSessionInfo().setIsChoked(true);
+        // 清除当前peer正在请求的
+        peer.clearPieceBlockRequest();
         peer.emitEvent(new PeerStatusEvent(peer, peer.getTask()));
     }
 
