@@ -332,6 +332,11 @@ public class TaskManager {
         return this.tasks.get(infoHash.toLowerCase());
     }
 
+    public List<Task> getRunningTasks() {
+        //TODO 过滤出正在运行的任务
+        return this.tasks.values().stream().toList();
+    }
+
     public MetadataInfo getMetadataInfo(File torrentFile) {
         return MetadataInfo.getMetadataInfo(torrentFile);
     }

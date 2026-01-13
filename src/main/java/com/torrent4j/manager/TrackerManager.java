@@ -25,6 +25,8 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 
 @Slf4j
@@ -52,8 +54,34 @@ public class TrackerManager {
     @Getter
     private final Cache<Integer, TrackerMessageCache> cache = CacheBuilder.newBuilder().maximumSize(1000).expireAfterWrite(2, TimeUnit.MINUTES).build();
 
+    /**
+     * 单线程定时器，定时通过tracker宣告task
+     */
+    private final ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor();
+
+
     public TrackerManager(TaskManager taskManager) {
         this.taskManager = taskManager;
+        scheduler.scheduleAtFixedRate(() -> {
+            if (!taskManager.getTaskManagerConfig().isEnableTracker()) {
+                return;
+            }
+            taskManager.getRunningTasks()
+                    .forEach(task -> {
+                        if (taskManager.printTrackerLog()) {
+                            log.debug("任务 {} 正在宣告 ", task.getInfoHash());
+                        }
+
+                        trackerMap.values().stream().filter(v -> v.getState() != TrackerState.CANNOT_CONNECT)
+                                .forEach(tracker -> {
+                                    if (tracker.getConnectionId() == null) {
+                                        connect(tracker);
+                                    } else {
+                                        announce(task);
+                                    }
+                                });
+                    });
+        }, 0, 10, TimeUnit.SECONDS);
     }
 
     public Tracker addTracker(String address) {
@@ -101,7 +129,7 @@ public class TrackerManager {
                 });
     }
 
-    public void connectAll(Tracker tracker) {
+    public void connect(Tracker tracker) {
         if (tracker.getConnectionMode() != TrackerConnectionMode.Udp) {
             return;
         }
@@ -114,6 +142,9 @@ public class TrackerManager {
                 .stream()
                 .filter(v -> v.getState() != TrackerState.CANNOT_CONNECT)
                 .forEach(tracker -> {
+                    if (!task.canAnnounce(tracker)) {
+                        return;
+                    }
                     AnnounceRequest announceRequest = new AnnounceRequest(tracker, task);
                     if (tracker.getConnectionMode() == TrackerConnectionMode.Http) {
                         httpTrackerHandler.announce(announceRequest);
@@ -123,6 +154,7 @@ public class TrackerManager {
                             cache.put(transactionId, new TrackerMessageCache(announceRequest.getInfoHash(), tracker));
                         }
                     }
+                    task.addTracker(tracker);
                 });
     }
 

@@ -349,6 +349,10 @@ public class Task {
         return announceTrackers.containsKey(tracker.getAddress());
     }
 
+    public TaskTracker getTaskTracker(Tracker tracker) {
+        return announceTrackers.get(tracker.getAddress());
+    }
+
     public void addTracker(Tracker tracker) {
         announceTrackers.put(tracker.getAddress(), new TaskTracker(tracker, this));
     }
@@ -364,4 +368,20 @@ public class Task {
         taskTracker.setIncomplete(incomplete);
         taskTracker.setLastReceiveTime(System.currentTimeMillis());
     }
+
+    public boolean canAnnounce(Tracker tracker) {
+        TaskTracker taskTracker = getTaskTracker(tracker);
+        if (taskTracker == null) {
+            return true;
+        }
+        long lastSendTime = taskTracker.getLastSendTime();
+        long interval = taskTracker.getInterval();
+        long now = System.currentTimeMillis();
+        if (now - lastSendTime < interval) {
+            return false;
+        }
+        return true;
+    }
+
+
 }
