@@ -209,7 +209,7 @@ public class UtpConnection {
                         startTimeoutTask(); // 重新安排下一次检查
                     }
                 },
-                state == UtpConnectionState.CS_SYN_SENT ? 5000 : 360000, // SYN_SENT:5s, CONNECTED:360s
+                5000, // SYN_SENT:5s, CONNECTED:360s
                 TimeUnit.MILLISECONDS
         );
     }
