@@ -590,6 +590,9 @@ public class UtpConnection {
 
         utpPacket.setSeqNr(seqNr);
         utpPacket.setConnectionId((this.connectionId));
+        if (receiveAckNr == null) {
+            receiveAckNr = 0;
+        }
         utpPacket.setAckNr(receiveAckNr);
         utpPacket.setWndSize(0);
         this.write(utpPacket);

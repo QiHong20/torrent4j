@@ -63,13 +63,20 @@ public class PeerInfo {
     @Getter
     private PeerInfoState state;
     /**
-     *  来源
+     * 来源
      */
     @Getter
     private PeerSource source;
 
     @Getter
     private ConnectionRole role;
+
+    /**
+     * 正在请求的piece数量
+     */
+    @Getter
+    private int requestingPieceCount;
+
 
 
     enum PeerInfoState {
@@ -117,6 +124,7 @@ public class PeerInfo {
         // 来源
         this.source = peer.getSource();
         this.infoHash = ByteUtils.bytes2HexString(peer.getFileNodeId());
+        this.requestingPieceCount = peer.getRequestingPieceCount();
 
 
     }

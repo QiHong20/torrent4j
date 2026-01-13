@@ -304,6 +304,13 @@ public class Peer {
         return Math.max(size, 0);
     }
 
+    public int getRequestingPieceCount() {
+        if (session == null) {
+            return 0;
+        }
+        return session.pieceBlockRequestTimestampMap.size();
+    }
+
     public MetadataInfo getMetadataInfo() {
         if (metadataPieceManager != null && metadataPieceManager.getMetadataInfo() != null) {
             return metadataPieceManager.getMetadataInfo();
