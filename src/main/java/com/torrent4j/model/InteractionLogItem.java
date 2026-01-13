@@ -24,6 +24,9 @@ public class InteractionLogItem {
 
     @Getter
     private final String desc;
+
+    //TODO 连接模式
+    //TODO 是否加密
 //        /**
 //         * 消息大小（字节）
 //         */
