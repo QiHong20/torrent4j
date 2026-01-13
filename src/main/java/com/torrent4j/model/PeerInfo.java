@@ -8,8 +8,6 @@ import com.torrent4j.utils.NetUtils;
 import lombok.Data;
 import lombok.Getter;
 
-import java.util.List;
-
 public class PeerInfo {
 
     @Getter
@@ -73,12 +71,6 @@ public class PeerInfo {
     @Getter
     private ConnectionRole role;
 
-    /**
-     * 交互记录（用于调试） (线程安全，多写，少读
-     */
-    @Getter
-    private List<InteractionLogItem> interactionLog;
-
 
     enum PeerInfoState {
         CONNECTING,
@@ -126,7 +118,6 @@ public class PeerInfo {
         this.source = peer.getSource();
         this.infoHash = ByteUtils.bytes2HexString(peer.getFileNodeId());
 
-        this.interactionLog = peer.getInteractionLog().stream().toList();
 
     }
 

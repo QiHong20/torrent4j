@@ -164,8 +164,27 @@ public class TorrentHandle {
     }
 
     public List<PeerInfo> getPeers() {
+        return task.getTaskPeersManager().getPeers().stream().map(PeerInfo::new).toList();
+    }
+
+    public List<PeerInfo> getActivePeers() {
         return task.getTaskPeersManager().getActivePeers().stream().map(PeerInfo::new).toList();
     }
+
+    public PeerInfo getPeer(String ip, Integer port) {
+        Peer peer = task.getTaskPeersManager().getPeer(ip, port);
+        if (peer != null) {
+            return new PeerInfo(peer);
+        }
+        return null;
+    }
+
+    public List<InteractionLogItem> getInteractionLog(String ip, Integer port) {
+        Peer peer = task.getTaskPeersManager().getPeer(ip, port);
+        return peer.getInteractionLog().stream().toList();
+    }
+
+
     public List<FileProgress> fileProgress() {
 
         return task.getMetadataInfo().getFiles().stream().map(v -> {

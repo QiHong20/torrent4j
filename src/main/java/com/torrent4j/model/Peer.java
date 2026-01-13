@@ -145,7 +145,7 @@ public class Peer {
      * 交互记录（用于调试） (线程安全，多写，少读
      */
     @Getter
-    private final BlockingQueue<InteractionLogItem> interactionLog = new LinkedBlockingQueue<>(10000);
+    private final BlockingQueue<InteractionLogItem> interactionLog = new LinkedBlockingQueue<>(1000);
 
 
     private Peer(byte[] fileNodeId, PeerSource source, byte[] ipBytes, byte[] portBytes) {
@@ -629,9 +629,18 @@ public class Peer {
             return;
         }
         if (getTask().getTaskManager().getTaskManagerConfig().isEnableSavePeerInteractionLog()) {
-            interactionLog.add(new InteractionLogItem(torrentMessage));
+            this.addInteractionLog(new InteractionLogItem(torrentMessage));
         }
         session.getChannel().writeAndFlush(new PeerMessage(this, torrentMessage, session.getChannel()));
+    }
+
+    private void addInteractionLog(InteractionLogItem interactionLogItem) {
+        synchronized (interactionLog) {
+            if (interactionLog.size() >= 1000) {
+                interactionLog.poll(); // 用 poll() 而不是 take()，避免阻塞
+            }
+            interactionLog.offer(interactionLogItem); // 用 offer() 更安全
+        }
     }
 
     public boolean isConnecting() {
@@ -687,7 +696,7 @@ public class Peer {
             return;
         }
         if (getTask().getTaskManager().getTaskManagerConfig().isEnableSavePeerInteractionLog()) {
-            interactionLog.add(new InteractionLogItem(torrentMessage));
+            this.addInteractionLog(new InteractionLogItem(torrentMessage));
         }
         session.getChannel().write(new PeerMessage(this, torrentMessage, session.getChannel()));
     }
@@ -708,7 +717,7 @@ public class Peer {
             PeerMessageTypeEnum messageTypeEnum = torrentReceiveMessage.getType();
             peerHandler.updateActiveTime();
             if (getTask().getTaskManager().getTaskManagerConfig().isEnableSavePeerInteractionLog()) {
-                interactionLog.add(new InteractionLogItem(torrentReceiveMessage));
+                this.addInteractionLog(new InteractionLogItem(torrentReceiveMessage));
             }
             switch (messageTypeEnum) {
                 case KEEP_ALIVE -> {
