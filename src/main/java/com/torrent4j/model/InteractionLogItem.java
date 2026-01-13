@@ -26,13 +26,22 @@ public class InteractionLogItem {
     @Getter
     private final String desc;
 
-    // 连接模式
+    /**
+     * 连接模式
+     */
     @Getter
     private final ConnectionMode connectionMode;
 
-    // 是否加密
+    /**
+     * 是否加密
+     */
     @Getter
     private final boolean isEncrypted;
+    /**
+     * 请求的分片数量
+     */
+    @Getter
+    private final int requestingPieceCount;
 //        /**
 //         * 消息大小（字节）
 //         */
@@ -45,6 +54,7 @@ public class InteractionLogItem {
         this.desc = torrentMessage.getChineseDesc();
         this.connectionMode = torrentMessage.getPeer().getConnectionMode();
         this.isEncrypted = torrentMessage.getPeer().getPeerMessageEncryption() != null;
+        this.requestingPieceCount = torrentMessage.getPeer().getRequestingPieceCount();
 
 //            this.messageSize = torrentMessage.toMessage().readableBytes();
     }
@@ -56,6 +66,8 @@ public class InteractionLogItem {
         this.desc = torrentReceiveMessage.getChineseDesc();
         this.connectionMode = torrentReceiveMessage.getPeer().getConnectionMode();
         this.isEncrypted = torrentReceiveMessage.getPeer().getPeerMessageEncryption() != null;
+        this.requestingPieceCount = torrentReceiveMessage.getPeer().getRequestingPieceCount();
+
 //            this.messageSize = torrentMessage.toMessage().readableBytes();
     }
 }

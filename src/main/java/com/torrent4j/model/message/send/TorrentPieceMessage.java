@@ -22,7 +22,7 @@ public class TorrentPieceMessage extends TorrentMessage {
 
     @Override
     public String getChineseDesc() {
-        return type.getChineseDesc() + ":pieceIndex:" + pieceIndex + ",blockIndex:" + blockOffset / (16 * 1024);
+        return String.format("%s[%d:%d]", type.getChineseDesc(), pieceIndex, blockOffset / (16 * 1024));
     }
 
     @Override

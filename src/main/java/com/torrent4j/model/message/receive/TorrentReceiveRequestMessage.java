@@ -14,6 +14,11 @@ public class TorrentReceiveRequestMessage extends TorrentReceiveMessage {
     @Getter
     private final int blockLength;
 
+    @Override
+    public String getChineseDesc() {
+        return String.format("%s[%d:%d]", type.getChineseDesc(), pieceIndex, blockOffset / (16 * 1024));
+    }
+
     public TorrentReceiveRequestMessage(Peer peer, byte[] payload) {
         super(peer, PeerMessageTypeEnum.REQUEST, payload);
 
