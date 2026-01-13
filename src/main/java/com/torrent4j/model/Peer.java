@@ -20,6 +20,8 @@ import lombok.extern.slf4j.Slf4j;
 
 import java.nio.charset.StandardCharsets;
 import java.util.*;
+import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
@@ -137,6 +139,13 @@ public class Peer {
      */
     @Getter
     private final PeerSource source;
+
+
+    /**
+     * 交互记录（用于调试） (线程安全，多写，少读
+     */
+    @Getter
+    private final BlockingQueue<InteractionLogItem> interactionLog = new LinkedBlockingQueue<>(10000);
 
 
     private Peer(byte[] fileNodeId, PeerSource source, byte[] ipBytes, byte[] portBytes) {
@@ -619,6 +628,9 @@ public class Peer {
             log.debug("channel is not active");
             return;
         }
+        if (getTask().getTaskManager().getTaskManagerConfig().isEnableSavePeerInteractionLog()) {
+            interactionLog.add(new InteractionLogItem(torrentMessage));
+        }
         session.getChannel().writeAndFlush(new PeerMessage(this, torrentMessage, session.getChannel()));
     }
 
@@ -674,6 +686,9 @@ public class Peer {
             log.error("channel is not active");
             return;
         }
+        if (getTask().getTaskManager().getTaskManagerConfig().isEnableSavePeerInteractionLog()) {
+            interactionLog.add(new InteractionLogItem(torrentMessage));
+        }
         session.getChannel().write(new PeerMessage(this, torrentMessage, session.getChannel()));
     }
 
@@ -692,6 +707,9 @@ public class Peer {
         try {
             PeerMessageTypeEnum messageTypeEnum = torrentReceiveMessage.getType();
             peerHandler.updateActiveTime();
+            if (getTask().getTaskManager().getTaskManagerConfig().isEnableSavePeerInteractionLog()) {
+                interactionLog.add(new InteractionLogItem(torrentReceiveMessage));
+            }
             switch (messageTypeEnum) {
                 case KEEP_ALIVE -> {
                 }
@@ -700,17 +718,20 @@ public class Peer {
                 case INTERESTED -> peerHandler.onInterestedMessage();
                 case NOT_INTERESTED -> peerHandler.onNotInterestedMessage();
                 case HAVE -> peerHandler.onHave(((TorrentReceiveHaveMessage) torrentReceiveMessage).getPieceIndex());
-                case BITFIELD -> peerHandler.onBitfield(((TorrentReceiveBitfieldMessage) torrentReceiveMessage).getBitfieldData());
+                case BITFIELD ->
+                        peerHandler.onBitfield(((TorrentReceiveBitfieldMessage) torrentReceiveMessage).getBitfieldData());
                 case REQUEST ->
                         peerHandler.onRequest(((TorrentReceiveRequestMessage) torrentReceiveMessage).getPieceIndex(), ((TorrentReceiveRequestMessage) torrentReceiveMessage).getBlockOffset(), ((TorrentReceiveRequestMessage) torrentReceiveMessage).getBlockLength());
                 case PIECE ->
                         peerHandler.onPiece(((TorrentReceivePieceMessage) torrentReceiveMessage).getPieceIndex(), ((TorrentReceivePieceMessage) torrentReceiveMessage).getBlockOffset(), ((TorrentReceivePieceMessage) torrentReceiveMessage).getBlockData());
-                case CANCEL -> peerHandler.onCancel(((TorrentReceiveCancelMessage) torrentReceiveMessage).getPieceIndex());
+                case CANCEL ->
+                        peerHandler.onCancel(((TorrentReceiveCancelMessage) torrentReceiveMessage).getPieceIndex());
                 //Peers supporting the DHT set the last bit of the 8-byte reserved flags exchanged in the BitTorrent protocol handshake. Peer receiving a handshake indicating the remote peer supports the DHT should send a PORT message. It begins with byte 0x09 and has a two byte payload containing the UDP port of the DHT node in network byte order. Peers that receive this message should attempt to ping the node on the received port and IP address of the remote peer. If a response to the ping is recieved, the node should attempt to insert the new contact information into their routing table according to the usual rules.
                 //https://www.bittorrent.org/beps/bep_0005.html#bittorrent-protocol-extension
                 case PORT -> peerHandler.onDhtPort(((TorrentReceivePortMessage) torrentReceiveMessage).getPort());
                 //https://www.bittorrent.org/beps/bep_0004.html
-                case SUGGEST -> peerHandler.onSuggest(((TorrentReceiveSuggestMessage) torrentReceiveMessage).getPieceIndex());
+                case SUGGEST ->
+                        peerHandler.onSuggest(((TorrentReceiveSuggestMessage) torrentReceiveMessage).getPieceIndex());
                 //https://www.bittorrent.org/beps/bep_0006.html
                 case HAVE_ALL -> peerHandler.onHaveAllMessage();
                 //https://www.bittorrent.org/beps/bep_0006.html
@@ -720,7 +741,8 @@ public class Peer {
                         peerHandler.onReject(((TorrentReceiveRejectMessage) torrentReceiveMessage).getPieceIndex(), ((TorrentReceiveRejectMessage) torrentReceiveMessage).getBlockOffset(), ((TorrentReceiveRejectMessage) torrentReceiveMessage).getBlockLength());
                 //https://www.bittorrent.org/beps/bep_0006.html
                 //https://www.bittorrent.org/beps/bep_0004.html
-                case ALLOWED_FAST -> peerHandler.onAllowFast(((TorrentReceiveAllowFastMessage) torrentReceiveMessage).getPieceIndex());
+                case ALLOWED_FAST ->
+                        peerHandler.onAllowFast(((TorrentReceiveAllowFastMessage) torrentReceiveMessage).getPieceIndex());
 //            //参考资料https://www.bittorrent.org/beps/bep_0010.html
                 case METADATA_EXTENSION -> {
                     if (torrentReceiveMessage instanceof TorrentReceiveMetadataHandshakeMessage torrentReceiveMetadataHandshakeMessage) {

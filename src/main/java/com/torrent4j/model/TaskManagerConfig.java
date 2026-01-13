@@ -46,6 +46,12 @@ public class TaskManagerConfig {
     @Getter
     @Setter
     private boolean enableTracker = true;
+    /**
+     * 是否保存peer交互记录（用于调试）
+     */
+    @Getter
+    @Setter
+    private boolean enableSavePeerInteractionLog = false;
 
     @Data
     public static class LogConfig {

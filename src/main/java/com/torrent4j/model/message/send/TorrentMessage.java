@@ -7,6 +7,9 @@ import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
 import lombok.Getter;
 
+/**
+ * 发送的消息
+ */
 public abstract class TorrentMessage {
 
     /**
