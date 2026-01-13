@@ -9,6 +9,11 @@ public class TorrentReceivePortMessage extends TorrentReceiveMessage {
     @Getter
     private final int port;
 
+    @Override
+    public String getChineseDesc() {
+        return super.getChineseDesc() + ":" + port;
+    }
+
     public TorrentReceivePortMessage(Peer peer, byte[] payload) {
 
         super(peer, PeerMessageTypeEnum.PORT, payload);

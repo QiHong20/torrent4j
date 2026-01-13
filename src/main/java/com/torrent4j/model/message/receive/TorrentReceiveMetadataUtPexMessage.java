@@ -8,6 +8,11 @@ public class TorrentReceiveMetadataUtPexMessage extends TorrentReceiveMessage {
     @Getter
     private final byte[] utPexData;
 
+    @Override
+    public String getChineseDesc() {
+        return super.getChineseDesc() + "[utPex]";
+    }
+
     public TorrentReceiveMetadataUtPexMessage(Peer peer, byte[] bytes) {
         super(peer, PeerMessageTypeEnum.METADATA_EXTENSION, bytes);
         this.utPexData = this.decrypt(bytes);

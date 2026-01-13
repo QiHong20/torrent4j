@@ -25,7 +25,7 @@ public class TorrentMetadataRejectMessage extends TorrentMessage {
 
     @Override
     public String getChineseDesc() {
-        return super.getChineseDesc() + "[metadata数据拒绝]";
+        return super.getChineseDesc() + "[reject]";
     }
 
 

@@ -26,7 +26,7 @@ public class TorrentMetadataRequestPieceMessage extends TorrentMessage {
 
     @Override
     public String getChineseDesc() {
-        return super.getChineseDesc() + "[metadata piece请求]";
+        return super.getChineseDesc() + "[request piece]";
     }
 
 
