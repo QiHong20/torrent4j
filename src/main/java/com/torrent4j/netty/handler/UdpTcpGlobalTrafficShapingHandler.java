@@ -28,22 +28,30 @@ public class UdpTcpGlobalTrafficShapingHandler extends GlobalTrafficShapingHandl
     }
 
 
-
+    /**
+     * 计算消息的大小，用于流量控制。
+     * 只计算piece消息的大小，其他消息返回-1(不限流)
+     *
+     * @param msg the msg for which the size should be calculated.
+     */
     @Override
     protected long calculateSize(Object msg) {
+        int size=0;
         if (msg instanceof DatagramPacket) {
-            return ((DatagramPacket) msg).content().readableBytes();
+            size = ((DatagramPacket) msg).content().readableBytes();
         }
         if (msg instanceof ByteBuf) {
-            return ((ByteBuf) msg).readableBytes();
+            size = ((ByteBuf) msg).readableBytes();
         }
         if (msg instanceof ByteBufHolder) {
-            return ((ByteBufHolder) msg).content().readableBytes();
+            size = ((ByteBufHolder) msg).content().readableBytes();
         }
         if (msg instanceof FileRegion) {
             return ((FileRegion) msg).count();
         }
-
+        if (size > 16 * 1024) {
+            return size;
+        }
         return -1;
     }
 
