@@ -60,6 +60,9 @@ public class Task {
     @Getter
     private final TaskPeersManager taskPeersManager;
 
+
+    private final TaskUploadScheduler taskUploadScheduler;
+
     @Setter
     @Getter
     private TaskManager taskManager;
@@ -98,6 +101,7 @@ public class Task {
         this.infoHash = infoHash.toLowerCase();
         this.pieceManager = new PieceManager(this, infoHash, savePath);
         this.taskPeersManager = new TaskPeersManager(this);
+        taskUploadScheduler = new TaskUploadScheduler(this);
     }
 
 
@@ -112,6 +116,7 @@ public class Task {
         this.pieceManager = new PieceManager(this, infoHash, savePath);
         this.taskManager = taskManager;
         this.taskPeersManager = new TaskPeersManager(this);
+        taskUploadScheduler = new TaskUploadScheduler(this);
 
     }
 
@@ -383,5 +388,14 @@ public class Task {
         return true;
     }
 
+
+    public long getUploadLimit() {
+        //TODO 获取上传限速 待优化(多个任务时，需要在taskManager中添加一个令牌桶
+        return taskManager.getMaxUploadLimit();
+    }
+
+    public void setUploadLimit(long uploadLimit) {
+        taskUploadScheduler.setUploadLimit(uploadLimit);
+    }
 
 }

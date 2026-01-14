@@ -30,6 +30,9 @@ public class TaskPeersManager {
     @Getter
     private final Task task;
 
+    // ewma系数
+    private final double ALPHA = 0.2;
+
     /**
      * ip:port => peer
      */
@@ -85,6 +88,10 @@ public class TaskPeersManager {
             // 速度 = 增量字节数 / 时间差（秒）
             long downloadSpeed = (long) (downloadDiff / (timeDiff / 1000.0));
             long uploadSpeed = (long) (uploadDiff / (timeDiff / 1000.0));
+
+
+            peer.setEwmaUploadSpeed(ALPHA * uploadDiff + (1 - ALPHA) * peer.getEwmaUploadSpeed());
+            peer.setEwmaDownloadSpeed(ALPHA * downloadDiff + (1 - ALPHA) * peer.getEwmaDownloadSpeed());
 
             // 更新 Peer 速度和采样信息
             peer.setDownloadSpeed(downloadSpeed);

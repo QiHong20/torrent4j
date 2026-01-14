@@ -62,10 +62,15 @@ public class Peer {
      */
     @Getter
     private final AtomicLong uploaded = new AtomicLong(0);
-
+    /**
+     * 从对面下载的速度
+     */
     @Getter
     @Setter
     private long downloadSpeed = 0;
+    /**
+     * 上传给对面的速度
+     */
     @Getter
     @Setter
     private long uploadSpeed = 0;
@@ -78,6 +83,19 @@ public class Peer {
     @Getter
     @Setter
     private long lastSampleUploaded;
+    /**
+     * 上传给对面的速度 指数移动平均
+     */
+    @Getter
+    @Setter
+    private double ewmaUploadSpeed = 0.0;
+
+    /**
+     * 从对面下载的 指数移动平均（用于判断peer优先级
+     */
+    @Getter
+    @Setter
+    private double ewmaDownloadSpeed = 0.0;
 
 
     /**
@@ -625,6 +643,7 @@ public class Peer {
         return session.getMySessionInfo();
     }
 
+
     public FastExtendedInfo getFastExtendedInfo() {
         if (session == null) {
             return null;
@@ -972,4 +991,17 @@ public class Peer {
     }
 
 
+    public PendingPieceRequest takePendingRequest() {
+        if (session == null) {
+            return null;
+        }
+        return session.takePendingRequest();
+    }
+
+    public int getPendingRequestCount() {
+        if (session == null) {
+            return 0;
+        }
+        return session.getPendingRequestCount();
+    }
 }

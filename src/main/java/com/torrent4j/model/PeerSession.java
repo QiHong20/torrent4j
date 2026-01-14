@@ -19,6 +19,7 @@ import lombok.extern.slf4j.Slf4j;
 import java.util.BitSet;
 import java.util.List;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Collectors;
 
@@ -47,6 +48,7 @@ public class PeerSession {
      */
     public final AtomicBoolean isMetadataHandShakeSent = new AtomicBoolean(false);
     public final AtomicBoolean isMetadataHandShakeReceived = new AtomicBoolean(false);
+
 
     /**
      * bitfield 一般为空，只有在metadataInfo不存在时，会临时缓存在peer节点中
@@ -130,6 +132,12 @@ public class PeerSession {
 
     @Getter
     private final PeerMessageEncryption peerMessageEncryption;
+
+
+    /**
+     * 正在请求的分片
+     */
+    private final LinkedBlockingQueue<PendingPieceRequest> pendingRequestQueue = new LinkedBlockingQueue<>(100);
 
     public PeerSession(Peer peer, Channel channel, PeerMessageEncryption peerMessageEncryption, ConnectionRole connectionRole) {
         this.peer = peer;
@@ -334,5 +342,17 @@ public class PeerSession {
 
     public boolean isMetadataHandShakeDone() {
         return this.isMetadataHandShakeSent.get() && this.isMetadataHandShakeReceived.get();
+    }
+
+    public void addPendingBlockRequest(int pieceIndex, int blockOffset, int blockLength) {
+        this.pendingRequestQueue.offer(new PendingPieceRequest(pieceIndex, blockOffset, blockLength));
+    }
+
+    public PendingPieceRequest takePendingRequest() {
+        return this.pendingRequestQueue.poll();
+    }
+
+    public int getPendingRequestCount() {
+        return this.pendingRequestQueue.size();
     }
 }

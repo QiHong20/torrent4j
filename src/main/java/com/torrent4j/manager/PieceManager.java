@@ -85,9 +85,9 @@ public class PieceManager {
     private final ExecutorService fileOperationSingleThreadPool = Executors.newSingleThreadExecutor();
 
     /**
-     * 文件上传线程池 TODO 线程池大小 TODO 限流/peer
+     * 文件上传线程池
      */
-    private final ExecutorService uploadThreadPool = Executors.newFixedThreadPool(8);
+    private final ExecutorService uploadThreadPool = Executors.newSingleThreadExecutor();
     /**
      * 已完成的分片
      */
@@ -721,7 +721,7 @@ public class PieceManager {
      * @param blockLength 块的长度
      */
     public void uploadPieceBlockData(Peer peer, int pieceIndex, int blockOffset, int blockLength) {
-        uploadThreadPool.submit(() -> {
+//        uploadThreadPool.submit(() -> {
             if (!peer.isConnecting()) {
                 return;
             }
@@ -741,7 +741,7 @@ public class PieceManager {
             }
 
 
-        });
+//        });
 
     }
 
