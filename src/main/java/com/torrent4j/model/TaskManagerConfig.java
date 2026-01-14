@@ -22,7 +22,7 @@ public class TaskManagerConfig {
      */
     @Getter
     @Setter
-    private Integer peerBaseConcurrentBlockRequests = 32;
+    private Integer peerBaseConcurrentBlockRequests = 16;
 
     @Getter
     @Setter

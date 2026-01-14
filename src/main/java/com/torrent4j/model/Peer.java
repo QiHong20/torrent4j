@@ -43,6 +43,10 @@ public class Peer {
     @Getter
     private byte[] peerId;
 
+    @Getter
+    @Setter
+    private String clientName;
+
 
     private final byte[] ipBytes;
 
@@ -186,17 +190,14 @@ public class Peer {
     }
 
 
-//    public boolean isHandshakeDone() {
-//        return this.session.isHandShakeSent.get() && this.session.isHandShakeReceived.get();
-//    }
-
-//    public boolean isHandshakeSent() {
-//        return this.session.isHandShakeSent.get();
-//    }
-//
-//    public boolean isHandshakeReceived() {
-//        return this.session.isHandShakeReceived.get();
-//    }
+    /**
+     * 返回上传下载rate (贡献率)
+     */
+    public double getPeerShareRatio() {
+        //downloaded = 已下载的字节数 从对面下载的
+        //uploaded = 上传的字节数  上传给对面的
+        return (downloaded.get() * 1.0) / (uploaded.get() + 1);
+    }
 
     public String getIp() {
         return NetUtils.convertIp(ipBytes);
@@ -395,7 +396,10 @@ public class Peer {
         if (isMetadataHandShakeDone() && this.session.havePieces != null) {
             // 自身有数据则 unchoke
             //TODO choke 阻塞算法
-            if (this.session.mySessionInfo.getIsChoked() && pieceManager.getDownloadedPieces().get() > 0 && !isPause.get()) {
+            if (this.session.mySessionInfo.getIsChoked()
+                    && pieceManager.getDownloadedPieces().get() > 0
+                    && this.session.peerSessionInfo.getIsInterested()
+            ) {
 //            log.debug("发送 peer:{} unchoke message", getIpPort());
                 write(new TorrentUnchokeMessage(this));
                 this.session.mySessionInfo.setIsChoked(false);

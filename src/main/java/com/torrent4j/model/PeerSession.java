@@ -75,7 +75,7 @@ public class PeerSession {
      * 对面的状态
      */
     @Getter
-    private final PeerSessionInfo peerSessionInfo = new PeerSessionInfo();
+    public final PeerSessionInfo peerSessionInfo = new PeerSessionInfo();
 
     /**
      * 该 peer已有的分片

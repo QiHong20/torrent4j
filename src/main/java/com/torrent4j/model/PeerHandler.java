@@ -85,6 +85,7 @@ public class PeerHandler {
             Integer e = BEncodeParser.getInt(dictBEncodeElement, "e");
             peer.getMetadataExtendInfo().setE(e);
             peer.getMetadataExtendInfo().setV(BEncodeParser.getString(dictBEncodeElement, "v", StandardCharsets.UTF_8));
+            peer.setClientName(peer.getMetadataExtendInfo().getV());
             peer.getMetadataExtendInfo().setMetadataSize(BEncodeParser.getInt(dictBEncodeElement, "metadata_size"));
             peer.getMetadataExtendInfo().setReqq(BEncodeParser.getInt(dictBEncodeElement, "reqq"));
             log.debug("peer 加密类型={},peer v={} peer metadata_size={},peer reqq={}", e, peer.getMetadataExtendInfo().getV(), peer.getMetadataExtendInfo().getMetadataSize(), peer.getMetadataExtendInfo().getReqq());
