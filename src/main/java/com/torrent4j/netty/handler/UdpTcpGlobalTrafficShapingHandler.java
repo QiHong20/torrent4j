@@ -39,6 +39,9 @@ public class UdpTcpGlobalTrafficShapingHandler extends GlobalTrafficShapingHandl
         int size=0;
         if (msg instanceof DatagramPacket) {
             size = ((DatagramPacket) msg).content().readableBytes();
+            if (size >= 1200) {
+                return size;
+            }
         }
         if (msg instanceof ByteBuf) {
             size = ((ByteBuf) msg).readableBytes();

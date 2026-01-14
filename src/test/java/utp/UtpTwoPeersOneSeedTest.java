@@ -139,7 +139,7 @@ public class UtpTwoPeersOneSeedTest {
 
     private void configure(TaskManager taskManager) {
         taskManager.setConnectionMode(ConnectionMode.UTP);
-        taskManager.uploadRateLimit(50 * 1024);
+        taskManager.uploadRateLimit(500 * 1024);
         taskManager.getTaskManagerConfig().setEnableUtPex(false);
         taskManager.getTaskManagerConfig().setEnableLsd(false);
     }

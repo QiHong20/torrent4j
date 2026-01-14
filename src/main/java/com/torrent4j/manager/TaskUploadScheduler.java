@@ -96,7 +96,7 @@ public class TaskUploadScheduler {
             }
 
             while (true) {
-                if (!uploadLimiter.tryAcquire(16 * 1024)) {
+                if (!isTryAcquire()) {
                     log.debug("上传限速器未获取到许可");
                     break;
                 }
@@ -111,7 +111,7 @@ public class TaskUploadScheduler {
                 for (int i = 0; i < maxAmount; i++) {
                     Peer peer = activeUnChokedPeers.get(i);
                     if (!isFirst) {
-                        if (!uploadLimiter.tryAcquire(16 * 1024)) {
+                        if (!isTryAcquire()) {
                             log.debug("上传限速器未获取到许可");
 
                             return;
@@ -122,9 +122,7 @@ public class TaskUploadScheduler {
                     if (pendingPieceRequest == null) {
                         continue;
                     }
-                    peer.getPieceManager().uploadPieceBlockData(
-                            peer, pendingPieceRequest.getPieceIndex(), pendingPieceRequest.getBlockOffset(), pendingPieceRequest.getBlockLength()
-                    );
+                    peer.getPieceManager().uploadPieceBlockData(peer, pendingPieceRequest.getPieceIndex(), pendingPieceRequest.getBlockOffset(), pendingPieceRequest.getBlockLength());
 //                    log.info("当前activeUnChokedPeersSize :{},id:{}", activeUnChokedPeersSize,id);
 //                    log.debug("发送分片块至peer:{}: pieceIndex: {}, blockIndex: {}, blockLength: {}", peer.getIpPort(), pendingPieceRequest.getPieceIndex(), pendingPieceRequest.getBlockOffset() / (16 * 1024), pendingPieceRequest.getBlockLength());
 
@@ -142,6 +140,11 @@ public class TaskUploadScheduler {
             scheduled.set(false);
         }
 
+    }
+
+    private boolean isTryAcquire() {
+//        return uploadLimiter.tryAcquire(16 * 1024);
+        return true;
     }
 
 
