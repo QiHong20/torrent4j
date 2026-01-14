@@ -71,6 +71,9 @@ public class PeerInfo {
     @Getter
     private ConnectionRole role;
 
+    /**
+     * 分享率
+     */
     @Getter
     private double peerShareRatio;
 
