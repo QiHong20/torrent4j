@@ -38,7 +38,7 @@ public class TaskUploadScheduler {
         this.task = task;
         this.uploadLimiter = RateLimiter.create(task.getUploadLimit()); // permits per second = bytes per second
         // 启动调度10ms 检查一次
-        scheduler.scheduleAtFixedRate(this::drain, 0, 1000, TimeUnit.MILLISECONDS);
+        scheduler.scheduleAtFixedRate(this::drain, 0, 10, TimeUnit.MILLISECONDS);
     }
 
     /**

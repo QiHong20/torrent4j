@@ -40,11 +40,10 @@ public class PeerHandler {
         peer.getMetadataPieceManager().onMetadataPieceData(pieceIndex, pieceBytes, peer);
         if (peer.getMetadataInfo() != null) {
             //发送请求 piece消息
-            boolean b = peer.requestMorePiece();
-            if (b) {
-                flush();
-            }
+            peer.requestMorePiece();
 
+
+            peer.flush();
         }
     }
 
@@ -186,6 +185,7 @@ public class PeerHandler {
         peer.emitEvent(new PeerStatusEvent(peer, peer.getTask()));
         //尝试请求更多的 piece
         peer.requestMorePiece();
+        this.flush();
     }
 
     public void onInterestedMessage() {
@@ -247,6 +247,7 @@ public class PeerHandler {
         peer.onReceivedPieceBlock(pieceIndex, offset / (16 * 1024), blockData.length);
         this.peer.getDownloaded().addAndGet(blockData.length);
         peer.requestMorePiece();
+        this.flush();
     }
 
 

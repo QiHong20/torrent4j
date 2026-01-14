@@ -391,7 +391,11 @@ public class Task {
 
     public long getUploadLimit() {
         //TODO 获取上传限速 待优化(多个任务时，需要在taskManager中添加一个令牌桶
-        return taskManager.getMaxUploadLimit();
+        long maxUploadLimit = taskManager.getMaxUploadLimit();
+        if (maxUploadLimit < 0) {
+            return Long.MAX_VALUE;
+        }
+        return maxUploadLimit;
     }
 
     public void setUploadLimit(long uploadLimit) {

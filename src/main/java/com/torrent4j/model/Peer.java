@@ -572,28 +572,35 @@ public class Peer {
      *
      * @return 是否push（flush
      */
-    public synchronized boolean requestMorePiece() {
+    public synchronized void requestMorePiece() {
         if (!isConnecting() || isPause.get()) {
-            return false;
+            return;
+        }
+
+
+        if (getRequestingPieceCount() >= getTask().getTaskManager().getTaskManagerConfig().getPeerBaseConcurrentBlockRequests() / 2) {
+
+            return;
         }
 
         //获取请求 piece的消息
         List<TorrentRequestMessage> requestPieceMessages = this.getPieceManager().getRequestPieceMessages(this);
-        this.cachedRequestDataList.addAll(requestPieceMessages);
+        requestPieceMessages.forEach(this::write);
+//        this.cachedRequestDataList.addAll(requestPieceMessages);
 
 
-        if (this.cachedRequestDataList.size() > 8
-                //或者获取不到请求了
-                || (requestPieceMessages.isEmpty() && !this.cachedRequestDataList.isEmpty())
-                //如果是估计是最后一次，也直接发送
-                || (!this.cachedRequestDataList.isEmpty() && this.getPieceManager().getMetadataInfo().getPieceCount() - getPieceManager().getDownloadedPieces().get() <= 1)) {
-
-            this.cachedRequestDataList.forEach(this::write);
-            this.cachedRequestDataList.clear();
-            flush();
-            return true;
-        }
-        return false;
+//        if (this.cachedRequestDataList.size() > 8
+//                //或者获取不到请求了
+//                || (requestPieceMessages.isEmpty() && !this.cachedRequestDataList.isEmpty())
+//                //如果是估计是最后一次，也直接发送
+//                || (!this.cachedRequestDataList.isEmpty() && this.getPieceManager().getMetadataInfo().getPieceCount() - getPieceManager().getDownloadedPieces().get() <= 1)) {
+//
+//            this.cachedRequestDataList.forEach(this::write);
+//            this.cachedRequestDataList.clear();
+//            flush();
+//            return true;
+//        }
+//        return false;
     }
 
     /**

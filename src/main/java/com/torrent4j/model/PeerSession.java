@@ -242,11 +242,8 @@ public class PeerSession {
                 //检测是否需要获取。
 
 //TODO 好像没啥用                peer.checkPieceBlockRequestTimeout();
-                boolean pushed = peer.requestMorePiece();
-
-                if (!pushed && isWrite) {
-                    channel.flush();
-                }
+                peer.requestMorePiece();
+                peer.flush();
             }
 
         }).start();
