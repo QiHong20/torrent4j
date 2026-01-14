@@ -75,6 +75,7 @@ public class TaskUploadScheduler {
                     .stream()
                     //TODO 考虑并发时的npe问题
                     .filter(v -> !v.getMyPeerSessionInfo().getIsChoked())
+                    .filter(v -> v.getPendingRequestCount() > 0)
                     .toList());
 
             activeUnChokedPeers.sort((a, b) -> {
@@ -85,15 +86,10 @@ public class TaskUploadScheduler {
                 // 下载速度越快，优先级越高
                 return Double.compare(downloadSpeedB, downloadSpeedA);
             });
-            int activeUnChokedPeersSize = activeUnChokedPeers.size();
             if (activeUnChokedPeers.isEmpty()) {
                 return;
             }
             int maxAmount = 0;
-            //先判断有没有pending request
-            if (activeUnChokedPeers.stream().noneMatch(v -> v.getPendingRequestCount() > 0)) {
-                return;
-            }
 
             while (true) {
                 if (!isTryAcquire()) {
@@ -123,7 +119,6 @@ public class TaskUploadScheduler {
                         continue;
                     }
                     peer.getPieceManager().uploadPieceBlockData(peer, pendingPieceRequest.getPieceIndex(), pendingPieceRequest.getBlockOffset(), pendingPieceRequest.getBlockLength());
-//                    log.info("当前activeUnChokedPeersSize :{},id:{}", activeUnChokedPeersSize,id);
 //                    log.debug("发送分片块至peer:{}: pieceIndex: {}, blockIndex: {}, blockLength: {}", peer.getIpPort(), pendingPieceRequest.getPieceIndex(), pendingPieceRequest.getBlockOffset() / (16 * 1024), pendingPieceRequest.getBlockLength());
 
                     isFirst = false;
