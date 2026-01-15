@@ -255,7 +255,8 @@ public class Task {
      * 获取当前下载进度
      */
     public Double getDownloadPercent() {
-        return ((double) this.pieceManager.getDownloadedLength().get() / this.metadataInfo.getTotalLength());
+        return ((double) this.pieceManager.getDownloadedLength().get() /
+                pieceManager.getNeedDownloadTotalLength());
     }
 
     /**

@@ -878,4 +878,9 @@ public class PieceManager {
                 .mapToLong(Piece::getLength)
                 .sum();
     }
+
+    public long getNeedDownloadTotalLength() {
+        //TODO 尝试缓存这个
+        return pieces.values().stream().filter(v -> v.getPriority() != PiecePriority.IGNORE).mapToLong(v -> v.getLength()).sum();
+    }
 }
