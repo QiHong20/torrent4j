@@ -164,7 +164,9 @@ public class TorrentHandle {
     }
 
     public List<PeerInfo> getPeers() {
-        return task.getTaskPeersManager().getPeers().stream().map(PeerInfo::new).toList();
+        return task.getTaskPeersManager().getPeers().stream()
+                .filter(v -> v.getClientName() != null)
+                .map(PeerInfo::new).toList();
     }
 
     public List<PeerInfo> getActivePeers() {
