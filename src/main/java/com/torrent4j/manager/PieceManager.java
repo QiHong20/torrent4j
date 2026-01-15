@@ -98,6 +98,9 @@ public class PieceManager {
     @Getter
     private final AtomicBoolean verified = new AtomicBoolean(false);
 
+    /**
+     * 下载的字节数
+     */
     @Getter
     private final AtomicLong downloadedLength = new AtomicLong(0);
 
@@ -214,6 +217,9 @@ public class PieceManager {
 
         PiecePriority piecePriority = PiecePriority.IGNORE;
         for (TorrentFile file : metadataInfo.getFiles()) {
+            if (file.getPriority() == FilePriority.IGNORE) {
+                continue;
+            }
             long beginOfTorrent = file.getBeginOfTorrent();
             long endOfTorrent = file.getEndOfTorrent();
             if (currentStart <= endOfTorrent && currentEnd >= beginOfTorrent) {
@@ -262,7 +268,9 @@ public class PieceManager {
                 currentStart = currentEnd;
             }
 
-            pieces.values().stream().filter(Piece::isStore).forEach(piece -> {
+            pieces.values().stream()
+                    .filter(v -> v.getPriority() != PiecePriority.IGNORE)
+                    .filter(Piece::isStore).forEach(piece -> {
                 downloadedLength.addAndGet(piece.getLength());
             });
 

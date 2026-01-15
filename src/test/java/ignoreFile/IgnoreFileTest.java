@@ -5,6 +5,7 @@ import com.torrent4j.manager.TaskManager;
 import com.torrent4j.manager.event.PeerHandshakeSuccessEvent;
 import com.torrent4j.manager.event.TorrentCompletedEvent;
 import com.torrent4j.manager.event.TorrentDownloadSpeedEvent;
+import com.torrent4j.manager.event.TorrentFileCompletedEvent;
 import com.torrent4j.model.PeerInfo;
 import com.torrent4j.model.TaskConfig;
 import com.torrent4j.model.TorrentHandle;
@@ -62,10 +63,10 @@ public class IgnoreFileTest {
         TaskConfig taskConfig = new TaskConfig();
 //        taskConfig.setFilePriority(0, FilePriority.FOUR);
         taskConfig.setFilePriority(1, FilePriority.FOUR);
-//        taskConfig.setFilePriority(2, FilePriority.FOUR);
-//        taskConfig.setFilePriority(3, FilePriority.FOUR);
-//        taskConfig.setFilePriority(4, FilePriority.FOUR);
-//        taskConfig.setFilePriority(5, FilePriority.FOUR);
+        taskConfig.setFilePriority(2, FilePriority.FOUR);
+        taskConfig.setFilePriority(3, FilePriority.FOUR);
+        taskConfig.setFilePriority(4, FilePriority.FOUR);
+        taskConfig.setFilePriority(5, FilePriority.FOUR);
 //        taskConfig.setFilePriority(6, FilePriority.FOUR);
 //        taskConfig.setFilePriority(7, FilePriority.FOUR);
 //        taskConfig.setFilePriority(8, FilePriority.FOUR);
@@ -73,15 +74,14 @@ public class IgnoreFileTest {
         taskConfig.setDefaultFilePriority(FilePriority.IGNORE);
         TorrentHandle peerTorrent = peer.download(new File(TORRENT_PATH), downloadDir, taskConfig);
 
-
         peerTorrent.addAndConnectPeer("127.0.0.1", port1);
 
         // === 等待关键事件 ===
         CountDownLatch handshakeLatch = new CountDownLatch(1); // 期望连上两个 seed
-        CountDownLatch fileCompleteLatch = new CountDownLatch(9);  // 期望有下载进度
-
-
+        CountDownLatch fileCompleteLatch = new CountDownLatch(5);  // 期望有下载进度
         AtomicInteger connectedPeers = new AtomicInteger(0);
+
+        CountDownLatch torrentCompleteLatch = new CountDownLatch(1);
         seed.addListener(event -> {
             if (event instanceof PeerHandshakeSuccessEvent peerHandshakeSuccessEvent) {
                 log.info("Connected to peer: {}", peerHandshakeSuccessEvent.getPeer().getIpPort());
@@ -96,14 +96,19 @@ public class IgnoreFileTest {
                 for (PeerInfo peerInfo : peers) {
                     log.info("Completed download from peer: {},download:{},upload:{}", peerInfo.getIpPort(), peerInfo.getDownload(), peerInfo.getUpload());
                 }
+                torrentCompleteLatch.countDown();
+
             } else if (event instanceof TorrentDownloadSpeedEvent speedEvent) {
                 if (speedEvent.getSpeed() > 0 && speedEvent.getDownloadPercent() > 0) {
                     log.info("peer1 Download progress: {}%, speed: {} KB/s",
                             speedEvent.getDownloadPercent(), speedEvent.getSpeed() / 1024.0);
 //                    progressLatch.countDown();
                 }
-            } else if (event instanceof TorrentCompletedEvent completedEvent) {
+            } else if (event instanceof TorrentFileCompletedEvent fileCompletedEvent) {
+                log.info("File completed: {}", fileCompletedEvent.getFileName());
+                log.info("task status :{}%", fileCompletedEvent.handle().progress() * 100);
                 fileCompleteLatch.countDown();
+
             }
         });
 
@@ -114,8 +119,10 @@ public class IgnoreFileTest {
         assertEquals(1, connectedPeers.get(), "Should have exactly 2 successful handshakes");
 
 
-        boolean await = fileCompleteLatch.await(120, TimeUnit.SECONDS);
+        boolean await = fileCompleteLatch.await(30, TimeUnit.SECONDS);
         assertTrue(await, "下载失败");
+        boolean torrentComplete = torrentCompleteLatch.await(5, TimeUnit.SECONDS);
+        assertTrue(torrentComplete, "下载失败");
 
     }
 
