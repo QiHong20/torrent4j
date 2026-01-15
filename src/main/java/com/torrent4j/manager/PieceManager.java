@@ -668,8 +668,9 @@ public class PieceManager {
                 .filter(v -> peer.canRequestPiece(v.getIndex()))
                 .toList());
 
-        //按照piece热门程度//TODO 待优化
-        list.sort(Comparator.comparingInt(v -> v.getPeersHaveAmount().intValue()));
+        //按照piece稀有程度
+//        list.sort(Comparator.comparingInt(v -> v.getPeersHaveAmount().intValue()));
+        list.sort(Comparator.comparingInt(a -> a.getPeersHaveAmount().intValue()));
         if (!list.isEmpty()) {
             return list.get(0);
         }

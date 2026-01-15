@@ -57,6 +57,10 @@ public abstract class TorrentEvent extends Event {
     }
 
     public List<PeerInfo> getPeers() {
+        return task.getTaskPeersManager().getPeers().stream().map(PeerInfo::new).toList();
+    }
+
+    public List<PeerInfo> getActivePeers() {
         return task.getTaskPeersManager().getActivePeers().stream().map(PeerInfo::new).toList();
     }
 }

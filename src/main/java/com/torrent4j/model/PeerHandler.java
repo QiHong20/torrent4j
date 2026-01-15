@@ -41,8 +41,6 @@ public class PeerHandler {
         if (peer.getMetadataInfo() != null) {
             //发送请求 piece消息
             peer.requestMorePiece();
-
-
             peer.flush();
         }
     }
