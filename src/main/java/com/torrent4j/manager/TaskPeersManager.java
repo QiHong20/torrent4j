@@ -240,9 +240,7 @@ public class TaskPeersManager {
     public void newHave(int pieceIndex) {
         //广播通知其他peer
         batchOperation(peer -> {
-            if (!peer.havePiece(pieceIndex)) {
-                peer.writeAndFlush(new TorrentHaveMessage(peer, pieceIndex));
-            }
+            peer.writeAndFlush(new TorrentHaveMessage(peer, pieceIndex));
         });
     }
 
