@@ -246,8 +246,6 @@ public class PeerHandler {
         if (blockData.length == 0) {
             return;
         }
-//        log.debug("收到peer:{}piece数据消息", peer.getIpPort());
-
         peer.getPieceManager().onBlockReceived(peer, pieceIndex, offset / (16 * 1024), blockData);
         peer.onReceivedPieceBlock(pieceIndex, offset / (16 * 1024), blockData.length);
         this.peer.getDownloaded().addAndGet(blockData.length);

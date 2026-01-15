@@ -97,7 +97,6 @@ public class TaskManager {
     private long maxDownloadLimit = -1;
 
 
-
     @Getter
     @Setter
     private TaskManagerConfig taskManagerConfig = TaskManagerConfig.defaultConfig();
@@ -269,14 +268,12 @@ public class TaskManager {
         Task task;
         if (existTorrentCache(infoHash)) {
             MetadataInfo metadataInfo = getTorrentCache(infoHash);
-            task = new Task(this, metadataInfo, savePath);
+            task = new Task(this, metadataInfo, savePath, taskConfig);
 
         } else {
-            task = new Task(this, infoHash, savePath);
-
+            task = new Task(this, infoHash, savePath, taskConfig);
         }
 
-        task.setTaskConfig(taskConfig);
         this.tasks.put(infoHash.toLowerCase(), task);
         this.emitEvent(new TorrentAddEvent(task));
 
@@ -292,12 +289,8 @@ public class TaskManager {
     public TorrentHandle download(MetadataInfo metadataInfo, File savePath, TaskConfig taskConfig) {
 
 
-        metadataInfo.setDefaultFilePriority(taskConfig.getDefaultFilePriority());
-        metadataInfo.setFilePriorities(taskConfig.getFilePriorities());
-
         //获取任务 infoHash
-        Task task = new Task(this, metadataInfo, savePath);
-        task.setTaskConfig(taskConfig);
+        Task task = new Task(this, metadataInfo, savePath, taskConfig);
 
         this.tasks.put(task.getInfoHash().toLowerCase(), task);
         this.emitEvent(new TorrentAddEvent(task));
@@ -313,9 +306,20 @@ public class TaskManager {
      * @param savePath    保存位置
      */
     public TorrentHandle download(File torrentFile, File savePath) {
+        return download(torrentFile, savePath, new TaskConfig());
+    }
+
+
+    /**
+     * 添加种子文件<br>
+     *
+     * @param torrentFile 种子文件地址
+     * @param savePath    保存位置
+     */
+    public TorrentHandle download(File torrentFile, File savePath, TaskConfig taskConfig) {
         //暂时忽略tracker相关
         //获取任务infoHash
-        Task task = new Task(this, torrentFile, savePath);
+        Task task = new Task(this, torrentFile, savePath, taskConfig);
         this.tasks.put(task.getInfoHash().toLowerCase(), task);
         task.start();
         return new TorrentHandle(task);

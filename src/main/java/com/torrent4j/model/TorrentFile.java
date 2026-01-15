@@ -160,5 +160,6 @@ public class TorrentFile {
                 log.error("close file error", e);
             }
         }
+        isCompleted = true;
     }
 }

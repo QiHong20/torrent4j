@@ -599,7 +599,6 @@ public class Peer {
 
 
         if (getRequestingPieceCount() >= getTask().getTaskManager().getTaskManagerConfig().getPeerBaseConcurrentBlockRequests() / 2) {
-
             return;
         }
 

@@ -26,8 +26,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 public class Task {
 
     @Getter
-    @Setter
-    private TaskConfig taskConfig;
+    private final TaskConfig taskConfig;
     private TaskState state = TaskState.STOP;
 
     @Getter
@@ -95,29 +94,46 @@ public class Task {
     );
 
 
-    public Task(TaskManager taskManager, String infoHash, File savePath) {
+    public Task(TaskManager taskManager, String infoHash, File savePath, TaskConfig taskConfig) {
         this.taskManager = taskManager;
         this.metadataPieceManager = new MetadataPieceManager(this, infoHash, new File(savePath, infoHash + ".torrent"));
         this.infoHash = infoHash.toLowerCase();
         this.pieceManager = new PieceManager(this, infoHash, savePath);
         this.taskPeersManager = new TaskPeersManager(this);
         taskUploadScheduler = new TaskUploadScheduler(this);
+        this.taskConfig = taskConfig;
+    }
+
+    public Task(TaskManager taskManager, String infoHash, File savePath) {
+        this(taskManager, infoHash, savePath, new TaskConfig());
     }
 
 
+    public Task(TaskManager taskManager, File torrentFile, File savePath, TaskConfig taskConfig) {
+        this(taskManager, new MetadataInfo(torrentFile), savePath, taskConfig);
+
+    }
     public Task(TaskManager taskManager, File torrentFile, File savePath) {
-        this(taskManager, new MetadataInfo(torrentFile), savePath);
+        this(taskManager, new MetadataInfo(torrentFile), savePath, new TaskConfig());
     }
 
-    public Task(TaskManager taskManager, MetadataInfo metadataInfo, File savePath) {
+    public Task(TaskManager taskManager, MetadataInfo metadataInfo, File savePath, TaskConfig taskConfig) {
         this.metadataInfo = metadataInfo;
+        this.metadataInfo.setDefaultFilePriority(taskConfig.getDefaultFilePriority());
+        this.metadataInfo.setFilePriorities(taskConfig.getFilePriorities());
         this.infoHash = this.metadataInfo.getInfoHashHex().toLowerCase();
         this.metadataPieceManager = new MetadataPieceManager(this, infoHash, new File(savePath, infoHash + ".torrent"));
         this.pieceManager = new PieceManager(this, infoHash, savePath);
         this.taskManager = taskManager;
         this.taskPeersManager = new TaskPeersManager(this);
         taskUploadScheduler = new TaskUploadScheduler(this);
+        this.taskConfig = taskConfig;
 
+
+    }
+
+    public Task(TaskManager taskManager, MetadataInfo metadataInfo, File savePath) {
+        this(taskManager, metadataInfo, savePath, new TaskConfig());
     }
 
     public long getDownload() {
