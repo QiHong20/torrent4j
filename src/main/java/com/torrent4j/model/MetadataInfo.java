@@ -2,7 +2,7 @@ package com.torrent4j.model;
 
 import com.torrent4j.enums.FilePriority;
 import com.torrent4j.utils.BEncodeParser;
-import com.torrent4j.utils.ByteUtils;
+import com.torrent4j.utils.FileUtils;
 import com.torrent4j.utils.TorrentUtils;
 import com.torrent4j.utils.bencode.ArrayBEncodeElement;
 import com.torrent4j.utils.bencode.BEncodeElement;
@@ -12,9 +12,7 @@ import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
 
 import java.io.File;
-import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.util.*;
 
 @Slf4j
@@ -100,60 +98,17 @@ public class MetadataInfo {
         return getFiles().get(fileIndex).getLength();
     }
 
-    private MetadataInfo(byte[] metadataBytes) {
+    public MetadataInfo(byte[] metadataBytes) {
 
         BEncodeElement decode = BEncodeParser.decode(metadataBytes);
-        if (decode instanceof DictBEncodeElement metadata) {
-            this.metadata = metadata;
-
-            this.name = BEncodeParser.getString(this.metadata, "name", StandardCharsets.UTF_8);
-
-            this.pieceLength = BEncodeParser.getInt(this.metadata, "piece length");
-
-            this.pieces = BEncodeParser.getBytes(this.metadata, "pieces");
-
-            this.infoHash = TorrentUtils.getInfoHash(metadataBytes);
-            // 判断是单文件还是多文件
-            if (this.metadata.containsKey("length")) {
-                // 单文件模式
-                this.isSingleFile = true;
-                this.totalLength = BEncodeParser.getLong(this.metadata, "length");
-                this.files = Collections.singletonList(new TorrentFile(0, this.name, this.totalLength, 0));
-            } else {
-                // 多文件模式
-                this.isSingleFile = false;
-                this.files = parseFiles(this.metadata);
-                this.totalLength = calculateTotalLength();
-            }
-        } else {
-            throw new RuntimeException("未解析出来");
-        }
-
-
-    }
-
-    public MetadataInfo(String torrentFile) {
-        this(new File(torrentFile));
-    }
-
-    public MetadataInfo(File torrentFile) {
-        try {
-            byte[] data = Files.readAllBytes(torrentFile.toPath());
-            BEncodeElement decode = BEncodeParser.decode(data);
-            if (decode instanceof DictBEncodeElement torrentInfo) {
-                this.torrentInfo = torrentInfo;
-                if (this.torrentInfo.get("info") instanceof DictBEncodeElement info) {
-                    this.metadata = info;
-                } else {
-                    throw new RuntimeException("未解析出metadata");
-
-                }
-                this.infoHash = calculateInfoHash(this.metadata.getData());
-
-                this.creationDate = BEncodeParser.getLong(this.torrentInfo, "creation date");
+        if (decode instanceof DictBEncodeElement dict) {
+            if (dict.containsKey("info")) {
+                //torrent File 字节流
+                this.torrentInfo = dict;
+                this.metadata = (DictBEncodeElement) dict.get("info");
+                this.creationDate = BEncodeParser.getLong(this.torrentInfo, "creation date") * 1000;
                 this.comment = BEncodeParser.getString(this.torrentInfo, "comment", StandardCharsets.UTF_8);
                 this.magnet = BEncodeParser.getString(this.torrentInfo, "magnet", StandardCharsets.UTF_8);
-
                 String announce = BEncodeParser.getString(this.torrentInfo, "announce", StandardCharsets.UTF_8);
                 if (announce != null) {
                     this.announceList.add(announce);
@@ -181,47 +136,44 @@ public class MetadataInfo {
                     }
                 }
 
-                new Date(BEncodeParser.getLong(this.torrentInfo, "creation date") * 1000);
-
-
-                this.name = BEncodeParser.getString(info, "name", StandardCharsets.UTF_8);
-                this.pieceLength = BEncodeParser.getInt(info, "piece length");
-                this.pieces = BEncodeParser.getBytes(info, "pieces");
-                // 判断是单文件还是多文件
-                if (info.containsKey("length")) {
-                    // 单文件模式
-                    this.isSingleFile = true;
-                    this.totalLength = BEncodeParser.getLong(info, "length");
-                    this.files = Collections.singletonList(new TorrentFile(0, name, totalLength, 0));
-                } else {
-                    // 多文件模式
-                    this.isSingleFile = false;
-                    this.files = parseFiles(info);
-                    this.totalLength = calculateTotalLength();
-                }
             } else {
-                throw new RuntimeException("未解析出来");
+                this.metadata = dict;
             }
-            log.info("解析torrentFile successed,infoHash:{},name:{}", ByteUtils.bytes2HexString(infoHash), name);
 
 
-        } catch (Exception e) {
-            throw new RuntimeException(e);
+            this.name = BEncodeParser.getString(this.metadata, "name", StandardCharsets.UTF_8);
+            this.pieceLength = BEncodeParser.getInt(this.metadata, "piece length");
+            this.pieces = BEncodeParser.getBytes(this.metadata, "pieces");
+            this.infoHash = TorrentUtils.getInfoHash(this.metadata.getData());
+            // 判断是单文件还是多文件
+            if (this.metadata.containsKey("length")) {
+                // 单文件模式
+                this.isSingleFile = true;
+                this.totalLength = BEncodeParser.getLong(this.metadata, "length");
+                this.files = Collections.singletonList(new TorrentFile(0, this.name, this.totalLength, 0));
+            } else {
+                // 多文件模式
+                this.isSingleFile = false;
+                this.files = parseFiles(this.metadata);
+                this.totalLength = calculateTotalLength();
+            }
+
+
+        } else {
+            throw new RuntimeException("未解析出来");
         }
+
+
     }
 
-    private byte[] calculateInfoHash(byte[] data) throws IOException {
-
-        // 计算SHA1哈希
-        try {
-            java.security.MessageDigest digest = java.security.MessageDigest.getInstance("SHA-1");
-            return digest.digest(data);
-        } catch (java.security.NoSuchAlgorithmException e) {
-            throw new IOException("SHA-1 algorithm not available", e);
-        }
-
-
+    public MetadataInfo(String torrentFile) {
+        this(new File(torrentFile));
     }
+
+    public MetadataInfo(File torrentFile) {
+        this(FileUtils.readAllBytes(torrentFile.toPath()));
+    }
+
 
     private List<TorrentFile> parseFiles(DictBEncodeElement info) {
         List<TorrentFile> fileList = new ArrayList<>();
