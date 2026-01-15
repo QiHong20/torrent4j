@@ -285,7 +285,11 @@ public class MetadataInfo {
 
 
     public String getFilePath(int fileIndex) {
-        return this.files.get(fileIndex).getFullPath();
+        if (isSingleFile) {
+            return this.files.get(fileIndex).getFullPath();
+        } else {
+            return new File(name, this.files.get(fileIndex).getFullPath()).getPath();
+        }
     }
 
     public void setFilePriorities(Map<Integer, FilePriority> filePrioritieMap) {
