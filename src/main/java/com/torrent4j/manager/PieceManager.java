@@ -390,6 +390,10 @@ public class PieceManager {
 
     }
 
+    private int getRestPieceCount() {
+        return getMetadataInfo().getPieceCount() - (int) pieces.values().stream().filter(v -> v.getPriority() == PiecePriority.IGNORE).count();
+    }
+
     private void checkPiecesFlush() {
         List<TorrentFile> files = this.getMetadataInfo().getFiles();
 
@@ -400,7 +404,7 @@ public class PieceManager {
                         //完成数等于总分片数
                         || (Objects.equals(havePieces.cardinality(), getMetadataInfo().getPieceCount()))
                         //或最后十六块
-                        || (getMetadataInfo().getPieceCount() - downloadedPieces.intValue() <= 16)
+                        || (getRestPieceCount() - downloadedPieces.intValue() <= 16)
                         //或者一个文件句柄还没有拿到
                         || files.stream().noneMatch(v -> v.getRaf() != null)
                         //或者上一次写入时间已经过去了15秒
@@ -436,6 +440,9 @@ public class PieceManager {
 
                     //判断文件是否写入完成，写入完成则关闭文件句柄
                     if (pieces.values().stream().noneMatch(v -> v.isWaitWriteThisFile(file.getIndex()))) {
+                        if (!file.isCompleted()) {
+                            task.emitEvent(new TorrentFileCompletedEvent(task, file));
+                        }
                         file.completeWrite();
                     }
                 });
@@ -448,7 +455,6 @@ public class PieceManager {
 
     public void onBlockReceived(Peer peer, int pieceIndex, int blockIndex, byte[] data) {
         // 这里实现分片数据组装和验证
-
         Piece piece = pieces.get(pieceIndex);
         //上报总下载数量
         this.task.emitEvent(new TorrentDownloadProgressEvent(task, this.downloadedLength.addAndGet(data.length), getMetadataInfo().getTotalLength()));
@@ -669,8 +675,8 @@ public class PieceManager {
                 .toList());
 
         //按照piece稀有程度
-//        list.sort(Comparator.comparingInt(v -> v.getPeersHaveAmount().intValue()));
         list.sort(Comparator.comparingInt(a -> a.getPeersHaveAmount().intValue()));
+        //TODO 再次通过优先级（User端）排序
         if (!list.isEmpty()) {
             return list.get(0);
         }
