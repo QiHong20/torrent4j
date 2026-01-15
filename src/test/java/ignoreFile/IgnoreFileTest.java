@@ -1,0 +1,128 @@
+package ignoreFile;
+
+import com.torrent4j.enums.FilePriority;
+import com.torrent4j.manager.TaskManager;
+import com.torrent4j.manager.event.PeerHandshakeSuccessEvent;
+import com.torrent4j.manager.event.TorrentCompletedEvent;
+import com.torrent4j.manager.event.TorrentDownloadSpeedEvent;
+import com.torrent4j.model.PeerInfo;
+import com.torrent4j.model.TaskConfig;
+import com.torrent4j.model.TorrentHandle;
+import lombok.extern.slf4j.Slf4j;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import java.io.File;
+import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+@Slf4j
+public class IgnoreFileTest {
+    private static final int TEST_TIMEOUT_SECONDS = 15;
+    private static final String TORRENT_PATH = "D://testTorrent.torrent"; // 建议放测试资源目录
+    private static final File DOWNLOAD_DIR_BASE = new File("D://torrent4j");
+
+    private TaskManager seed;
+    private TaskManager peer;
+    private File downloadDir;
+
+    @BeforeEach
+    void setup() {
+        downloadDir = new File(DOWNLOAD_DIR_BASE, "peer_download");
+        downloadDir.mkdirs();
+    }
+
+    @AfterEach
+    void cleanup() {
+        if (seed != null) seed.shutdown();
+        if (peer != null) peer.shutdown();
+
+        downloadDir.delete();
+    }
+
+    @Test
+    void testIgnoreFile() throws InterruptedException {
+        // === 启动两个 Seed (uTP 模式) ===
+        int port1 = 30000;
+
+        seed = new TaskManager(port1, false);
+        configure(seed);
+        seed.download(new File(TORRENT_PATH), new File(DOWNLOAD_DIR_BASE, "seed"));
+
+
+        // === 启动 两个Peer 并连接一个 Seed ===
+        peer = new TaskManager(33333, false);
+        configure(peer);
+        TaskConfig taskConfig = new TaskConfig();
+//        taskConfig.setFilePriority(0, FilePriority.FOUR);
+        taskConfig.setFilePriority(1, FilePriority.FOUR);
+//        taskConfig.setFilePriority(2, FilePriority.FOUR);
+//        taskConfig.setFilePriority(3, FilePriority.FOUR);
+//        taskConfig.setFilePriority(4, FilePriority.FOUR);
+//        taskConfig.setFilePriority(5, FilePriority.FOUR);
+//        taskConfig.setFilePriority(6, FilePriority.FOUR);
+//        taskConfig.setFilePriority(7, FilePriority.FOUR);
+//        taskConfig.setFilePriority(8, FilePriority.FOUR);
+//        taskConfig.setFilePriority(9, FilePriority.FOUR);
+        taskConfig.setDefaultFilePriority(FilePriority.IGNORE);
+        TorrentHandle peerTorrent = peer.download(new File(TORRENT_PATH), downloadDir, taskConfig);
+
+
+        peerTorrent.addAndConnectPeer("127.0.0.1", port1);
+
+        // === 等待关键事件 ===
+        CountDownLatch handshakeLatch = new CountDownLatch(1); // 期望连上两个 seed
+        CountDownLatch fileCompleteLatch = new CountDownLatch(9);  // 期望有下载进度
+
+
+        AtomicInteger connectedPeers = new AtomicInteger(0);
+        seed.addListener(event -> {
+            if (event instanceof PeerHandshakeSuccessEvent peerHandshakeSuccessEvent) {
+                log.info("Connected to peer: {}", peerHandshakeSuccessEvent.getPeer().getIpPort());
+                connectedPeers.incrementAndGet();
+                handshakeLatch.countDown();
+            }
+        });
+
+        peer.addListener(event -> {
+            if (event instanceof TorrentCompletedEvent completedEvent) {
+                List<PeerInfo> peers = completedEvent.getPeers();
+                for (PeerInfo peerInfo : peers) {
+                    log.info("Completed download from peer: {},download:{},upload:{}", peerInfo.getIpPort(), peerInfo.getDownload(), peerInfo.getUpload());
+                }
+            } else if (event instanceof TorrentDownloadSpeedEvent speedEvent) {
+                if (speedEvent.getSpeed() > 0 && speedEvent.getDownloadPercent() > 0) {
+                    log.info("peer1 Download progress: {}%, speed: {} KB/s",
+                            speedEvent.getDownloadPercent(), speedEvent.getSpeed() / 1024.0);
+//                    progressLatch.countDown();
+                }
+            } else if (event instanceof TorrentCompletedEvent completedEvent) {
+                fileCompleteLatch.countDown();
+            }
+        });
+
+
+        // 等待握手完成（最多 10 秒）
+        boolean handshakesDone = handshakeLatch.await(TEST_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+        assertTrue(handshakesDone, "Peer should connect to both seeds within timeout");
+        assertEquals(1, connectedPeers.get(), "Should have exactly 2 successful handshakes");
+
+
+        boolean await = fileCompleteLatch.await(120, TimeUnit.SECONDS);
+        assertTrue(await, "下载失败");
+
+    }
+
+    private void configure(TaskManager taskManager) {
+//        taskManager.setConnectionMode(ConnectionMode.UTP);
+//        taskManager.uploadRateLimit(1024 * 1024);
+        taskManager.getTaskManagerConfig().setEnableUtPex(false);
+        taskManager.getTaskManagerConfig().setEnableLsd(false);
+    }
+}
