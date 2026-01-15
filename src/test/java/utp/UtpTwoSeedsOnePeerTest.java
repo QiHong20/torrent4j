@@ -109,12 +109,13 @@ public class UtpTwoSeedsOnePeerTest {
         assertEquals(2, peerTorrent.getPeers().size(), "Peer should maintain 2 active connections");
 
 
-        downloadDoneLatch.await(120, TimeUnit.SECONDS);
+        boolean await = downloadDoneLatch.await(120, TimeUnit.SECONDS);
+        assertTrue(await, "Peer should complete download within timeout");
     }
 
     private void configureSeed(TaskManager taskManager) {
         taskManager.setConnectionMode(ConnectionMode.UTP);
-        taskManager.uploadRateLimit(500 * 1024);
+//        taskManager.uploadRateLimit(500 * 1024);
         taskManager.getTaskManagerConfig().setEnableUtPex(false);
         taskManager.getTaskManagerConfig().setEnableLsd(false);
     }

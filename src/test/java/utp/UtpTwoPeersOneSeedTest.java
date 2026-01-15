@@ -127,11 +127,11 @@ public class UtpTwoPeersOneSeedTest {
         assertEquals(2, connectedPeers.get(), "Should have exactly 2 successful handshakes");
 
 
-        // 等待下载完成（最多 15 秒）
-        boolean download1Complete = download1Latch.await(120, TimeUnit.SECONDS);
+        // 等待下载完成
+        boolean download1Complete = download1Latch.await(20, TimeUnit.SECONDS);
         assertTrue(download1Complete, "Peer1 should complete download within timeout");
 
-        boolean download2Complete = download2Latch.await(120, TimeUnit.SECONDS);
+        boolean download2Complete = download2Latch.await(5, TimeUnit.SECONDS);
         assertTrue(download2Complete, "Peer2 should complete download within timeout");
 
 
@@ -139,7 +139,7 @@ public class UtpTwoPeersOneSeedTest {
 
     private void configure(TaskManager taskManager) {
         taskManager.setConnectionMode(ConnectionMode.UTP);
-        taskManager.uploadRateLimit(500 * 1024);
+//        taskManager.uploadRateLimit(500 * 1024);
         taskManager.getTaskManagerConfig().setEnableUtPex(false);
         taskManager.getTaskManagerConfig().setEnableLsd(false);
     }
