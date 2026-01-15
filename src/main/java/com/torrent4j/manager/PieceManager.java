@@ -440,8 +440,6 @@ public class PieceManager {
                     }
                 });
         getTask().getTaskManager().flushPieceOnce();
-
-
         if (Objects.equals(havePieces.cardinality(), getMetadataInfo().getPieceCount())) {
             task.emitEvent(new TorrentCompletedEvent(task));
         }
@@ -732,6 +730,7 @@ public class PieceManager {
                 log.debug("发送分片块至peer:{}: pieceIndex: {}, blockIndex: {}, blockLength: {}", peer.getIpPort(), pieceIndex, blockOffset / (16 * 1024), blockLength);
                 peer.writeAndFlush(new TorrentPieceMessage(peer, pieceIndex, blockOffset, blockData));
                 peer.getUploaded().addAndGet(blockData.length);
+                peer.getSession().getUploaded().addAndGet(blockData.length);
                 this.uploadedLength.addAndGet(blockLength);
 
                 getTask().emitUploadData(blockLength);

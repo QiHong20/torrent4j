@@ -21,6 +21,7 @@ import java.util.List;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.Collectors;
 
 @Slf4j
@@ -50,6 +51,16 @@ public class PeerSession {
     public final AtomicBoolean isMetadataHandShakeReceived = new AtomicBoolean(false);
 
 
+    /**
+     * 已下载的字节数 从对面下载的
+     */
+    @Getter
+    private final AtomicLong downloaded = new AtomicLong(0);
+    /**
+     * 上传的字节数  上传给对面的
+     */
+    @Getter
+    private final AtomicLong uploaded = new AtomicLong(0);
     /**
      * bitfield 一般为空，只有在metadataInfo不存在时，会临时缓存在peer节点中
      */
@@ -208,14 +219,10 @@ public class PeerSession {
                     return;
                 }
 
-
-                boolean isWrite = false;
-
                 if ((System.currentTimeMillis() - lastSendHeartBeatTime) > 60 * 1000) {
                     lastSendHeartBeatTime = System.currentTimeMillis();
                     write(new TorrentKeepAliveMessage(peer));
                     log.debug("发送 peer:{}心跳", peer.getIpPort());
-                    isWrite = true;
                 }
                 PieceManager pieceManager = peer.getPieceManager();
                 if (peer.getTask().getTaskManager().isEnableUtPex()) {
@@ -229,19 +236,17 @@ public class PeerSession {
                         write(new TorrentMetadataUtPexMessage(peer, utPexNodeList));
                     }
                 }
-
-
-                // 随机发送一个 have 消息
-                Integer pieceIndex = pieceManager.getOneNotHavePieceIndex(peer);
-                if (pieceIndex != null) {
+                if (!peer.getSession().getMySessionInfo().getIsChoked()) {
+                    // 随机发送一个 have 消息
+                    Integer pieceIndex = pieceManager.getOneNotHavePieceIndex(peer);
+                    if (pieceIndex != null) {
 //                    log.debug("发送peer:{},have: {}", peer.getIpPort(), pieceIndex);
-                    write(new TorrentHaveMessage(peer, pieceIndex));
-                    isWrite = true;
+                        write(new TorrentHaveMessage(peer, pieceIndex));
+                    }
                 }
 
-                //检测是否需要获取。
 
-//TODO 好像没啥用                peer.checkPieceBlockRequestTimeout();
+                //检测是否需要获取。
                 peer.requestMorePiece();
                 peer.flush();
             }
@@ -343,6 +348,7 @@ public class PeerSession {
 
     public void addPendingBlockRequest(int pieceIndex, int blockOffset, int blockLength) {
         this.pendingRequestQueue.offer(new PendingPieceRequest(pieceIndex, blockOffset, blockLength));
+        peer.getTask().scheduleNow();
     }
 
     public PendingPieceRequest takePendingRequest() {

@@ -369,6 +369,21 @@ public class Peer {
         return session.peerExtendedSupportInfo.getSupportFastExtension();
     }
 
+    public boolean needChoke() {
+        //如果对方当前session的uploadad > 一个piece 且 对方仍然没有下载任何piece
+        if (session == null) {
+            return true;
+        }
+        if ((this.getUploaded().get() > this.getTask().getMetadataInfo().getPieceLength() * 2L)
+                && this.getSession().havePieces.cardinality() <= 0
+        ) {
+            log.debug("检测到吸血节点:{} choked", getIpPort());
+            return true;
+        }
+        return false;
+    }
+
+
     /**
      * 发送初始化消息 fast扩展 bitfield unchoke interested
      */
@@ -412,34 +427,43 @@ public class Peer {
         this.session.initHavePieces();
 
         if (isMetadataHandShakeDone() && this.session.havePieces != null) {
-            // 自身有数据则 unchoke
-            //TODO choke 阻塞算法
-            if (this.session.mySessionInfo.getIsChoked()
-                    && pieceManager.getDownloadedPieces().get() > 0
-                    && this.session.peerSessionInfo.getIsInterested()
-            ) {
-//            log.debug("发送 peer:{} unchoke message", getIpPort());
-                write(new TorrentUnchokeMessage(this));
-                this.session.mySessionInfo.setIsChoked(false);
-                this.emitEvent(new PeerStatusEvent(this, getTask()));
-            }
-
-            // 对方有没有的数据则发送 interested
-            if (!this.session.mySessionInfo.getIsInterested() && this.isInterested()) {
-                write(new TorrentInterestedMessage(this));
-                this.session.mySessionInfo.setIsInterested(true);
-                this.emitEvent(new PeerStatusEvent(this, getTask()));
-            }
-            if (this.session.mySessionInfo.getIsInterested() && !this.isInterested()) {
-                write(new TorrentNotInterestedMessage(this));
-                this.session.mySessionInfo.setIsInterested(false);
-                this.emitEvent(new PeerStatusEvent(this, getTask()));
-            }
+            this.checkChokeInterestStatus();
         }
 
 
         flush();
 
+    }
+
+    /**
+     * 检测choke 状态
+     */
+    public void checkChokeInterestStatus() {
+        if (this.session.mySessionInfo.getIsChoked()
+                && pieceManager.getDownloadedPieces().get() > 0
+                && !this.needChoke()
+        ) {
+            write(new TorrentUnchokeMessage(this));
+            this.session.mySessionInfo.setIsChoked(false);
+            this.emitEvent(new PeerStatusEvent(this, getTask()));
+        }
+        if (!this.session.mySessionInfo.getIsChoked() && this.needChoke()) {
+            write(new TorrentChokeMessage(this));
+            this.session.mySessionInfo.setIsChoked(true);
+            this.emitEvent(new PeerStatusEvent(this, getTask()));
+        }
+
+        // 对方有没有的数据则发送 interested
+        if (!this.session.mySessionInfo.getIsInterested() && this.isInterested()) {
+            write(new TorrentInterestedMessage(this));
+            this.session.mySessionInfo.setIsInterested(true);
+            this.emitEvent(new PeerStatusEvent(this, getTask()));
+        }
+        if (this.session.mySessionInfo.getIsInterested() && !this.isInterested()) {
+            write(new TorrentNotInterestedMessage(this));
+            this.session.mySessionInfo.setIsInterested(false);
+            this.emitEvent(new PeerStatusEvent(this, getTask()));
+        }
     }
 
     /**

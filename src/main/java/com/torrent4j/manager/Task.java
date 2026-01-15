@@ -153,6 +153,10 @@ public class Task {
         });
     }
 
+    public void scheduleNow() {
+        taskUploadScheduler.scheduleNow();
+    }
+
     public long getDownloadSpeed() {
         return downloadSpeedCalculator.getCurrentSpeed();
     }
