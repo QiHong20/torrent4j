@@ -11,6 +11,7 @@ import java.io.IOException;
 import java.io.RandomAccessFile;
 import java.util.BitSet;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicLong;
 
 @Slf4j
 public class TorrentFile {
@@ -51,19 +52,24 @@ public class TorrentFile {
     private RandomAccessFile raf;
     @Setter
     @Getter
-    private boolean isCompleted=false;
+    private boolean isCompleted = false;
 
     private BitSet pieces;
 
     private boolean isSingleFile = false;
+    /**
+     * //TODO 初始化
+     * 已写入的字节数
+     */
+    private AtomicLong writtenBytes = new AtomicLong(0);
 
-    public TorrentFile(int index,String name, long length, long beginOfTorrent) {
+    public TorrentFile(int index, String name, long length, long beginOfTorrent) {
 
-        this(index,List.of(name), length, beginOfTorrent);
+        this(index, List.of(name), length, beginOfTorrent);
         this.isSingleFile = true;
     }
 
-    public TorrentFile(int index,List<String> path, long length, long beginOfTorrent) {
+    public TorrentFile(int index, List<String> path, long length, long beginOfTorrent) {
         this.index = index;
         this.path = path;
         this.length = length;
@@ -74,6 +80,12 @@ public class TorrentFile {
 
     }
 
+    /**
+     * 返回已写入的字节数
+     */
+    public long getWrittenBytes() {
+        return writtenBytes.get();
+    }
 
     @Override
     public String toString() {
@@ -94,7 +106,7 @@ public class TorrentFile {
     }
 
     /**
-     * 写入piece数据
+     * 写入 piece数据
      */
     public void writePieceData(Piece piece, PieceManager pieceManager) throws IOException {
         if (!piece.isBelongThisFile(this.getIndex())) {
@@ -117,7 +129,6 @@ public class TorrentFile {
         if (pieceBeginInTotal > this.endOfTorrent || pieceEndInTotal < this.beginOfTorrent) {
             return;
         }
-
 
 
         //判断是否是该文件的piece
@@ -147,6 +158,8 @@ public class TorrentFile {
         int len = (int) (Math.min(this.endOfTorrent, pieceEndInTotal) - Math.max(pieceBeginInTotal, this.beginOfTorrent));
         raf.seek(fileSeek);
         raf.write(piece.getData(), pieceOffset, len);
+        // 记录已写入的字节数
+        writtenBytes.addAndGet(len);
         piece.writtenThisFile(this.index);
 
     }

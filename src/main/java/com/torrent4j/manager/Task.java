@@ -423,4 +423,12 @@ public class Task {
         taskUploadScheduler.setUploadLimit(uploadLimit);
     }
 
+    /**
+     * 总文件下载数（下载的文件总和）<br>
+     */
+    public long getDownloadByFile() {
+        return metadataInfo.getFiles().stream()
+                .mapToLong(TorrentFile::getWrittenBytes)
+                .sum();
+    }
 }
