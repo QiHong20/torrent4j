@@ -113,6 +113,7 @@ public class Task {
         this(taskManager, new MetadataInfo(torrentFile), savePath, taskConfig);
 
     }
+
     public Task(TaskManager taskManager, File torrentFile, File savePath) {
         this(taskManager, new MetadataInfo(torrentFile), savePath, new TaskConfig());
     }
@@ -215,10 +216,12 @@ public class Task {
         queryPeerExecutor.submit(() -> {
             while (true) {
                 try {
+                    //暂停则等待下一次
                     if (isPaused()) {
                         Thread.sleep(5000);
                         continue;
                     }
+                    //停止则直接退出
                     if (isStopped()) {
                         break;
                     }
@@ -308,7 +311,7 @@ public class Task {
         startFindPeer();
         //发送lsd消息 https://www.bittorrent.org/beps/bep_0014.html
 
-        taskManager.getUdpServer().sendAnnounce(infoHash);
+        taskManager.getUdpServer().sendLsdMessage(infoHash);
     }
 
     /**
@@ -336,7 +339,9 @@ public class Task {
     public void resume() {
         this.state = TaskState.RUNNING;
         taskPeersManager.resume();
-        taskManager.getUdpServer().sendAnnounce(infoHash);
+        this.emitEvent(new TorrentResumedEvent(this));
+        taskManager.getUdpServer().sendLsdMessage(infoHash);
+
     }
 
     public boolean isPaused() {

@@ -22,7 +22,6 @@ import java.nio.charset.StandardCharsets;
 import java.util.*;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.LinkedBlockingQueue;
-import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 
@@ -147,8 +146,6 @@ public class Peer {
      */
     private long nextAllowTime = 0;
 
-
-    private final AtomicBoolean isPause = new AtomicBoolean(false);
 
     @Getter
     private final long connectionTime = System.currentTimeMillis();
@@ -370,6 +367,11 @@ public class Peer {
         if (session == null) {
             return true;
         }
+        //如果任务暂停 则choke
+        if (getTask().isPaused() || getTask().isStopped()) {
+            return true;
+        }
+
         if ((this.getUploaded().get() > this.getTask().getMetadataInfo().getPieceLength() * 2L)
                 && this.getSession().havePieces.cardinality() <= 0
         ) {
@@ -593,7 +595,7 @@ public class Peer {
      * @return 是否push（flush
      */
     public synchronized void requestMorePiece() {
-        if (!isConnecting() || isPause.get()) {
+        if (!isConnecting() || getTask().isPaused() || getTask().isStopped()) {
             return;
         }
 
@@ -888,15 +890,11 @@ public class Peer {
 
 
     public void pause() {
-        this.isPause.set(true);
-        //发送choked 消息
-        sendChokeMessage();
-
+        sendInitMessage();
     }
 
 
     public void resume() {
-        this.isPause.set(false);
         sendInitMessage();
     }
 

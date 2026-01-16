@@ -93,7 +93,7 @@ public class UdpServer {
             channel = bootstrap.bind().sync().channel();
             log.info("LSD单通道启动成功（发送+监听），绑定端口：" + LsdConstants.LSD_MULTICAST_PORT);
             // 启动定时广播任务
-            scheduler.scheduleAtFixedRate(this::sendAnnounce, 0, LsdConstants.ANNOUNCE_INTERVAL, TimeUnit.MILLISECONDS);
+            scheduler.scheduleAtFixedRate(this::sendLsdMessage, 0, LsdConstants.ANNOUNCE_INTERVAL, TimeUnit.MILLISECONDS);
 
         } catch (Exception e) {
             log.error("error is ", e);
@@ -105,7 +105,7 @@ public class UdpServer {
     /**
      * 发送LSD广播消息
      */
-    private void sendAnnounce() {
+    private void sendLsdMessage() {
         if (!taskManager.getTaskManagerConfig().isEnableLsd()) {
             return;
         }
@@ -113,11 +113,11 @@ public class UdpServer {
         if (channel == null || !channel.isActive() || infoHashHexList.isEmpty()) {
             return;
         }
-        infoHashHexList.forEach(this::sendAnnounce);
+        infoHashHexList.forEach(this::sendLsdMessage);
 
     }
 
-    public void sendAnnounce(String infoHashHex) {
+    public void sendLsdMessage(String infoHashHex) {
         // 1. 构建符合BEP-14的消息
         StringBuilder msgBuilder = new StringBuilder();
         msgBuilder.append("BT-SEARCH * HTTP/1.1\r\n");
