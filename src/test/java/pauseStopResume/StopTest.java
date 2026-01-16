@@ -22,7 +22,8 @@ public class StopTest {
     private static final int TEST_TIMEOUT_SECONDS = 15;
     private static final String TORRENT_PATH = "D://testTorrent.torrent"; // 建议放测试资源目录
     private static final File DOWNLOAD_DIR_BASE = new File("D://torrent4j");
-
+    // === 启动两个 Seed (uTP 模式) ===
+    private static final int seedPort = 30000;
     private TaskManager seed;
     private TaskManager peer;
     private File downloadDir;
@@ -44,14 +45,12 @@ public class StopTest {
 
     @Test
     void testStartStopStart() throws InterruptedException {
-        // === 启动两个 Seed (uTP 模式) ===
-        int port1 = 30000;
+        seed();
+        peer();
+    }
 
-        seed = new TaskManager(port1, false);
-        configureSeed(seed);
-        seed.download(new File(TORRENT_PATH), new File(DOWNLOAD_DIR_BASE, "seed"));
-
-
+    @Test
+    public void peer() throws InterruptedException {
         // === 启动 Peer 并连接两个 Seed ===
         peer = new TaskManager(33333, false);
         peer.setConnectionMode(ConnectionMode.UTP);
@@ -90,7 +89,7 @@ public class StopTest {
 
         TorrentHandle peerTorrent = peer.download(new File(TORRENT_PATH), downloadDir);
 
-        peerTorrent.addAndConnectPeer("127.0.0.1", port1);
+        peerTorrent.addAndConnectPeer("127.0.0.1", seedPort);
 
         // 等待握手完成（最多 10 秒）
         boolean handshakesDone = handshakeLatch.await(TEST_TIMEOUT_SECONDS, TimeUnit.SECONDS);
@@ -117,9 +116,16 @@ public class StopTest {
         downloadDoneLatch.await(120, TimeUnit.SECONDS);
     }
 
+    @Test
+    public void seed() {
+        seed = new TaskManager(seedPort, false);
+        configureSeed(seed);
+        seed.download(new File(TORRENT_PATH), new File(DOWNLOAD_DIR_BASE, "seed"));
+    }
+
     private void configureSeed(TaskManager taskManager) {
 //        taskManager.setConnectionMode(ConnectionMode.UTP);
-        taskManager.uploadRateLimit(500 * 1024);
+        taskManager.uploadRateLimit(1024 * 1024);
         taskManager.getTaskManagerConfig().setEnableUtPex(false);
         taskManager.getTaskManagerConfig().setEnableLsd(false);
     }
