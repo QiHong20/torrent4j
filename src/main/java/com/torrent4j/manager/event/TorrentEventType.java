@@ -4,6 +4,7 @@ public enum TorrentEventType {
     TORRENT_ADDED,        // 添加下载任务
     TORRENT_STARTED,        // 下载任务启动（开始连接peer/tracker）
     TORRENT_PAUSED,         // 任务暂停（主动暂停/队列限制）
+    TORRENT_STOPPED,         // 任务停止（主动停止/队列限制）
     TORRENT_RESUMED,        // 任务恢复
     TORRENT_COMPLETED,      // 所有文件下载完成（含校验）
     TORRENT_SEEDING,        // 已完成，进入做种状态

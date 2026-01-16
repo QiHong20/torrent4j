@@ -248,8 +248,8 @@ public class PeerHandler {
         }
         peer.getPieceManager().onBlockReceived(peer, pieceIndex, offset / (16 * 1024), blockData);
         peer.onReceivedPieceBlock(pieceIndex, offset / (16 * 1024), blockData.length);
-        this.peer.getDownloaded().addAndGet(blockData.length);
-        this.getSession().getDownloaded().addAndGet(blockData.length);
+        this.peer.addDownloaded(blockData.length);
+
         peer.requestMorePiece();
         this.flush();
     }
@@ -326,6 +326,9 @@ public class PeerHandler {
      * 收到心跳包
      */
     public void updateActiveTime() {
+        if (getSession() == null) {
+            return;
+        }
         getSession().updateActiveTime();
     }
 }

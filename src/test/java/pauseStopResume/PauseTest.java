@@ -45,7 +45,7 @@ public class PauseTest {
     }
 
     @Test
-    void testPeerDownloadsFromTwoUtpSeedsReliably() throws InterruptedException {
+    void testPauseResume() throws InterruptedException {
         // === 启动两个 Seed (uTP 模式) ===
         int port1 = 30000;
 

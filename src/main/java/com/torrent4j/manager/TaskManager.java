@@ -641,6 +641,7 @@ public class TaskManager {
      * 重连阶段
      */
     public void reConnectPeer(PendingPeer pendingPeer) {
+
 //        log.debug("准备重连: {}:{}", pendingPeer.getIp(), pendingPeer.getPort());
         //结束这次尝试，重新连接
         pendingPeer.finishThisAttempt();
@@ -649,6 +650,9 @@ public class TaskManager {
         }
         Task task = getTask(pendingPeer.getInfoHashHex());
         if (task == null) {
+            return;
+        }
+        if (!task.isRunning()) {
             return;
         }
         task.connectToPeer(pendingPeer);

@@ -127,6 +127,9 @@ public class TaskPeersManager {
      * utp&Tcp 混合模式都由该方法统一检测并尝试
      */
     public synchronized void connectToPeer(PendingPeer pendingPeer) {
+        if (!task.isRunning()) {
+            return;
+        }
         PendingPeer pendingPeerExist = getTaskManager().getPendingPeer(pendingPeer.getIp(), pendingPeer.getPort());
         if (pendingPeerExist != null && pendingPeerExist != pendingPeer) {
             return;

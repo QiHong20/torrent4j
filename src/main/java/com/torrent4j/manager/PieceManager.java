@@ -192,11 +192,9 @@ public class PieceManager {
 
                 //校验完成
                 this.verified.set(true);
-                fileOperationSingleThreadPool.submit(() -> {
-                    for (PeerInfo activePeer : torrentResumeData.getActivePeers()) {
-                        task.connectToPeer(new PendingPeer(ConnectionRole.CLIENT, PeerSource.LOCAL_CACHE, activePeer.getIp(), activePeer.getPort()));
-                    }
-                });
+                for (PeerInfo activePeer : torrentResumeData.getActivePeers()) {
+                    task.connectToPeer(new PendingPeer(ConnectionRole.CLIENT, PeerSource.LOCAL_CACHE, metadataInfo.getInfoHash(), activePeer.getIp(), activePeer.getPort()));
+                }
 
                 this.task.emitEvent(new TorrentCheckedEvent(this.task));
                 this.task.getTaskPeersManager().batchOperation(Peer::sendInitMessage);
@@ -271,8 +269,8 @@ public class PieceManager {
             pieces.values().stream()
                     .filter(v -> v.getPriority() != PiecePriority.IGNORE)
                     .filter(Piece::isStore).forEach(piece -> {
-                downloadedLength.addAndGet(piece.getLength());
-            });
+                        downloadedLength.addAndGet(piece.getLength());
+                    });
 
             //校验完成
             this.verified.set(true);
@@ -735,24 +733,23 @@ public class PieceManager {
      */
     public void uploadPieceBlockData(Peer peer, int pieceIndex, int blockOffset, int blockLength) {
 //        uploadThreadPool.submit(() -> {
-            if (!peer.isConnecting()) {
-                return;
-            }
-            try {
-                byte[] bytes = pieceCache.get(pieceIndex);
-                byte[] blockData = Arrays.copyOfRange(bytes, blockOffset, blockOffset + blockLength);
+        if (!peer.isConnecting()) {
+            return;
+        }
+        try {
+            byte[] bytes = pieceCache.get(pieceIndex);
+            byte[] blockData = Arrays.copyOfRange(bytes, blockOffset, blockOffset + blockLength);
 
-                log.debug("发送分片块至peer:{}: pieceIndex: {}, blockIndex: {}, blockLength: {}", peer.getIpPort(), pieceIndex, blockOffset / (16 * 1024), blockLength);
-                peer.writeAndFlush(new TorrentPieceMessage(peer, pieceIndex, blockOffset, blockData));
-                peer.getUploaded().addAndGet(blockData.length);
-                peer.getSession().getUploaded().addAndGet(blockData.length);
-                this.uploadedLength.addAndGet(blockLength);
+            log.debug("发送分片块至peer:{}: pieceIndex: {}, blockIndex: {}, blockLength: {}", peer.getIpPort(), pieceIndex, blockOffset / (16 * 1024), blockLength);
+            peer.writeAndFlush(new TorrentPieceMessage(peer, pieceIndex, blockOffset, blockData));
+            peer.addUploaded(blockData.length);
+            this.uploadedLength.addAndGet(blockLength);
 
-                getTask().emitUploadData(blockLength);
+            getTask().emitUploadData(blockLength);
 
-            } catch (Exception e) {
-                log.error("获取piece失败:", e);
-            }
+        } catch (Exception e) {
+            log.error("获取piece失败:", e);
+        }
 
 
 //        });
@@ -804,41 +801,45 @@ public class PieceManager {
     public void saveResumeData() {
 
         fileOperationSingleThreadPool.submit(() -> {
-            TorrentResumeData torrentResumeData = new TorrentResumeData();
-            torrentResumeData.setInfoHash(getInfoHashBytes());
-            torrentResumeData.setTotalDownload(task.getDownload());
-            torrentResumeData.setTotalUpload(task.getUpload());
-
-            List<Integer> completedPieces = pieces.values().stream().filter(Piece::isStore).map(Piece::getIndex).toList();
-            torrentResumeData.setCompletedPieces(completedPieces);
-
-            Map<Integer, Map<Integer, byte[]>> downloadingPieces = Maps.newHashMap();
-
-
-            pieces.values().stream()
-                    .filter(Piece::isDownloading)
-                    .forEach(piece -> {
-                        HashMap<Integer, byte[]> value = Maps.newHashMap();
-                        Map<Integer, byte[]> blockDataMap = piece.getBlockDataMap();
-                        if (blockDataMap == null) {
-                            return;
-                        }
-                        value.putAll(blockDataMap);
-                        downloadingPieces.put(piece.getIndex(), value);
-                    });
-
-            torrentResumeData.setDownloadingPieces(downloadingPieces);
-            torrentResumeData.setActivePeers(task.getTaskPeersManager().getActivePeers().stream().map(PeerInfo::new).toList());
-
-            try {
-                File resumeDataFile = new File(savePath, task.getInfoHash() + ".resume");
-                Files.write(resumeDataFile.toPath(), torrentResumeData.toData());
-            } catch (Exception e) {
-                log.error("保存断点数据失败:", e);
-            }
+            saveResumeDataNow();
         });
 
 
+    }
+
+    public void saveResumeDataNow() {
+        TorrentResumeData torrentResumeData = new TorrentResumeData();
+        torrentResumeData.setInfoHash(getInfoHashBytes());
+        torrentResumeData.setTotalDownload(task.getDownload());
+        torrentResumeData.setTotalUpload(task.getUpload());
+
+        List<Integer> completedPieces = pieces.values().stream().filter(Piece::isStore).map(Piece::getIndex).toList();
+        torrentResumeData.setCompletedPieces(completedPieces);
+
+        Map<Integer, Map<Integer, byte[]>> downloadingPieces = Maps.newHashMap();
+
+
+        pieces.values().stream()
+                .filter(Piece::isDownloading)
+                .forEach(piece -> {
+                    HashMap<Integer, byte[]> value = Maps.newHashMap();
+                    Map<Integer, byte[]> blockDataMap = piece.getBlockDataMap();
+                    if (blockDataMap == null) {
+                        return;
+                    }
+                    value.putAll(blockDataMap);
+                    downloadingPieces.put(piece.getIndex(), value);
+                });
+
+        torrentResumeData.setDownloadingPieces(downloadingPieces);
+        torrentResumeData.setActivePeers(task.getTaskPeersManager().getActivePeers().stream().map(PeerInfo::new).toList());
+
+        try {
+            File resumeDataFile = new File(savePath, task.getInfoHash() + ".resume");
+            Files.write(resumeDataFile.toPath(), torrentResumeData.toData());
+        } catch (Exception e) {
+            log.error("保存断点数据失败:", e);
+        }
     }
 
     /**

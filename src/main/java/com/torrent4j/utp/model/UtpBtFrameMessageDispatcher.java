@@ -63,6 +63,7 @@ public class UtpBtFrameMessageDispatcher {
             return;
         }
         messageReceive.submit(() -> {
+            UtpPacket finalUtpPacket = utpPacket;
             try {
                 if (isRelease) {
                     return;
@@ -80,6 +81,9 @@ public class UtpBtFrameMessageDispatcher {
     }
 
     private void _dispatcherData() {
+        if (utpConnection.isFinished()) {
+            return;
+        }
 
         if (cache.readableBytes() <= 0) {
             return;

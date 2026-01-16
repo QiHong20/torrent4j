@@ -258,7 +258,9 @@ public class Peer {
 
     private void setNotRequestPieceBlock(int pieceIndex, int blockIndex, String reason) {
 //        log.debug("{} 设置没有正在下载分片,{}:{},reason:{}", getIpPort(), pieceIndex, blockIndex, reason);
-        session.pieceBlockRequestTimestampMap.remove(pieceIndex + ":" + blockIndex);
+        if (session != null) {
+            session.pieceBlockRequestTimestampMap.remove(pieceIndex + ":" + blockIndex);
+        }
         pieceManager.onPeerBlockRemove(this, pieceIndex, blockIndex);
     }
 
@@ -520,11 +522,7 @@ public class Peer {
         }
         //发送断开连接消息（tcp处理器会忽略并且直接断开，utp会发送ST_FIN消息
         writeAndFlush(new PeerDisconnectMessage(this));
-        try {
-            getTask().getTaskManager().getUdpServer().getUtpConnectionManager().removeUtpConnection(this.getIp(), this.getPort());
-        } catch (Exception e) {
-            log.error("remove Utp Connection error ", e);
-        }
+
         log.debug("peer:{}断开连接", getIpPort());
 
         pieceManager.onPeerDisconnect(this);
@@ -1012,5 +1010,19 @@ public class Peer {
             return 0;
         }
         return session.getPendingRequestCount();
+    }
+
+    public void addDownloaded(int length) {
+        this.downloaded.addAndGet(length);
+        if (session != null) {
+            session.getDownloaded().addAndGet(length);
+        }
+    }
+
+    public void addUploaded(int length) {
+        this.uploaded.addAndGet(length);
+        if (session != null) {
+            session.getUploaded().addAndGet(length);
+        }
     }
 }

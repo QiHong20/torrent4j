@@ -10,6 +10,7 @@ import com.torrent4j.netty.handler.udp.UtpMessageHandler;
 import com.torrent4j.server.message.*;
 import com.torrent4j.utils.BEncodeParser;
 import com.torrent4j.utils.ByteUtils;
+import com.torrent4j.utp.manager.UtpConnectionManager;
 import com.torrent4j.utp.model.UtpConnection;
 import com.torrent4j.utp.model.UtpPacket;
 import io.netty.buffer.ByteBuf;
@@ -131,14 +132,12 @@ public class UdpMessageDuplexHandler extends ChannelDuplexHandler {
 
                 if (torrentMessage instanceof PeerDisconnectMessage disconnectMessage) {
                     //断开连接
-                    UtpConnection utpConnection = taskManager
+                    UtpConnectionManager utpConnectionManager = taskManager
                             .getUdpServer()
-                            .getUtpConnectionManager().getUtpConnection(peerMessage.getPeer().getIp(), peerMessage.getPeer().getPort());
+                            .getUtpConnectionManager();
+                    UtpConnection utpConnection = utpConnectionManager.getUtpConnection(peerMessage.getPeer().getIp(), peerMessage.getPeer().getPort());
                     if (utpConnection != null) {
                         utpConnection.finished();
-                        taskManager
-                                .getUdpServer()
-                                .getUtpConnectionManager().removeUtpConnection(peerMessage.getPeer().getIp(), peerMessage.getPeer().getPort());
                     }
                 } else {
                     UtpConnection utpConnection = taskManager
@@ -155,7 +154,7 @@ public class UdpMessageDuplexHandler extends ChannelDuplexHandler {
                     }
 
                     ByteBuf message = torrentMessage.toMessage();
-                    log.debug("发送{}，{}消息", torrentMessage.getPeer().getIpPort(), torrentMessage.getChineseDesc());
+                    log.debug("发送{}，{} 消息", torrentMessage.getPeer().getIpPort(), torrentMessage.getChineseDesc());
                     utpConnection.write(message);
                 }
 

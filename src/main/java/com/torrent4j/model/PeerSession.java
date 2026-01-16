@@ -207,11 +207,16 @@ public class PeerSession {
                     continue;
                 }
 
-                if (!channel.isActive() || isClosed.get()) {
+                if (!channel.isActive()) {
                     log.debug("peer:{}连接已关闭", peer.getIpPort());
-                    peer.closeConnection();
                     return;
                 }
+
+                if (isClosed.get()) {
+                    log.debug("peer:{}连接已关闭", peer.getIpPort());
+                    return;
+                }
+
                 //五分钟未响应，断开连接
                 if (System.currentTimeMillis() - lastActiveTime > 60 * 1000 * 5) {
                     log.debug("peer:{}连接超时断开连接", peer.getIpPort());
@@ -236,7 +241,7 @@ public class PeerSession {
                         write(new TorrentMetadataUtPexMessage(peer, utPexNodeList));
                     }
                 }
-                if (!peer.getSession().getMySessionInfo().getIsChoked()) {
+                if (!this.getMySessionInfo().getIsChoked()) {
                     // 随机发送一个 have 消息
                     Integer pieceIndex = pieceManager.getOneNotHavePieceIndex(peer);
                     if (pieceIndex != null) {

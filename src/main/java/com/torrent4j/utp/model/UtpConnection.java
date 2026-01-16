@@ -128,14 +128,16 @@ public class UtpConnection {
     private final UtpConnectionManager utpConnectionManager;
 
     public void finished() {
-        this.disconnect();
-        this.finished.set(true);
-        this.release();
-        utpConnectionManager.removeUtpConnection(ip, port);
-        //客户端才需要重连
-        if (this.role == ConnectionRole.CLIENT) {
-            taskManager.reConnectPeer(this.getPendingPeer());
+        if (this.finished.compareAndSet(false, true)) {
+            this.disconnect();
+            this.release();
+            utpConnectionManager.removeUtpConnection(ip, port);
+            //客户端才需要重连
+            if (this.role == ConnectionRole.CLIENT) {
+                taskManager.reConnectPeer(this.getPendingPeer());
+            }
         }
+
     }
 
 
@@ -379,7 +381,6 @@ public class UtpConnection {
                 case ST_FIN -> {
                     utpBtFrameMessageDispatcher.closeConnection();
                     finished();
-                    taskManager.getUdpServer().getUtpConnectionManager().removeUtpConnection(this.ip, this.port);
                 }
                 //数据帧
                 case ST_DATA -> {
@@ -562,7 +563,7 @@ public class UtpConnection {
     }
 
 
-    private void write(UtpPacket utpPacket) {
+    private synchronized void write(UtpPacket utpPacket) {
         ByteBuf byteBuf = utpPacket.encode();
         if (taskManager.printUtpLog()) {
             log.debug("发送utp消息{}:{} :{}", ip, port, utpPacket);
@@ -580,23 +581,24 @@ public class UtpConnection {
      * 主动断开
      */
     private void disconnect() {
-        //发送ST_FIN 消息，并且清理数据
-        short seqNr = nextSeqNr++;
-        if (Objects.equals((short) -32768, seqNr)) {
-            serialNumber.addAndGet(1);
-        }
-        UtpPacket utpPacket = new UtpPacket(serialNumber.get());
-        utpPacket.setType(UtpPacket.PacketType.ST_FIN);
+        synchronized (this) {
+            //发送ST_FIN 消息，并且清理数据
+            short seqNr = nextSeqNr++;
+            if (Objects.equals((short) -32768, seqNr)) {
+                serialNumber.addAndGet(1);
+            }
+            UtpPacket utpPacket = new UtpPacket(serialNumber.get());
+            utpPacket.setType(UtpPacket.PacketType.ST_FIN);
 
-        utpPacket.setSeqNr(seqNr);
-        utpPacket.setConnectionId((this.connectionId));
-        if (receiveAckNr == null) {
-            receiveAckNr = 0;
+            utpPacket.setSeqNr(seqNr);
+            utpPacket.setConnectionId((this.connectionId));
+            if (receiveAckNr == null) {
+                receiveAckNr = 0;
+            }
+            utpPacket.setAckNr(receiveAckNr);
+            utpPacket.setWndSize(0);
+            this.write(utpPacket);
         }
-        utpPacket.setAckNr(receiveAckNr);
-        utpPacket.setWndSize(0);
-        this.write(utpPacket);
-
 
     }
 

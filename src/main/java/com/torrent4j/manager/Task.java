@@ -316,11 +316,13 @@ public class Task {
 
     /**
      * 停止每个 peer 连接（断开所有连接）<br>
-     * TODO 同时resumeData
+     *  同时resumeData
      */
     public void stop() {
+        pieceManager.saveResumeDataNow();
         this.state = TaskState.STOP;
         taskPeersManager.stop();
+        this.emitEvent(new TorrentStoppedEvent(this));
     }
 
 

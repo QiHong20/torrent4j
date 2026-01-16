@@ -79,6 +79,7 @@ public class TorrentHandle {
         task.resume();
     }
 
+
     public void piecePriority(int pieceIndex, PiecePriority priority) {
         task.piecePriority(pieceIndex, priority);
     }
