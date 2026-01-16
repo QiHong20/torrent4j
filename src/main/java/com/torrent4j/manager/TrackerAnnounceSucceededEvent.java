@@ -12,7 +12,7 @@ public class TrackerAnnounceSucceededEvent extends TorrentEvent {
     @Getter
     private final String trackerUrl;   // Tracker的URL
     @Getter
-    private final Integer peersFound;  // 本次宣告发现的Peer数量
+    private final Integer peersFound;  // 本次宣告发现的 Peer数量
     @Getter
     private final Long nextAnnounceInterval; // 下次宣告的间隔时间（秒）
     @Getter

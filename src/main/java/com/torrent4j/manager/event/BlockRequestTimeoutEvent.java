@@ -7,8 +7,7 @@ import lombok.Getter;
 /**
  * 块请求超时事件（发送请求后未收到响应时触发）
  */
-public class BlockRequestTimeoutEvent extends TorrentEvent {
-    private final Peer peer;
+public class BlockRequestTimeoutEvent extends TorrentPeerEvent {
     @Getter
     private final Integer blockIndex;  // 超时的块索引
     @Getter
@@ -19,11 +18,10 @@ public class BlockRequestTimeoutEvent extends TorrentEvent {
     private final Long requestTimestamp; // 原始请求时间戳
 
     public BlockRequestTimeoutEvent(Peer peer, Task task, Integer blockIndex, Integer pieceIndex, Long timeoutMs, Long requestTimestamp) {
-        super(task);
+        super(task, peer);
         this.blockIndex = blockIndex;
         this.pieceIndex = pieceIndex;
         this.timeoutMs = timeoutMs;
-        this.peer = peer;
         this.requestTimestamp = requestTimestamp;
     }
 
