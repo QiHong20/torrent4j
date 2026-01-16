@@ -175,6 +175,10 @@ public class TorrentHandle {
         return task.getUploadSpeed();
     }
 
+    public List<PeerInfo> getAllPeers() {
+        return task.getTaskPeersManager().getPeers().stream()
+                .map(PeerInfo::new).toList();
+    }
     public List<PeerInfo> getPeers() {
         return task.getTaskPeersManager().getPeers().stream()
                 .filter(v -> v.getPeerId() != null)

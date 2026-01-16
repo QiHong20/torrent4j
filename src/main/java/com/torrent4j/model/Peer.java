@@ -687,7 +687,7 @@ public class Peer {
         session.getChannel().writeAndFlush(new PeerMessage(this, torrentMessage, session.getChannel()));
     }
 
-    private void addInteractionLog(InteractionLogItem interactionLogItem) {
+    public void addInteractionLog(InteractionLogItem interactionLogItem) {
         synchronized (interactionLog) {
             if (interactionLog.size() >= 1000) {
                 interactionLog.poll(); // 用 poll() 而不是 take()，避免阻塞

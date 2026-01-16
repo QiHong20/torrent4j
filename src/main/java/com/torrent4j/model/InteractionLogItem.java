@@ -38,11 +38,22 @@ public class InteractionLogItem {
     @Getter
     private final boolean isEncrypted;
     /**
-     * 请求的分片数量
+     * 请求时的分片数量
      */
     @Getter
     private final int requestingPieceCount;
-//        /**
+
+    public InteractionLogItem(PeerMessageTypeEnum messageType, boolean incoming, long timestamp, String desc, ConnectionMode connectionMode, boolean isEncrypted, int requestingPieceCount) {
+        this.messageType = messageType;
+        this.incoming = incoming;
+        this.timestamp = timestamp;
+        this.desc = desc;
+        this.connectionMode = connectionMode;
+        this.isEncrypted = isEncrypted;
+        this.requestingPieceCount = requestingPieceCount;
+    }
+
+    //        /**
 //         * 消息大小（字节）
 //         */
 //        private final int messageSize;

@@ -642,20 +642,44 @@ public class TaskManager {
      */
     public void reConnectPeer(PendingPeer pendingPeer) {
 
+
+        try {
 //        log.debug("准备重连: {}:{}", pendingPeer.getIp(), pendingPeer.getPort());
-        //结束这次尝试，重新连接
-        pendingPeer.finishThisAttempt();
-        if (pendingPeer.getFileNodeId() == null) {
-            return;
+            //结束这次尝试，重新连接
+            ConnectionMode thisConnectionMode = pendingPeer.getConnectionAttempt().getMode();
+            boolean thisIsEncrypted = pendingPeer.getConnectionAttempt().isEncrypted();
+            pendingPeer.finishThisAttempt();
+            if (pendingPeer.getFileNodeId() == null) {
+                return;
+            }
+            Task task = getTask(pendingPeer.getInfoHashHex());
+            if (task == null) {
+                return;
+            }
+            if (task.getTaskManager().getTaskManagerConfig().isEnableSavePeerInteractionLog()) {
+                Peer peer = task.getPeer(pendingPeer.getIp(), pendingPeer.getPort());
+                if (peer != null) {
+                    peer.addInteractionLog(new InteractionLogItem(
+                            PeerMessageTypeEnum.CONNECT,
+                            false,
+                            System.currentTimeMillis(),
+                            "connect failed",
+                            thisConnectionMode,
+                            thisIsEncrypted,
+                            0));
+                }
+            }
+
+
+            if (!task.isRunning()) {
+                return;
+            }
+
+            task.connectToPeer(pendingPeer);
+        } catch (Exception e) {
+            log.error("重连失败", e);
         }
-        Task task = getTask(pendingPeer.getInfoHashHex());
-        if (task == null) {
-            return;
-        }
-        if (!task.isRunning()) {
-            return;
-        }
-        task.connectToPeer(pendingPeer);
+
     }
 
     /**

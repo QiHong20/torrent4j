@@ -627,7 +627,7 @@ public class PieceManager {
             Piece piece;
             if (index >= list.size()) {
                 //如果大于list长度。则尝试下载新的piece节点
-                //TODO 控制最大同时下载的piece数量
+                // 控制最大同时下载的piece数量
                 piece = this.findNewPiece(peer);
 
                 if (piece == null) {
@@ -688,7 +688,15 @@ public class PieceManager {
 
         //按照piece稀有程度
         list.sort(Comparator.comparingInt(a -> a.getPeersHaveAmount().intValue()));
-        //TODO 再次通过优先级（User端）排序
+        //通过优先级（逆序）和稀有程度排序（正序
+        list.sort((a, b) -> {
+            int i = b.getPriority().value - a.getPriority().value;
+            if (i == 0) {
+                return a.getPeersHaveAmount().intValue() - b.getPeersHaveAmount().intValue();
+            }
+            return i;
+        });
+
         if (!list.isEmpty()) {
             return list.get(0);
         }

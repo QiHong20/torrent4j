@@ -121,6 +121,8 @@ public enum PeerMessageTypeEnum {
      */
     METADATA_EXTENSION((byte) 20, "元数据扩展消息", "metadata extension"),
 
+
+    CONNECT((byte) 96, "连接", "connect"),
     HandShake((byte) 97, "握手", "handShake"),
 
     KEEP_ALIVE((byte) 98, "心跳", "heartBeat"),

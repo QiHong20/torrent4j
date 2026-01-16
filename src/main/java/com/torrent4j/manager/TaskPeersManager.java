@@ -1,6 +1,8 @@
 package com.torrent4j.manager;
 
+import com.torrent4j.enums.PeerMessageTypeEnum;
 import com.torrent4j.manager.event.PeerStatusEvent;
+import com.torrent4j.model.InteractionLogItem;
 import com.torrent4j.model.Peer;
 import com.torrent4j.model.PendingPeer;
 import com.torrent4j.model.UtPexNode;
@@ -161,6 +163,18 @@ public class TaskPeersManager {
             return;
         }
         log.debug("准备连接{},连接模式：{}，是否加密:{}", pendingPeer.getIpPort(), pendingPeer.getConnectionAttempt().getMode(), pendingPeer.getConnectionAttempt().isEncrypted());
+        if (task.getTaskManager().getTaskManagerConfig().isEnableSavePeerInteractionLog()) {
+            peer.addInteractionLog(new InteractionLogItem(
+                    PeerMessageTypeEnum.CONNECT,
+                    false,
+                    System.currentTimeMillis(),
+                    "connect",
+                    pendingPeer.getConnectionAttempt().getMode(),
+                    pendingPeer.getConnectionAttempt().isEncrypted(),
+                    0));
+        }
+
+
         switch (pendingPeer.getConnectionAttempt().getMode()) {
             case TCP -> //发起 tcp 连接
                     this.tcpConnect(pendingPeer);
@@ -177,6 +191,8 @@ public class TaskPeersManager {
     }
 
     private void tcpConnect(PendingPeer pendingPeer) {
+
+
         this.getTcpServer()
                 .connect(pendingPeer.getIp(), pendingPeer.getPort())
                 .addListener((ChannelFuture future) -> {
@@ -184,6 +200,8 @@ public class TaskPeersManager {
                         //发送握手
                         getTaskManager().sendHandshakeMessage(future.channel(), pendingPeer, task.getTaskManager().getDhtManager().getNodeId());
                     } else {
+
+
                         task.getTaskManager().reConnectPeer(pendingPeer);
 //                        log.debug("连接peer失败: {}, 原因: {},now PeerSize={}", pendingPeer, future.cause().getMessage(), peerMap.size());
                     }
