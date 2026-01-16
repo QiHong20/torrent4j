@@ -454,6 +454,12 @@ public class PieceManager {
                 });
         getTask().getTaskManager().flushPieceOnce();
         if (Objects.equals(havePieces.cardinality(), getMetadataInfo().getPieceCount())) {
+            //删除resume文件
+            //TODO 优化resume文件逻辑
+            File resumeDataFile = new File(savePath, task.getInfoHash() + ".resume");
+            if (resumeDataFile.exists()) {
+                resumeDataFile.delete();
+            }
             task.emitEvent(new TorrentCompletedEvent(task));
         }
     }
