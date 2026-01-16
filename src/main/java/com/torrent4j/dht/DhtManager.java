@@ -266,12 +266,19 @@ public class DhtManager {
     /**
      * 宣布自己成为指定资源的peer
      *
-     * @param infoHashHex 资源infohash
-     * @param port        本地端口
+     * @param infoHash 资源infohash
+     * @param port     本地端口
+     * @param token    token
      */
 
-    public void announcePeer(String infoHashHex, int port) {
-        //TODO
+    public void announcePeer(InetSocketAddress sender, byte[] infoHash, int port, byte[] token) {
+        try {
+            byte[] msg = DhtMessageEncoder.buildAnnouncePeerQuery(this.getNodeId(), infoHash, token);
+            ByteBuf byteBuf = Unpooled.wrappedBuffer(msg);
+            taskManager.getUdpServer().getChannel().writeAndFlush(new DatagramPacket(byteBuf, sender));
+        } catch (Exception e) {
+            log.error("[DHT]queryPeers error is {}", e.getMessage());
+        }
     }
 
     /**

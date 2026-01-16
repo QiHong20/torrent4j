@@ -64,22 +64,29 @@ public class DhtMessageEncoder {
     /**
      * 构建announce_peer查询消息
      */
-    public static byte[] buildAnnouncePeerQuery(String transactionId,
+    public static byte[] buildAnnouncePeerQuery(
                                                 byte[] nodeId,
                                                 byte[] infoHash,
-                                                int port,
-                                                String token) {
+//                                                int port,
+                                                byte[] token) {
         return BEncodeParser.encode(Map.of(
-                "t", transactionId,
-                "y", "q",
-                "q", "announce_peer",
-                "a", Map.of(
-                        "id", nodeId,       // 宣布者节点ID
-                        "info_hash", infoHash, // 资源infohash
-                        "port", port,       // 监听端口
-                        "token", token      // 之前获得的token
-                )
+                "id", nodeId,       // 宣布者节点ID
+                "info_hash", infoHash, // 资源infohash
+//                "port", port,       // 监听端口
+                "implied_port", 1,      // 之前获得的token
+                "token", token      // 之前获得的token
         ));
+//        return BEncodeParser.encode(Map.of(
+//                "t", transactionId,
+//                "y", "q",
+//                "q", "announce_peer",
+//                "a", Map.of(
+//                        "id", nodeId,       // 宣布者节点ID
+//                        "info_hash", infoHash, // 资源infohash
+//                        "port", port,       // 监听端口
+//                        "token", token      // 之前获得的token
+//                )
+//        ));
     }
     // ==================== 2. 响应消息构建 ====================
 

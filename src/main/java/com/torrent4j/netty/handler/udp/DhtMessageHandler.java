@@ -103,7 +103,11 @@ public class DhtMessageHandler extends SimpleChannelInboundHandler<DhtReceivedMe
             if (response.containsKey("values")) {
                 //收到get_peers
 //                log.debug("[DHT]收到get_peers: {}", response.get("values"));
-                this.onGetPeersResponse(message, response);
+                this.onGetPeersResponse(message, response, sender);
+
+
+
+
             }
 
             //find_node
@@ -148,10 +152,11 @@ public class DhtMessageHandler extends SimpleChannelInboundHandler<DhtReceivedMe
     }
 
 
-    private void onGetPeersResponse(DictBEncodeElement root, DictBEncodeElement response) {
+    private void onGetPeersResponse(DictBEncodeElement root, DictBEncodeElement response, InetSocketAddress sender) {
         BEncodeElement values = response.get("values");
         //被查询的id
         byte[] nodeId = BEncodeParser.getBytes(response, "id");
+        byte[] token = BEncodeParser.getBytes(response, "token");
 //        byte[] infoHashBytes = BencodingParser.getBytes(response, "id");
         byte[] bytes = this.dhtManager.getCache().getIfPresent(ByteUtils.bytes2HexString(BEncodeParser.getBytes(root, "t")));
         if (bytes == null) {
@@ -165,7 +170,14 @@ public class DhtMessageHandler extends SimpleChannelInboundHandler<DhtReceivedMe
         }
 
         DictBEncodeElement a = BEncodeParser.getDict(decode, "a");
+        //请求的info_hash
         byte[] infoHashBytes = BEncodeParser.getBytes(a, "info_hash");
+        //没有nodes和nodes6 说明该节点足够近，进行宣告
+        if (!response.containsKey("nodes") && !response.containsKey("nodes6")) {
+            // 宣告
+            dhtManager.announcePeer(sender, infoHashBytes, taskManager.getPort(), token);
+        }
+
 
 
         if (values instanceof ArrayBEncodeElement valuesList) {
