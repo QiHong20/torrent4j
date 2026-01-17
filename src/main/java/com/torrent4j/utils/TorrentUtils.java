@@ -342,16 +342,16 @@ public class TorrentUtils {
                 }
             }
 
-            log.info("等待校验文件完成:{}", metadataInfo.getName());
+            log.debug("等待校验文件完成:{}", metadataInfo.getName());
             //等待
             countDownLatch.await(5, TimeUnit.MINUTES);
             long end = System.currentTimeMillis();
-            log.info("校验结束,花费时间:{}秒", (end - start) / 1000);
+            log.debug("校验结束,花费时间:{}秒", (end - start) / 1000);
 
             List<Integer> haveDataPieceList = new ArrayList<>();
             haveDataPiece.drainTo(haveDataPieceList, Integer.MAX_VALUE);
 
-            log.info("校验成功的piece有{}/{}个，downloaded：{}", haveDataPieceList.size(), metadataInfo.getPieceCount(), haveDataPieceList.size());
+            log.debug("校验成功的piece有{}/{}个，downloaded：{}", haveDataPieceList.size(), metadataInfo.getPieceCount(), haveDataPieceList.size());
             FileVerifyResult result = new FileVerifyResult();
             BitSet havePieces = new BitSet(metadataInfo.getPieceCount());
             for (Integer i : haveDataPieceList) {
@@ -439,7 +439,9 @@ public class TorrentUtils {
                     randomAccessFile.seek(seek);
                     byte[] data = new byte[pieceLength - bos.size()];
                     int read = randomAccessFile.read(data);
-                    bos.write(data, 0, read);
+                    if (read > 0) {
+                        bos.write(data, 0, read);
+                    }
                 }
                 if (!isFail) {
                     waitVerifyPiece.put(new VerifyUnit(bos.toByteArray(), pieceIndex));
