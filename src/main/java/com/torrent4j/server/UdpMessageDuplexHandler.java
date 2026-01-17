@@ -79,7 +79,7 @@ public class UdpMessageDuplexHandler extends ChannelDuplexHandler {
 
 
                 }
-
+                buf.release();
             } catch (Exception e) {
                 log.error("处理 UDP 数据包失败：", e);
             }
