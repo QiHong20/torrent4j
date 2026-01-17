@@ -61,6 +61,12 @@ public class UtpConnection {
      * 已经接收到的 来自peer序列号
      */
     private Short receiveAckNr = null;
+
+    /**
+     * 已发送的已ack的值
+     */
+    private Short sendedReceiveAckNr = null;
+
     /**
      * 被peer ack 的序列号
      */
@@ -102,7 +108,7 @@ public class UtpConnection {
     /**
      * 50ms 间隔
      */
-    private static final long STATE_FRAME_INTERVAL = 50;
+    private static final long STATE_FRAME_INTERVAL = 1000;
 
 //    private final ExecutorService sendExecutor = Executors.newSingleThreadExecutor();
 
@@ -127,6 +133,10 @@ public class UtpConnection {
 
     private final UtpConnectionManager utpConnectionManager;
 
+    private final AtomicBoolean isCheckingSendState = new AtomicBoolean(false);
+    private final AtomicBoolean isCheckingSendData = new AtomicBoolean(false);
+
+
     public void finished() {
         if (this.finished.compareAndSet(false, true)) {
             this.disconnect();
@@ -138,6 +148,28 @@ public class UtpConnection {
             }
         }
 
+    }
+
+    /**
+     * 获取缓存的发送数据包数量
+     *
+     * @return 缓存的发送数据包数量
+     */
+    public long getCacheSendUnSendCount() {
+        return cacheSendUtpPacket.values().stream().filter(v -> v.getLastSendTime() <= 0).count();
+    }
+
+    public long getCacheSendCount() {
+        return cacheSendUtpPacket.size();
+    }
+
+    /**
+     * 获取缓存的接收数据包数量
+     *
+     * @return 缓存的接收数据包数量
+     */
+    public int getCacheReceiveCount() {
+        return cacheReceivedUtpPacket.size();
     }
 
 
@@ -231,90 +263,66 @@ public class UtpConnection {
     /**
      * 检测是否发送数据
      */
-    public synchronized void checkSendData() {
-        //发送了 syn，但是没有返回 syn ack
-        if (state == UtpConnectionState.CS_SYN_SENT) {
+    public void checkSendData() {
+        //正在处理数据
+        if (!isCheckingSendData.compareAndSet(false, true)) {
             return;
         }
-        int temp = 0;
-        while (true) {
-            temp++;
-            short curSeqNr = (short) (ackedSeqNr + temp);
-            UtpPacket utpPacket = cacheSendUtpPacket.get(curSeqNr);
-            if (utpPacket == null) {
-                break;
+//        synchronized (this) {
+
+        try {
+            //发送了 syn，但是没有返回 syn ack
+            if (state == UtpConnectionState.CS_SYN_SENT) {
+                return;
             }
-            if (utpPacket.getLastSendTime() > 0L || canSendData(utpPacket.getData().length)) {
-                //初始化ack值
+            int temp = 0;
+            while (true) {
+                temp++;
+                short curSeqNr = (short) (ackedSeqNr + temp);
+                UtpPacket utpPacket = cacheSendUtpPacket.get(curSeqNr);
+                if (utpPacket == null) {
+                    break;
+                }
+                if (utpPacket.getLastSendTime() > 0L || canSendData(utpPacket.getData().length)) {
+                    //初始化ack值
 //                if (utpPacket.getAckNr() == null) {
 //                    if (receiveAckNr == null) {
 //                        throw new RuntimeException("异常，nextAckNr还未初始化");
 //                    }
 //                }
-                utpPacket.setAckNr(receiveAckNr);
-                if (utpPacket.canSend()) {
-                    if (utpPacket.getLastSendTime() > 0) {
-                        log.info("重发数据包{}", utpPacket);
+                    utpPacket.setAckNr(receiveAckNr);
+                    if (utpPacket.canSend()) {
+                        if (utpPacket.getLastSendTime() > 0) {
+                            log.info("重发数据包{}", utpPacket);
+                        }
+                        utpPacket.setLastSendTime(System.currentTimeMillis());
+                        if (utpPacket.getTimestampDifferenceMicroseconds() == null) {
+                            utpPacket.setTimestampDifferenceMicroseconds(this.timestampDifferenceMicroseconds);
+                        }
+                        if (utpPacket.getWndSize() == null) {
+                            //TODO 获取窗口大小
+                            utpPacket.setWndSize(this.sendWindowSize);
+                        }
+                        this.write(utpPacket);
+
                     }
-                    utpPacket.setLastSendTime(System.currentTimeMillis());
-                    if (utpPacket.getTimestampDifferenceMicroseconds() == null) {
-                        utpPacket.setTimestampDifferenceMicroseconds(this.timestampDifferenceMicroseconds);
-                    }
-                    if (utpPacket.getWndSize() == null) {
-                        //TODO 获取窗口大小
-                        utpPacket.setWndSize(this.sendWindowSize);
-                    }
-                    this.write(utpPacket);
 
                 }
 
             }
 
-
+        } finally {
+            isCheckingSendData.set(false);
         }
-
-//
-//        List<UtpPacket> cacheSendPacketList = cacheSendUtpPacket.values().stream().sorted((a, b) -> Math.toIntExact(a.get_serialNumber() - b.get_serialNumber())).toList();
-//
-//        for (UtpPacket utpPacket : cacheSendPacketList) {
-//            short seqNr = utpPacket.getSeqNr();
-//
-//            if (seqNr <= ackedSeqNr && !((ackedSeqNr - seqNr) >= 32768)) {
-//                continue;
-//            }
-//            //按照窗口大小发送
-////            UtpPacket utpPacket = cacheSendUtpPacket.get(seqNr);
-//            //已经发送过的重发的.或者没发过的需要计算剩余窗口
-//            if (utpPacket.getLastSendTime() > 0L || canSendData(utpPacket.getData().length)) {
-//                //初始化ack值
-//                if (utpPacket.getAckNr() == null) {
-//                    if (receiveAckNr == null) {
-//                        throw new RuntimeException("异常，nextAckNr还未初始化");
-//                    }
-//                    utpPacket.setAckNr(receiveAckNr);
-//                }
-//
-//                if (utpPacket.canSend()) {
-//                    if (utpPacket.getLastSendTime() > 0) {
-//                        log.info("重发数据包{}", utpPacket);
-//                    }
-//                    utpPacket.setLastSendTime(System.currentTimeMillis());
-//                    if (utpPacket.getTimestampDifferenceMicroseconds() == null) {
-//                        utpPacket.setTimestampDifferenceMicroseconds(this.timestampDifferenceMicroseconds);
-//                    }
-//                    if (utpPacket.getWndSize() == null) {
-//                        //TODO 获取窗口大小
-//                        utpPacket.setWndSize(this.sendWindowSize);
-//                    }
-//                    this.write(utpPacket);
-//
-//                }
-//
-//            }
 //        }
     }
 
-
+    /**
+     * TODO 计算开销过大，修改为atomLong计算剩下的窗口
+     *
+     * @param length
+     * @return
+     */
     private boolean canSendData(int length) {
         // 当前窗口是否还能发送
         long sum = cacheSendUtpPacket.values().stream()
@@ -325,6 +333,7 @@ public class UtpConnection {
         } else {
             return false;
         }
+//        return true;
 
 
     }
@@ -332,7 +341,7 @@ public class UtpConnection {
     /**
      * 当收到被ack的消息,删除缓存的发送数据
      */
-    private synchronized void onAckNr(short ackNr) {
+    private void onAckNr(short ackNr) {
         if (ackedSeqNr > 30000 && ackNr < -30000) {
             //表示一个循环
             long receivedSerialNumber = this.receiveSerialNumber.addAndGet(1);
@@ -401,7 +410,7 @@ public class UtpConnection {
                     cacheReceivedUtpPacket.put(seqNr, packet);
                     this.onAckNr(packet.getAckNr());
                     this.checkSendState();
-
+                    this.checkSendData();
 
                 }
                 //收到State ,连接成功，开始发送Data数据
@@ -425,7 +434,7 @@ public class UtpConnection {
                     cacheReceivedUtpPacket.clear();
                     state = UtpConnectionState.CS_SYN_RECV;
                     utpBtFrameMessageDispatcher.setPeer(null);
-                    _sendStateFrame();
+                    sendStateFrameNow();
                 }
             }
         } catch (Exception e) {
@@ -438,56 +447,89 @@ public class UtpConnection {
      * 检测并发送 state帧
      */
     private void checkSendState() {
-        short handleSeqData = (short) (receiveAckNr + 1);
-        UtpPacket utpPacket = cacheReceivedUtpPacket.get(handleSeqData);
-        if (utpPacket == null) {
+        if (!isCheckingSendState.compareAndSet(false, true)) {
             return;
         }
-//        log.info("dispatcher packet ,seqNr={}", utpPacket.getSeqNr());
-        this.utpBtFrameMessageDispatcher.dispatcherData(utpPacket);
-        cacheReceivedUtpPacket.remove(handleSeqData);
-
-        receiveAckNr = handleSeqData;
-        handleSeqData += 1;
-        while (true) {
-            utpPacket = cacheReceivedUtpPacket.get(handleSeqData);
+        try {
+            short handleSeqData = (short) (receiveAckNr + 1);
+            UtpPacket utpPacket = cacheReceivedUtpPacket.remove(handleSeqData);
             if (utpPacket == null) {
-                break;
-            } else {
-//                log.debug("dispatcher pakcet ,seqNr={}", utpPacket.getSeqNr());
-                this.utpBtFrameMessageDispatcher.dispatcherData(utpPacket);
-                cacheReceivedUtpPacket.remove(handleSeqData);
-                receiveAckNr = handleSeqData;
-                handleSeqData += 1;
+                return;
             }
+            this.utpBtFrameMessageDispatcher.dispatcherData(utpPacket);
+
+            receiveAckNr = handleSeqData;
+            handleSeqData += 1;
+            while (true) {
+                utpPacket = cacheReceivedUtpPacket.remove(handleSeqData);
+                if (utpPacket == null) {
+                    break;
+                } else {
+//                log.debug("dispatcher pakcet ,seqNr={}", utpPacket.getSeqNr());
+                    this.utpBtFrameMessageDispatcher.dispatcherData(utpPacket);
+//                cacheReceivedUtpPacket.remove(handleSeqData);
+                    receiveAckNr = handleSeqData;
+                    handleSeqData += 1;
+                }
+            }
+            this.receiveAckNr = (short) (handleSeqData - 1);
+            this.sendStateFrame();
+        } finally {
+            isCheckingSendState.set(false);
         }
-        this.receiveAckNr = (short) (handleSeqData - 1);
-        this.sendStateFrame();
 
     }
 
+    /**
+     * 发送状态帧
+     */
     private void sendStateFrame() {
         if (stateFramePending.compareAndSet(false, true)) {
-            utpConnectionManager.getScheduler().schedule(this::_sendStateFrame, STATE_FRAME_INTERVAL, TimeUnit.MILLISECONDS);
+            utpConnectionManager.getScheduler().schedule(this::sendStateFrameTimer, STATE_FRAME_INTERVAL, TimeUnit.MILLISECONDS);
         }
     }
 
-    private void _sendStateFrame() {
+    /**
+     * 发送状态帧
+     */
+    public void sendStateFrameNow() {
+        _sendStateFrame();
+    }
+
+    /**
+     * 发送状态帧
+     */
+    public void sendStateFrameTimer() {
         try {
-            //发送状态帧
-            UtpPacket utpPacket = new UtpPacket(serialNumber.get());
-            utpPacket.setType(UtpPacket.PacketType.ST_STATE);
-            utpPacket.setConnectionId(connectionId);
-            utpPacket.setWndSize(DEFAULT_WINDOW_SIZE);
-//        utpPacket.setSeqNr((short) (nextSeqNr-1));
-            utpPacket.setSeqNr(nextSeqNr);
-            utpPacket.setAckNr(receiveAckNr);
-            utpPacket.setTimestampDifferenceMicroseconds(this.timestampDifferenceMicroseconds);
-            this.write(utpPacket);
+            _sendStateFrame();
         } finally {
             // 重置状态，允许下一次调度
             stateFramePending.set(false);
         }
+    }
+
+    private void _sendStateFrame() {
+        if (stateFramePending.get()) {
+            return;
+        }
+        if (receiveAckNr == null) {
+            return;
+        }
+
+        if (Objects.equals(sendedReceiveAckNr, receiveAckNr)) {
+            return;
+        }
+        //发送状态帧
+        UtpPacket utpPacket = new UtpPacket(serialNumber.get());
+        utpPacket.setType(UtpPacket.PacketType.ST_STATE);
+        utpPacket.setConnectionId(connectionId);
+        utpPacket.setWndSize(DEFAULT_WINDOW_SIZE);
+//        utpPacket.setSeqNr((short) (nextSeqNr-1));
+        utpPacket.setSeqNr(nextSeqNr);
+        utpPacket.setAckNr(receiveAckNr);
+        utpPacket.setTimestampDifferenceMicroseconds(this.timestampDifferenceMicroseconds);
+        this.write(utpPacket);
+//        log.info("发送状态帧,ackNr={}", receiveAckNr);
     }
 
     private void addNextPacket(ByteBuf buf) {
@@ -563,14 +605,16 @@ public class UtpConnection {
     }
 
 
-    private synchronized void write(UtpPacket utpPacket) {
+    private void write(UtpPacket utpPacket) {
         ByteBuf byteBuf = utpPacket.encode();
         if (taskManager.printUtpLog()) {
             log.debug("发送utp消息{}:{} :{}", ip, port, utpPacket);
         }
 
         DatagramPacket packet = new DatagramPacket(byteBuf, new InetSocketAddress(ip, port));
+        sendedReceiveAckNr = receiveAckNr;
         getChannel().writeAndFlush(packet);
+
     }
 
     public boolean isConnected() {
@@ -612,6 +656,15 @@ public class UtpConnection {
 
     public boolean isFinished() {
         return finished.get();
+    }
+
+    /**
+     * 获取缓存的字节数量
+     *
+     * @return 缓存的字节数量
+     */
+    public long getDispatcherConditionBytes() {
+        return utpBtFrameMessageDispatcher.getCacheBytes();
     }
 
 

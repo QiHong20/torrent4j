@@ -13,6 +13,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.io.File;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -22,13 +23,13 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @Slf4j
-public class UtpTwoSeedsOnePeerTest {
+public class UtpMultiSeedsOnePeerTest {
     private static final int TEST_TIMEOUT_SECONDS = 15;
     private static final String TORRENT_PATH = "D://testTorrent.torrent"; // 建议放测试资源目录
     private static final File DOWNLOAD_DIR_BASE = new File("D://torrent4j");
 
-    private TaskManager seed1;
-    private TaskManager seed2;
+
+    private List<TaskManager> seedList = new ArrayList<>();
     private TaskManager peer;
     private File downloadDir;
 
@@ -40,8 +41,10 @@ public class UtpTwoSeedsOnePeerTest {
 
     @AfterEach
     void cleanup() {
-        if (seed1 != null) seed1.shutdown();
-        if (seed2 != null) seed2.shutdown();
+        for (TaskManager seed : seedList) {
+
+            seed.shutdown();
+        }
         if (peer != null) peer.shutdown();
         // 可选：删除临时目录
 
@@ -49,29 +52,35 @@ public class UtpTwoSeedsOnePeerTest {
     }
 
     @Test
-    void testPeerDownloadsFromTwoUtpSeedsReliably() throws InterruptedException {
+    void testPeerDownloadsFromMultiUtpSeedsReliably() throws InterruptedException {
         // === 启动两个 Seed (uTP 模式) ===
-        int port1 = 30000;
-        int port2 = 30001;
+        int seedBasePort = 30000;
 
-        seed1 = new TaskManager(port1, false);
-        configureSeed(seed1);
-        seed1.download(new File(TORRENT_PATH), new File(DOWNLOAD_DIR_BASE, "seed"));
 
-        seed2 = new TaskManager(port2, false);
-        configureSeed(seed2);
-        seed2.download(new File(TORRENT_PATH), new File(DOWNLOAD_DIR_BASE, "seed"));
+        int seedAmount = 5;
+
+
+        for (int i = 0; i < seedAmount; i++) {
+            TaskManager seed = new TaskManager(seedBasePort + i, false);
+            configureSeed(seed);
+            seedList.add(seed);
+            seed.download(new File(TORRENT_PATH), new File(DOWNLOAD_DIR_BASE, "seed"));
+
+
+        }
+
 
         // === 启动 Peer 并连接两个 Seed ===
         peer = new TaskManager(33333, false);
         peer.setConnectionMode(ConnectionMode.UTP);
         TorrentHandle peerTorrent = peer.download(new File(TORRENT_PATH), downloadDir);
 
-        peerTorrent.addAndConnectPeer("127.0.0.1", port1);
-        peerTorrent.addAndConnectPeer("127.0.0.1", port2);
+        for (int i = 0; i < seedAmount; i++) {
+            peerTorrent.addAndConnectPeer("127.0.0.1", seedBasePort + i);
+        }
 
         // === 等待关键事件 ===
-        CountDownLatch handshakeLatch = new CountDownLatch(2); // 期望连上两个 seed
+        CountDownLatch handshakeLatch = new CountDownLatch(seedAmount); // 期望连上两个 seed
         CountDownLatch progressLatch = new CountDownLatch(1);  // 期望有下载进度
         CountDownLatch downloadDoneLatch = new CountDownLatch(1);  // 期望下载完成
 
@@ -99,14 +108,14 @@ public class UtpTwoSeedsOnePeerTest {
         // 等待握手完成（最多 10 秒）
         boolean handshakesDone = handshakeLatch.await(TEST_TIMEOUT_SECONDS, TimeUnit.SECONDS);
         assertTrue(handshakesDone, "Peer should connect to both seeds within timeout");
-        assertEquals(2, connectedPeers.get(), "Should have exactly 2 successful handshakes");
+        assertEquals(seedAmount, connectedPeers.get(), "Should have exactly 2 successful handshakes");
 
         // 等待有下载进度（最多 15 秒）
         boolean progressSeen = progressLatch.await(TEST_TIMEOUT_SECONDS, TimeUnit.SECONDS);
         assertTrue(progressSeen, "Peer should start downloading data from seeds");
 
         // 额外断言：确保 peer 当前连接数为 2
-        assertEquals(2, peerTorrent.getPeers().size(), "Peer should maintain 2 active connections");
+        assertEquals(seedAmount, peerTorrent.getPeers().size(), "Peer should maintain 2 active connections");
 
 
         boolean await = downloadDoneLatch.await(120, TimeUnit.SECONDS);

@@ -22,124 +22,117 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @Slf4j
-public class UtpTwoPeersOneSeedTest {
+public class TcpOnePeersOneSeedTest {
     private static final int TEST_TIMEOUT_SECONDS = 15;
     private static final String TORRENT_PATH = "D://testTorrent.torrent"; // 建议放测试资源目录
     private static final File DOWNLOAD_DIR_BASE = new File("D://torrent4j");
 
     private TaskManager seed;
-    private TaskManager peer2;
-    private TaskManager peer1;
-    private File downloadDir1;
-    private File downloadDir2;
+    private TaskManager peer;
+    private File downloadDir;
+    // === 启动两个 Seed (uTP 模式) ===
+    private static final int port1 = 30000;
+
+    private static final int peerPort = 40000;
 
     @BeforeEach
     void setup() {
-        downloadDir2 = new File(DOWNLOAD_DIR_BASE, "peer_download1");
-        downloadDir2.mkdirs();
-        downloadDir1 = new File(DOWNLOAD_DIR_BASE, "peer_download2");
-        downloadDir2.mkdirs();
+        downloadDir = new File(DOWNLOAD_DIR_BASE, "peer_download1");
+        downloadDir.mkdirs();
     }
 
     @AfterEach
     void cleanup() {
         if (seed != null) seed.shutdown();
-        if (peer1 != null) peer1.shutdown();
-        if (peer2 != null) peer2.shutdown();
+        if (peer != null) peer.shutdown();
         // 可选：删除临时目录
 
-        downloadDir1.delete();
-        downloadDir2.delete();
     }
 
     @Test
-    void testPeerDownloadsFromTwoUtpSeedsReliably() throws InterruptedException {
-        // === 启动两个 Seed (uTP 模式) ===
-        int port1 = 30000;
-
+    public void seed() throws InterruptedException {
         seed = new TaskManager(port1, false);
         configure(seed);
         seed.download(new File(TORRENT_PATH), new File(DOWNLOAD_DIR_BASE, "seed"));
 
+        new Thread(() -> {
+            //定时打印utpConnection发送数据的积压情况
+            while (true) {
+                try {
+                    Thread.sleep(1000);
+                } catch (InterruptedException e) {
+                    throw new RuntimeException(e);
+                }
+            }
+        }).start();
+
+        Thread.sleep(50000000000L);
+    }
+
+
+    @Test
+    void testOnePeerOneSeed() throws InterruptedException {
 
         // === 启动 两个Peer 并连接一个 Seed ===
-        peer1 = new TaskManager(33333, false);
-        configure(peer1);
-        TorrentHandle peerTorrent1 = peer1.download(new File(TORRENT_PATH), downloadDir1);
+        peer = new TaskManager(peerPort, false);
+        configure(peer);
+        TorrentHandle peerTorrent1 = peer.download(new File(TORRENT_PATH), downloadDir);
 
-        peer2 = new TaskManager(33334, false);
-        configure(peer2);
-        TorrentHandle peerTorrent2 = peer2.download(new File(TORRENT_PATH), downloadDir2);
 
         peerTorrent1.addAndConnectPeer("127.0.0.1", port1);
-        peerTorrent2.addAndConnectPeer("127.0.0.1", port1);
 
         // === 等待关键事件 ===
-        CountDownLatch handshakeLatch = new CountDownLatch(2); // 期望连上两个 seed
+        CountDownLatch handshakeLatch = new CountDownLatch(1); // 期望连上两个 seed
         CountDownLatch download1Latch = new CountDownLatch(1);  // 期望有下载进度
-        CountDownLatch download2Latch = new CountDownLatch(1);  // 期望有下载进度
-
-
         AtomicInteger connectedPeers = new AtomicInteger(0);
-        seed.addListener(event -> {
+
+
+        final long[] lastSpeedPrint = {0};
+        peer.addListener(event -> {
             if (event instanceof PeerHandshakeSuccessEvent peerHandshakeSuccessEvent) {
                 log.info("Connected to peer: {}", peerHandshakeSuccessEvent.getPeer().getIpPort());
                 connectedPeers.incrementAndGet();
                 handshakeLatch.countDown();
-            }
-        });
-
-        peer1.addListener(event -> {
-            if (event instanceof TorrentCompletedEvent completedEvent) {
+            } else if (event instanceof TorrentCompletedEvent completedEvent) {
                 List<PeerInfo> peers = completedEvent.getPeers();
                 for (PeerInfo peerInfo : peers) {
                     log.info("Completed download from peer: {},download:{},upload:{}", peerInfo.getIpPort(), peerInfo.getDownload(), peerInfo.getUpload());
                 }
                 download1Latch.countDown();
             } else if (event instanceof TorrentDownloadSpeedEvent speedEvent) {
-                if (speedEvent.getSpeed() > 0 && speedEvent.getDownloadPercent() > 0) {
-                    log.info("peer1 Download progress: {}%, speed: {} KB/s",
-                            speedEvent.getDownloadPercent(), speedEvent.getSpeed() / 1024.0);
+                //一秒打印一次
+                long now = System.currentTimeMillis();
+                if (now - lastSpeedPrint[0] >= 1000) {
+                    lastSpeedPrint[0] = now;
+                    if (speedEvent.getSpeed() > 0 && speedEvent.getDownloadPercent() > 0) {
+                        log.info("peer1 Download progress: {}%, speed: {} KB/s",
+                                speedEvent.getDownloadPercent(), speedEvent.getSpeed() / 1024.0);
 //                    progressLatch.countDown();
+                    }
                 }
+
+
+
             }
         });
 
-        peer2.addListener(event -> {
-            if (event instanceof TorrentCompletedEvent completedEvent) {
-                List<PeerInfo> peers = completedEvent.getPeers();
-                for (PeerInfo peerInfo : peers) {
-                    log.info("Completed download from peer: {},download:{},upload:{}", peerInfo.getIpPort(), peerInfo.getDownload(), peerInfo.getUpload());
-                }
-                download2Latch.countDown();
-            } else if (event instanceof TorrentDownloadSpeedEvent speedEvent) {
-                if (speedEvent.getSpeed() > 0 && speedEvent.getDownloadPercent() > 0) {
-                    log.info("peer2 Download progress: {}%, speed: {} KB/s",
-                            speedEvent.getDownloadPercent(), speedEvent.getSpeed() / 1024.0);
-//                    progressLatch.countDown();
-                }
-            }
-        });
 
         // 等待握手完成（最多 10 秒）
         boolean handshakesDone = handshakeLatch.await(TEST_TIMEOUT_SECONDS, TimeUnit.SECONDS);
         assertTrue(handshakesDone, "Peer should connect to both seeds within timeout");
-        assertEquals(2, connectedPeers.get(), "Should have exactly 2 successful handshakes");
+        assertEquals(1, connectedPeers.get(), "Should have exactly 2 successful handshakes");
 
 
         // 等待下载完成（最多 15 秒）
         boolean download1Complete = download1Latch.await(120, TimeUnit.SECONDS);
         assertTrue(download1Complete, "Peer1 should complete download within timeout");
 
-        boolean download2Complete = download2Latch.await(120, TimeUnit.SECONDS);
-        assertTrue(download2Complete, "Peer2 should complete download within timeout");
-
 
     }
 
     private void configure(TaskManager taskManager) {
         taskManager.setConnectionMode(ConnectionMode.TCP);
-        taskManager.uploadRateLimit(50 * 1024);
+//        taskManager.uploadRateLimit(50 * 1024);
         taskManager.getTaskManagerConfig().setEnableUtPex(false);
         taskManager.getTaskManagerConfig().setEnableLsd(false);
     }

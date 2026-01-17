@@ -56,14 +56,13 @@ public class UtpBtFrameMessageDispatcher {
      * 接收到数据后处理，内部主要完成了 消息的切分和组合
      *
      */
-    public synchronized void dispatcherData(UtpPacket utpPacket) {
+    public void dispatcherData(UtpPacket utpPacket) {
 
         byte[] data = utpPacket.getData();
         if (messageReceive.isShutdown()) {
             return;
         }
         messageReceive.submit(() -> {
-            UtpPacket finalUtpPacket = utpPacket;
             try {
                 if (isRelease) {
                     return;
@@ -104,7 +103,6 @@ public class UtpBtFrameMessageDispatcher {
                     length = ByteUtils.bytes2Int(lengthBytes);
                 }
 
-                cache.markReaderIndex();
                 if (length == 0) {
                     // Keep-alive消息，忽略
                     length = null;
@@ -123,10 +121,9 @@ public class UtpBtFrameMessageDispatcher {
 
                 if (cache.readableBytes() < length) {
                     // 数据不完整，重置并等待更多数据
-                    cache.resetReaderIndex();
                     return;
                 }
-
+                utpConnection.sendStateFrameNow();
                 byte[] payload = new byte[length];
                 cache.readBytes(payload);
 
@@ -153,5 +150,14 @@ public class UtpBtFrameMessageDispatcher {
         this.isRelease = true;
         this.cache.release();
         this.messageReceive.shutdown();
+    }
+
+    /**
+     * 获取缓存的字节数量
+     *
+     * @return 缓存的字节数量
+     */
+    public long getCacheBytes() {
+        return cache.readableBytes();
     }
 }

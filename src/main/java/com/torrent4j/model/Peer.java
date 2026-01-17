@@ -598,9 +598,13 @@ public class Peer {
         }
 
 
-        if (getRequestingPieceCount() >= getTask().getTaskManager().getTaskManagerConfig().getPeerBaseConcurrentBlockRequests() / 2) {
-            return;
-        }
+//        if (getRequestingPieceCount() >= getTask().getTaskManager().getTaskManagerConfig().getPeerBaseConcurrentBlockRequests() / 2) {
+//            return;
+//        }
+
+//        if (getRequestingPieceCount() > 0) {
+//            return;
+//        }
 
         //获取请求 piece的消息
         List<TorrentRequestMessage> requestPieceMessages = this.getPieceManager().getRequestPieceMessages(this);

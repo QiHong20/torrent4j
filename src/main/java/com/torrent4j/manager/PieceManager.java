@@ -84,10 +84,7 @@ public class PieceManager {
      */
     private final ExecutorService fileOperationSingleThreadPool = Executors.newSingleThreadExecutor();
 
-    /**
-     * 文件上传线程池
-     */
-    private final ExecutorService uploadThreadPool = Executors.newSingleThreadExecutor();
+
     /**
      * 已完成的分片
      */
@@ -268,9 +265,7 @@ public class PieceManager {
 
             pieces.values().stream()
                     .filter(v -> v.getPriority() != PiecePriority.IGNORE)
-                    .filter(Piece::isStore).forEach(piece -> {
-                        downloadedLength.addAndGet(piece.getLength());
-                    });
+                    .filter(Piece::isStore).forEach(piece -> downloadedLength.addAndGet(piece.getLength()));
 
             //校验完成
             this.verified.set(true);
@@ -524,7 +519,7 @@ public class PieceManager {
     }
 
     /**
-     * 当向某个peer请求了某个piece的某个block 本地记录
+     * 当向某个节点请求了某个分片的某个分块 本地记录
      */
     public void onRequestPeerBlock(Peer peer, int pieceIndex, int blockIndex) {
         Map<Integer, Set<Integer>> requestingPieceBlock = peer2RequestingPieceBlocks.computeIfAbsent(peer.getIpPort(), (v) -> new HashMap<>());
@@ -593,28 +588,21 @@ public class PieceManager {
         //没有则获取新的piece下载（通过挑选算法
 
 
-        //获取正在下载的piece
+        //获取正在下载的分片
         List<Piece> list = new ArrayList<>(pieces.values().stream()
                 .filter(v -> !v.isComplete())
                 .filter(Piece::isDownloading)
                 .filter(v -> peer.canRequestPiece(v.getIndex()))
                 .toList());
 
-        //完成率和piece热门程度排序
-        list.sort((a, b) -> {
-            double v = b.getCompletedRate() - a.getCompletedRate();
-            if (v == 0) {
-                return b.getPeersHaveAmount().get() - a.getPeersHaveAmount().get();
-            }
-            return (int) v;
-        });
-
-//        //通过完成率排序
-//        list.sort(Comparator.comparingDouble(Piece::getCompletedRate).reversed());
-//
-//        //需要下载的piece
-//        list.sort(Comparator.comparingInt(v -> v.getPeersHaveAmount().intValue()));
-
+//        //完成率和分片热门程度排序
+//        list.sort((a, b) -> {
+//            double v = b.getCompletedRate() - a.getCompletedRate();
+//            if (v == 0) {
+//                return b.getPeersHaveAmount().get() - a.getPeersHaveAmount().get();
+//            }
+//            return (int) v;
+//        });
 
         int index = 0;
         while (true) {
@@ -623,7 +611,7 @@ public class PieceManager {
                 break;
             }
 
-            //获取piece
+            //获取分片
             Piece piece;
             if (index >= list.size()) {
                 //如果大于list长度。则尝试下载新的piece节点
@@ -638,23 +626,23 @@ public class PieceManager {
             } else {
                 piece = list.get(index++);
             }
-            //该节点没有该 piece分片
+            //该节点没有该分片
             if (!peer.havePiece(piece.getIndex())) {
                 continue;
             }
-            //获取 piece 的下一个块
+            //获取分片的下一个块
             while (true) {
                 //该节点没有同时下载的并发数量了
                 if (peer.getRestPieceBlockRequestCount() <= 0) {
                     break;
                 }
-                //获取 piece的下一个块
-                //TODO 最后阶段允许多个peer下载同一个block（加速下载）
+                //获取分片的下一个块
+                //TODO 最后阶段允许多个peer下载同一个分块（加速下载）
                 synchronized (piece) {
                     Integer nextDownloadBlockIndex = piece.getNextDownloadBlockIndex(peer);
                     if (nextDownloadBlockIndex == null) break;
                     peer.onRequestPieceBlock(piece.getIndex(), nextDownloadBlockIndex);
-//                    log.debug("请求peer:{}分片块: pieceIndex: {}, blockIndex: {}", peer.getIp(), piece.getIndex(), nextDownloadBlockIndex);
+//                    log.debug("请求peer:{}分块: pieceIndex: {}, blockIndex: {}", peer.getIp(), piece.getIndex(), nextDownloadBlockIndex);
 //                    bufList.add(PeerMessageEncode.createRequestPieceMessage(piece.getIndex(), nextDownloadBlockIndex, peer.getMetadataInfo().getTotalLength(), peer.getMetadataInfo().getPieceLength()));
                     bufList.add(new TorrentRequestMessage(peer, piece.getIndex(), nextDownloadBlockIndex, peer.getMetadataInfo().getTotalLength(), peer.getMetadataInfo().getPieceLength()));
                 }
@@ -698,7 +686,10 @@ public class PieceManager {
         });
 
         if (!list.isEmpty()) {
-            return list.get(0);
+
+            Piece piece = list.get(0);
+//            log.info("找到新的piece:{}", piece.getIndex());
+            return piece;
         }
         return null;
 
@@ -814,9 +805,7 @@ public class PieceManager {
      */
     public void saveResumeData() {
 
-        fileOperationSingleThreadPool.submit(() -> {
-            saveResumeDataNow();
-        });
+        fileOperationSingleThreadPool.submit(this::saveResumeDataNow);
 
 
     }
@@ -904,6 +893,6 @@ public class PieceManager {
 
     public long getNeedDownloadTotalLength() {
         //TODO 尝试缓存这个
-        return pieces.values().stream().filter(v -> v.getPriority() != PiecePriority.IGNORE).mapToLong(v -> v.getLength()).sum();
+        return pieces.values().stream().filter(v -> v.getPriority() != PiecePriority.IGNORE).mapToLong(Piece::getLength).sum();
     }
 }
