@@ -106,9 +106,7 @@ public class UdpServer {
      * 发送LSD广播消息
      */
     private void sendLsdMessage() {
-        if (!taskManager.getTaskManagerConfig().isEnableLsd()) {
-            return;
-        }
+
         List<String> infoHashHexList = taskManager.getRunningInfoHashHexList();
         if (channel == null || !channel.isActive() || infoHashHexList.isEmpty()) {
             return;
@@ -118,6 +116,9 @@ public class UdpServer {
     }
 
     public void sendLsdMessage(String infoHashHex) {
+        if (!taskManager.getTaskManagerConfig().isEnableLsd()) {
+            return;
+        }
         // 1. 构建符合BEP-14的消息
         StringBuilder msgBuilder = new StringBuilder();
         msgBuilder.append("BT-SEARCH * HTTP/1.1\r\n");
