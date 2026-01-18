@@ -55,7 +55,7 @@
     </appender>
 
     <!-- 日志级别配置 -->
-    <root level="INFO">
+    <root level="DEBUG">
         <appender-ref ref="CONSOLE"/>
         <appender-ref ref="ROLLING_FILE"/>
         <appender-ref ref="ERROR_FILE"/> <!-- 新增：引用ERROR专属日志文件 -->

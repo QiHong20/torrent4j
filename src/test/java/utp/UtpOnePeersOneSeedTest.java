@@ -35,7 +35,7 @@ public class UtpOnePeersOneSeedTest {
     // === 启动两个 Seed (uTP 模式) ===
     private static final int port1 = 30001;
 
-    private static final int peerPort = 40001;
+    private static final int peerPort = 40002;
 
     @BeforeEach
     void setup() {
@@ -109,7 +109,8 @@ public class UtpOnePeersOneSeedTest {
         }).start();
         //
 
-        peerTorrent1.addAndConnectPeer("127.0.0.1", port1);
+//        peerTorrent1.addAndConnectPeer("127.0.0.1", port1);
+        peerTorrent1.addAndConnectPeer("127.0.0.1", 21010);
 
         // === 等待关键事件 ===
         CountDownLatch handshakeLatch = new CountDownLatch(1); // 期望连上两个 seed
@@ -164,5 +165,7 @@ public class UtpOnePeersOneSeedTest {
 //        taskManager.uploadRateLimit(50 * 1024);
         taskManager.getTaskManagerConfig().setEnableUtPex(false);
         taskManager.getTaskManagerConfig().setEnableLsd(false);
+//        taskManager.getTaskManagerConfig().getLogConfig().setEnableUtp(true);
+
     }
 }
