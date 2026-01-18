@@ -375,9 +375,14 @@ public class UtpConnection {
         lastResponseTime = System.currentTimeMillis();
         try {
             UtpPacket packet = receiveMsg.getPacket();
+
             this.timestampDifferenceMicroseconds = UtpUtils.getTimestampDifferenceMicroseconds(packet.getTimestampMicroseconds());
-            delayCalculator.addDiff(this.timestampDifferenceMicroseconds);
-            long ourDelay = delayCalculator.calculateOurDelay(this.timestampDifferenceMicroseconds);
+
+            //TODO 下面的性能很差，待优化
+//            delayCalculator.addDiff(this.timestampDifferenceMicroseconds);
+//            long ourDelay = delayCalculator.calculateOurDelay(this.timestampDifferenceMicroseconds);
+
+
 //            log.debug("当前差值：{} 微秒，基准延迟：{} 微秒，缓冲延迟：{} 微秒", this.timestampDifferenceMicroseconds, delayCalculator.getBaseDelayUs(), ourDelay);
 //            log.debug("当前ackedSeqNr（被ack的seq ={},nextSeqNr(下一个序列号)={},缓存的中的待发送数据数量={}", ackedSeqNr, nextSeqNr, cacheSendUtpPacket.size());
 //            if (utpBtFrameMessageDispatcher.getPeer() != null) {
