@@ -108,7 +108,7 @@ public class UtpConnection {
     /**
      * 50ms 间隔
      */
-    private static final long STATE_FRAME_INTERVAL = 1000;
+    private static final long STATE_FRAME_INTERVAL = 50;
 
 //    private final ExecutorService sendExecutor = Executors.newSingleThreadExecutor();
 
@@ -514,9 +514,7 @@ public class UtpConnection {
     }
 
     private void _sendStateFrame() {
-        if (stateFramePending.get()) {
-            return;
-        }
+
         if (receiveAckNr == null) {
             return;
         }
