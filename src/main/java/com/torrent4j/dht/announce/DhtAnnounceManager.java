@@ -5,7 +5,7 @@ import lombok.Getter;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- *  宣告管理器
+ * 宣告管理器
  */
 public class DhtAnnounceManager {
 
@@ -33,7 +33,7 @@ public class DhtAnnounceManager {
             throw new IllegalArgumentException("invalid target port");
         }
 
-        DhtAnnounce key = new DhtAnnounce(infoHash, targetIp, targetPort);
+        DhtAnnounce key = new DhtAnnounce(infoHash, targetIp, targetPort, false);
         long now = System.currentTimeMillis();
 
         Long last = lastAnnounceTime.get(key);
@@ -61,7 +61,7 @@ public class DhtAnnounceManager {
      * @param port
      */
     public void onAnnouncePeerResponse(byte[] infoHash, String ip, int port) {
-        DhtAnnounce key = new DhtAnnounce(infoHash, ip, port);
+        DhtAnnounce key = new DhtAnnounce(infoHash, ip, port, true);
         long now = System.currentTimeMillis();
         lastAnnounceTime.put(key, now);
     }
@@ -74,10 +74,15 @@ public class DhtAnnounceManager {
         @Getter
         private final int port;
 
-        public DhtAnnounce(byte[] infoHashBytes, String ip, int port) {
+        @Getter
+        private final boolean isSuccess;
+
+        public DhtAnnounce(byte[] infoHashBytes, String ip, int port, boolean isSuccess) {
             this.infoHash = infoHashBytes;
             this.ip = ip;
             this.port = port;
+            this.isSuccess = isSuccess;
+
         }
 
         @Override
