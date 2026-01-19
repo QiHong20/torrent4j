@@ -44,6 +44,11 @@ public class DhtAnnounceManager {
         return false;
     }
 
+    /**
+     * Task stop/cancel时调用
+     *
+     * @param infoHash 种子的infoHash
+     */
     public void clear(byte[] infoHash) {
         lastAnnounceTime.keySet().removeIf(k -> java.util.Arrays.equals(k.getInfoHash(), infoHash));
     }
