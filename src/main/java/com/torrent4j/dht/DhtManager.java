@@ -2,18 +2,23 @@ package com.torrent4j.dht;
 
 import com.google.common.cache.Cache;
 import com.google.common.cache.CacheBuilder;
+import com.torrent4j.dht.announce.DhtAnnounceManager;
 import com.torrent4j.dht.model.DhtNode;
 import com.torrent4j.dht.utils.DhtMessageEncoder;
 import com.torrent4j.kad.NodeId;
 import com.torrent4j.kad.RoutingTable;
 import com.torrent4j.manager.TaskManager;
+import com.torrent4j.manager.event.DhtFindNodeEvent;
+import com.torrent4j.manager.event.DhtGetPeerEvent;
 import com.torrent4j.model.PendingPeer;
 import com.torrent4j.utils.BEncodeParser;
 import com.torrent4j.utils.ByteUtils;
 import com.torrent4j.utils.NetUtils;
 import com.torrent4j.utils.TorrentUtils;
+import com.torrent4j.utils.bencode.ArrayBEncodeElement;
 import com.torrent4j.utils.bencode.BEncodeElement;
 import com.torrent4j.utils.bencode.DictBEncodeElement;
+import com.torrent4j.utils.bencode.StringBEncodeElement;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
 import io.netty.channel.socket.DatagramPacket;
@@ -25,6 +30,7 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.net.InetSocketAddress;
+import java.nio.charset.StandardCharsets;
 import java.util.*;
 import java.util.concurrent.*;
 
@@ -84,10 +90,14 @@ public class DhtManager {
      */
     private final Map<String, LinkedBlockingQueue<PendingPeer>> searchedPeers = new ConcurrentHashMap<>();
 
+    /**
+     * 宣告管理器
+     */
+    private final DhtAnnounceManager dhtAnnounceManager = new DhtAnnounceManager();
+
     public DhtManager(TaskManager taskManager) {
 //        this(NodeId.random().id, taskManager);
 //        this(NodeId.random().id, taskManager);
-
 
         this(TorrentUtils.randomId(), taskManager);
 
@@ -455,8 +465,11 @@ public class DhtManager {
             DhtNode node = this.isContainDhtNode(nodeId);
             if (node == null) {
                 node = DhtNode.parse(nodeData);
+                taskManager.emitEvent(new DhtFindNodeEvent(node.getIp(), node.getPort()));
                 //仅发送ping请求，不加入路由表
                 this.asyncPing(node.getIp(), node.getPort());
+
+
             } else if (node.canRequest()) {
                 node.updateRequestTime();
                 this.asyncPing(node.getIp(), node.getPort());
@@ -480,6 +493,7 @@ public class DhtManager {
             DhtNode dhtNode = this.isContainDhtNode(nodeId);
             if (dhtNode == null) {
                 dhtNode = DhtNode.parse(nodeData);
+                taskManager.emitEvent(new DhtFindNodeEvent(dhtNode.getIp(), dhtNode.getPort()));
                 //仅发送ping请求，不加入路由表
                 this.asyncPing(dhtNode.getIp(), dhtNode.getPort());
             } else if (dhtNode.canRequest()) {
@@ -489,5 +503,72 @@ public class DhtManager {
         }
     }
 
+    public void onGetPeersResponse(DictBEncodeElement root, DictBEncodeElement response, InetSocketAddress sender) {
+        BEncodeElement values = response.get("values");
+        //被查询的id
+        byte[] nodeId = BEncodeParser.getBytes(response, "id");
+        byte[] token = BEncodeParser.getBytes(response, "token");
+        byte[] bytes = getCache().getIfPresent(ByteUtils.bytes2HexString(BEncodeParser.getBytes(root, "t")));
+        if (bytes == null) {
+            log.error("[DHT]缓存不存在: {}", bytes);
+            return;
+        }
+        DictBEncodeElement decode = (DictBEncodeElement) BEncodeParser.decode(bytes);
+        if (!"get_peers".equals(BEncodeParser.getString(decode, "q", StandardCharsets.US_ASCII))) {
+            log.error("[DHT]请求类型错误: {}", decode);
+            return;
+        }
 
+        DictBEncodeElement a = BEncodeParser.getDict(decode, "a");
+        //请求的info_hash
+        byte[] infoHashBytes = BEncodeParser.getBytes(a, "info_hash");
+        //没有nodes和nodes6 说明该节点足够近，进行宣告
+        if (!response.containsKey("nodes") && !response.containsKey("nodes6")) {
+            // 宣告
+            //TODO 获取dht宣告列表。检测宣告间隔，是否可以进行宣告
+            if (this.canAnnounce(infoHashBytes, sender.getAddress().getHostAddress(), sender.getPort())) {
+                this.announcePeer(sender, infoHashBytes, taskManager.getPort(), token);
+            }
+        }
+
+
+        if (values instanceof ArrayBEncodeElement valuesList) {
+            for (BEncodeElement value : valuesList.getList()) {
+                if (value instanceof StringBEncodeElement valueString) {
+                    byte[] nodeData = valueString.getStringBytes();
+                    PendingPeer pendingPeer = PendingPeer.parseFromDht(nodeData, infoHashBytes);
+//                    log.debug("[DHT]寻找到peer: {}", pendingPeer);
+                    taskManager.emitEvent(new DhtGetPeerEvent(infoHashBytes, pendingPeer.getIp(), pendingPeer.getPort()));
+                    //保存到dhtManager
+                    this.addPendingPeer(pendingPeer);
+                } else {
+                    log.error("[DHT]values类型错误: {}", value);
+                }
+
+
+            }
+        } else {
+            log.error("[DHT]values类型错误: {}", values);
+        }
+
+
+    }
+
+    /**
+     * 是否能宣告该节点
+     *
+     * @param infoHashBytes info_hash
+     */
+    private boolean canAnnounce(byte[] infoHashBytes, String ip, int port) {
+        return dhtAnnounceManager.canAnnounce(infoHashBytes, ip, port);
+    }
+
+    /**
+     * DHT 宣告成功
+     *
+     * @param bytes
+     */
+    public void onAnnouncePeerResponse(byte[] bytes, String ip, int port) {
+        dhtAnnounceManager.onAnnouncePeerResponse(bytes, ip, port);
+    }
 }

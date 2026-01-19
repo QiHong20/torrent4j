@@ -4,11 +4,9 @@ import com.torrent4j.dht.DhtManager;
 import com.torrent4j.dht.model.DhtNode;
 import com.torrent4j.kad.NodeId;
 import com.torrent4j.manager.TaskManager;
-import com.torrent4j.model.PendingPeer;
 import com.torrent4j.server.message.DhtReceivedMessage;
 import com.torrent4j.utils.BEncodeParser;
 import com.torrent4j.utils.ByteUtils;
-import com.torrent4j.utils.bencode.ArrayBEncodeElement;
 import com.torrent4j.utils.bencode.BEncodeElement;
 import com.torrent4j.utils.bencode.DictBEncodeElement;
 import com.torrent4j.utils.bencode.StringBEncodeElement;
@@ -40,7 +38,7 @@ public class DhtMessageHandler extends SimpleChannelInboundHandler<DhtReceivedMe
     }
 
     @Override
-    protected void channelRead0(ChannelHandlerContext ctx, DhtReceivedMessage dhtReceivedMessage) throws Exception {
+    protected void channelRead0(ChannelHandlerContext ctx, DhtReceivedMessage dhtReceivedMessage) {
         InetSocketAddress sender = dhtReceivedMessage.getSender();
         BEncodeElement packet = dhtReceivedMessage.getData();
 
@@ -103,11 +101,7 @@ public class DhtMessageHandler extends SimpleChannelInboundHandler<DhtReceivedMe
             if (response.containsKey("values")) {
                 //收到get_peers
 //                log.debug("[DHT]收到get_peers: {}", response.get("values"));
-                this.onGetPeersResponse(message, response, sender);
-
-
-
-
+                dhtManager.onGetPeersResponse(message, response, sender);
             }
 
             //find_node
@@ -120,10 +114,28 @@ public class DhtMessageHandler extends SimpleChannelInboundHandler<DhtReceivedMe
 //                log.debug("[DHT]收到nodes6: {}", new String(response.get("nodes6").getData(), StandardCharsets.US_ASCII));
                 this.onFindNodes6Response(response);
             }
+
+
             //没有任何有效数据则是pong
             if (!response.containsKey("values") && !response.containsKey("nodes") && !response.containsKey("nodes6")) {
+                //判断是否是announce_peer
+                byte[] sendData = dhtManager.getCache().getIfPresent(ByteUtils.bytes2HexString(BEncodeParser.getBytes(message, "t")));
 
-                this.onPingResponse(response, sender);
+                if (sendData == null) {
+                    this.onPingResponse(response, sender);
+                } else {
+                    BEncodeElement decode = BEncodeParser.decode(sendData);
+                    if (decode instanceof DictBEncodeElement decodeDict) {
+                        String queryType = BEncodeParser.getString(decodeDict, "q", StandardCharsets.US_ASCII);
+                        if ("announce_peer".equals(queryType)) {
+                            //收到announce_peer
+                            dhtManager.onAnnouncePeerResponse(decodeDict.getDict("a").getBytes("info_hash"), sender.getAddress().getHostAddress(), sender.getPort());
+                        } else {
+                            this.onPingResponse(response, sender);
+                        }
+                    }
+
+                }
             }
 
 
@@ -151,55 +163,6 @@ public class DhtMessageHandler extends SimpleChannelInboundHandler<DhtReceivedMe
 
     }
 
-
-    private void onGetPeersResponse(DictBEncodeElement root, DictBEncodeElement response, InetSocketAddress sender) {
-        BEncodeElement values = response.get("values");
-        //被查询的id
-        byte[] nodeId = BEncodeParser.getBytes(response, "id");
-        byte[] token = BEncodeParser.getBytes(response, "token");
-//        byte[] infoHashBytes = BencodingParser.getBytes(response, "id");
-        byte[] bytes = this.dhtManager.getCache().getIfPresent(ByteUtils.bytes2HexString(BEncodeParser.getBytes(root, "t")));
-        if (bytes == null) {
-            log.error("[DHT]缓存不存在: {}", bytes);
-            return;
-        }
-        DictBEncodeElement decode = (DictBEncodeElement) BEncodeParser.decode(bytes);
-        if (!"get_peers".equals(BEncodeParser.getString(decode, "q", StandardCharsets.US_ASCII))) {
-            log.error("[DHT]请求类型错误: {}", decode);
-            return;
-        }
-
-        DictBEncodeElement a = BEncodeParser.getDict(decode, "a");
-        //请求的info_hash
-        byte[] infoHashBytes = BEncodeParser.getBytes(a, "info_hash");
-        //没有nodes和nodes6 说明该节点足够近，进行宣告
-        if (!response.containsKey("nodes") && !response.containsKey("nodes6")) {
-            // 宣告
-            dhtManager.announcePeer(sender, infoHashBytes, taskManager.getPort(), token);
-        }
-
-
-
-        if (values instanceof ArrayBEncodeElement valuesList) {
-            for (BEncodeElement value : valuesList.getList()) {
-                if (value instanceof StringBEncodeElement valueString) {
-                    byte[] nodeData = valueString.getStringBytes();
-                    PendingPeer pendingPeer = PendingPeer.parseFromDht(nodeData, infoHashBytes);
-//                    log.debug("[DHT]寻找到peer: {}", pendingPeer);
-                    //保存到dhtManager
-                    dhtManager.addPendingPeer(pendingPeer);
-                } else {
-                    log.error("[DHT]values类型错误: {}", value);
-                }
-
-
-            }
-        } else {
-            log.error("[DHT]values类型错误: {}", values);
-        }
-
-
-    }
 
     /**
      * 处理find_nodes6的响应
@@ -275,6 +238,7 @@ public class DhtMessageHandler extends SimpleChannelInboundHandler<DhtReceivedMe
             log.error("[DHT]发送响应失败: {}", e.getMessage());
         }
     }
+
     private Map<String, Object> createErrorResponse(String tid, int i, String methodUnknown) {
         //TODO
         return null;

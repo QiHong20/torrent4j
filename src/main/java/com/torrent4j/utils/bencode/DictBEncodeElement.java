@@ -88,6 +88,19 @@ public class DictBEncodeElement extends BEncodeElement {
         }
     }
 
+    public DictBEncodeElement getDict(String key) {
+        StringBEncodeElement stringBEncodeElement = keyMap.get(key);
+        BEncodeElement bEncodeElement = map.get(stringBEncodeElement);
+        if (bEncodeElement == null) {
+            return null;
+        }
+        if (bEncodeElement instanceof DictBEncodeElement dictBEncodeElement) {
+            return dictBEncodeElement;
+        } else {
+            throw new RuntimeException("不是Dict");
+        }
+    }
+
     public boolean containsKey(String key) {
         return keyMap.containsKey(key);
     }

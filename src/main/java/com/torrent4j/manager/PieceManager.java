@@ -474,9 +474,7 @@ public class PieceManager {
             }
             piece.storeBlock(blockIndex, data);
             this.onResponsePeerBlock(peer, pieceIndex, blockIndex);
-            if (!this.checkInvalidPeer().isEmpty()) {
-                log.error("异常情况");
-            }
+
 
             if (piece.isDownloadDone()) {
                 this.onPieceCompleted(pieceIndex);
@@ -487,24 +485,7 @@ public class PieceManager {
 
     }
 
-    /**
-     * 检测是否有正在请求的block的peer已经断线了，（用于检测逃逸的block
-     */
-    private List<String> checkInvalidPeer() {
-        List<String> blockIndexArr = new ArrayList<>();
-        for (Piece piece : pieces.values()) {
-            if (piece.isComplete()) {
-                continue;
-            }
-            for (Map.Entry<Integer, String> integerStringEntry : piece.getBlockRequestedMap().entrySet()) {
 
-                if (!task.getPeer(integerStringEntry.getValue()).isConnecting()) {
-                    blockIndexArr.add(piece.getIndex() + ":" + integerStringEntry.getKey());
-                }
-            }
-        }
-        return blockIndexArr;
-    }
 
     public boolean isHaveAll() {
         return havePieces.cardinality() == getMetadataInfo().getPieceCount();

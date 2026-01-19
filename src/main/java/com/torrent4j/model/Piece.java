@@ -85,9 +85,11 @@ public class Piece {
 
     /**
      * block 已经请求的map
+     * key: blockIndex
+     * value: 请求时间
      */
     @Getter
-    private final Map<Integer, String> blockRequestedMap = new ConcurrentHashMap<>();
+    private final Map<Integer, Long> blockRequestedMap = new ConcurrentHashMap<>();
 
     /**
      * 是否属于该文件
@@ -149,6 +151,7 @@ public class Piece {
     public synchronized boolean isStore() {
         return this.isStore.get();
     }
+
     /**
      * 获取一个下载的块索引
      *
@@ -174,11 +177,21 @@ public class Piece {
     }
 
     public void setBlockRequesting(Integer blockIndex, Peer peer) {
-        blockRequestedMap.put(blockIndex, peer.getIpPort());
+        blockRequestedMap.put(blockIndex, System.currentTimeMillis());
     }
 
     public boolean isBlockRequesting(Integer blockIndex) {
-        return blockRequestedMap.containsKey(blockIndex);
+        boolean b = blockRequestedMap.containsKey(blockIndex);
+        if (!b) {
+            return false;
+        } else {
+            long requestTime = blockRequestedMap.get(blockIndex);
+            // 检查是否超过15秒未响应
+            if (System.currentTimeMillis() - requestTime > 15000) {
+                return false;
+            }
+            return true;
+        }
     }
 
     public void setBlockNotRequest(Integer blockIndex) {
@@ -212,8 +225,8 @@ public class Piece {
     /**
      * 存储块数据
      *
-     * @param blockIndex    blockIndex
-     * @param blockData 块数据
+     * @param blockIndex blockIndex
+     * @param blockData  块数据
      */
     public synchronized void storeBlock(int blockIndex, byte[] blockData) {
         if (isComplete()) {
