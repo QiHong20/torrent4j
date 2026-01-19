@@ -5,7 +5,7 @@ import lombok.Getter;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * TODO 宣告管理器
+ *  宣告管理器
  */
 public class DhtAnnounceManager {
 

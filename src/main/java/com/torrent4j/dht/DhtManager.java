@@ -283,7 +283,9 @@ public class DhtManager {
 
     public void announcePeer(InetSocketAddress sender, byte[] infoHash, int port, byte[] token) {
         try {
-            byte[] msg = DhtMessageEncoder.buildAnnouncePeerQuery(this.getNodeId(), infoHash, token);
+            byte[] transactionId = DhtMessageEncoder.getTransactionId();
+            byte[] msg = DhtMessageEncoder.buildAnnouncePeerQuery(transactionId, this.getNodeId(), infoHash, token);
+            cache.put(ByteUtils.bytes2HexString(transactionId), msg);
             ByteBuf byteBuf = Unpooled.wrappedBuffer(msg);
             taskManager.getUdpServer().getChannel().writeAndFlush(new DatagramPacket(byteBuf, sender));
         } catch (Exception e) {
@@ -522,14 +524,11 @@ public class DhtManager {
         DictBEncodeElement a = BEncodeParser.getDict(decode, "a");
         //请求的info_hash
         byte[] infoHashBytes = BEncodeParser.getBytes(a, "info_hash");
-        //没有nodes和nodes6 说明该节点足够近，进行宣告
-        if (!response.containsKey("nodes") && !response.containsKey("nodes6")) {
             // 宣告
-            //TODO 获取dht宣告列表。检测宣告间隔，是否可以进行宣告
+        // 获取dht宣告列表。检测宣告间隔，是否可以进行宣告
             if (this.canAnnounce(infoHashBytes, sender.getAddress().getHostAddress(), sender.getPort())) {
                 this.announcePeer(sender, infoHashBytes, taskManager.getPort(), token);
             }
-        }
 
 
         if (values instanceof ArrayBEncodeElement valuesList) {
@@ -565,8 +564,6 @@ public class DhtManager {
 
     /**
      * DHT 宣告成功
-     *
-     * @param bytes
      */
     public void onAnnouncePeerResponse(byte[] bytes, String ip, int port) {
         dhtAnnounceManager.onAnnouncePeerResponse(bytes, ip, port);

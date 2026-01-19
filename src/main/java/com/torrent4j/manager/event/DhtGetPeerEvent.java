@@ -1,5 +1,6 @@
 package com.torrent4j.manager.event;
 
+import com.torrent4j.utils.ByteUtils;
 import lombok.Getter;
 
 public class DhtGetPeerEvent extends Event {
@@ -19,6 +20,15 @@ public class DhtGetPeerEvent extends Event {
 
     @Override
     public TorrentEventType getEventType() {
-        return TorrentEventType.DHT_FIND_NODE;
+        return TorrentEventType.DHT_GET_PEERS;
+    }
+
+    @Override
+    public String toString() {
+        return "DhtGetPeerEvent{" +
+                "infoHash=" + ByteUtils.bytes2HexString(infoHash) +
+                ", ip='" + ip + '\'' +
+                ", port=" + port +
+                '}';
     }
 }

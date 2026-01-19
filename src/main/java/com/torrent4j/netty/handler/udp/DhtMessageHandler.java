@@ -4,6 +4,7 @@ import com.torrent4j.dht.DhtManager;
 import com.torrent4j.dht.model.DhtNode;
 import com.torrent4j.kad.NodeId;
 import com.torrent4j.manager.TaskManager;
+import com.torrent4j.manager.event.DhtAnnounceEvent;
 import com.torrent4j.server.message.DhtReceivedMessage;
 import com.torrent4j.utils.BEncodeParser;
 import com.torrent4j.utils.ByteUtils;
@@ -129,7 +130,11 @@ public class DhtMessageHandler extends SimpleChannelInboundHandler<DhtReceivedMe
                         String queryType = BEncodeParser.getString(decodeDict, "q", StandardCharsets.US_ASCII);
                         if ("announce_peer".equals(queryType)) {
                             //收到announce_peer
-                            dhtManager.onAnnouncePeerResponse(decodeDict.getDict("a").getBytes("info_hash"), sender.getAddress().getHostAddress(), sender.getPort());
+                            byte[] infoHash = decodeDict.getDict("a").getBytes("info_hash");
+                            String hostAddress = sender.getAddress().getHostAddress();
+                            int port = sender.getPort();
+                            taskManager.emitEvent(new DhtAnnounceEvent(infoHash, hostAddress, port));
+                            dhtManager.onAnnouncePeerResponse(infoHash, hostAddress, port);
                         } else {
                             this.onPingResponse(response, sender);
                         }

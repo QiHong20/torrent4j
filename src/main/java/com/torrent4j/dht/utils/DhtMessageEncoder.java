@@ -39,7 +39,7 @@ public class DhtMessageEncoder {
                 "y", "q",
                 "q", "get_peers",
                 "a", Map.of(
-                        "id",queryingNode,      // 获取者节点ID
+                        "id", queryingNode,      // 获取者节点ID
                         "info_hash", targetNode.getId() // 获取的资源ID
                 )
         ));
@@ -65,28 +65,24 @@ public class DhtMessageEncoder {
      * 构建announce_peer查询消息
      */
     public static byte[] buildAnnouncePeerQuery(
-                                                byte[] nodeId,
-                                                byte[] infoHash,
+            byte[] transactionId,
+            byte[] nodeId,
+            byte[] infoHash,
 //                                                int port,
-                                                byte[] token) {
+            byte[] token) {
+
         return BEncodeParser.encode(Map.of(
-                "id", nodeId,       // 宣布者节点ID
-                "info_hash", infoHash, // 资源infohash
-//                "port", port,       // 监听端口
-                "implied_port", 1,      // 之前获得的token
-                "token", token      // 之前获得的token
-        ));
-//        return BEncodeParser.encode(Map.of(
-//                "t", transactionId,
-//                "y", "q",
-//                "q", "announce_peer",
-//                "a", Map.of(
-//                        "id", nodeId,       // 宣布者节点ID
-//                        "info_hash", infoHash, // 资源infohash
+                "t", transactionId,
+                "y", "q",
+                "q", "announce_peer",
+                "a", Map.of(
+                        "id", nodeId,       // 宣布者节点ID
+                        "info_hash", infoHash, // 资源infohash
 //                        "port", port,       // 监听端口
-//                        "token", token      // 之前获得的token
-//                )
-//        ));
+                        "implied_port", 1,       // 监听端口
+                        "token", token      // 之前获得的token
+                )
+        ));
     }
     // ==================== 2. 响应消息构建 ====================
 
@@ -161,9 +157,6 @@ public class DhtMessageEncoder {
                 )
         );
     }
-
-
-
 
 
     // ==================== 3. 错误消息构建 ====================
