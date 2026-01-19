@@ -561,7 +561,7 @@ public class PieceManager {
         if (peer.getPeerSessionInfo().getIsChoked() && !peer.haveFastAllow()) {
             return bufList;
         }
-        if (peer.getRestPieceBlockRequestCount() <= 0) {
+        if (!peer.canRequestMorePieceBlock()) {
             return bufList;
         }
 
@@ -588,7 +588,7 @@ public class PieceManager {
         int index = 0;
         while (true) {
             //当前节点剩余可下载的block
-            if (peer.getRestPieceBlockRequestCount() <= 0) {
+            if (!peer.canRequestMorePieceBlock()) {
                 break;
             }
 
@@ -614,7 +614,7 @@ public class PieceManager {
             //获取分片的下一个块
             while (true) {
                 //该节点没有同时下载的并发数量了
-                if (peer.getRestPieceBlockRequestCount() <= 0) {
+                if (!peer.canRequestMorePieceBlock()) {
                     break;
                 }
                 //获取分片的下一个块

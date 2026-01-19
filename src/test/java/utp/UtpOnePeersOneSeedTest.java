@@ -109,8 +109,8 @@ public class UtpOnePeersOneSeedTest {
         }).start();
         //
 
-//        peerTorrent1.addAndConnectPeer("127.0.0.1", port1);
-        peerTorrent1.addAndConnectPeer("127.0.0.1", 21010);
+        peerTorrent1.addAndConnectPeer("127.0.0.1", port1);
+//        peerTorrent1.addAndConnectPeer("127.0.0.1", 21010);
 
         // === 等待关键事件 ===
         CountDownLatch handshakeLatch = new CountDownLatch(1); // 期望连上两个 seed

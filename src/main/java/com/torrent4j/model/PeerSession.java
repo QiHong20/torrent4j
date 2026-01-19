@@ -21,6 +21,7 @@ import java.util.List;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.Collectors;
 
@@ -150,6 +151,11 @@ public class PeerSession {
      */
     private final LinkedBlockingQueue<PendingPieceRequest> pendingRequestQueue = new LinkedBlockingQueue<>(100);
 
+    /**
+     * 正在请求的分片数量
+     */
+    @Getter
+    private final AtomicInteger pendingRequestAmount = new AtomicInteger(0);
     public PeerSession(Peer peer, Channel channel, PeerMessageEncryption peerMessageEncryption, ConnectionRole connectionRole) {
         this.peer = peer;
         this.channel = channel;

@@ -51,7 +51,7 @@ public class UtpMultiPeersOneSeedTest {
     void testMultiPeerDownloadsFromOneUtpSeedsReliably() throws InterruptedException {
         // === 启动两个 Seed (uTP 模式) ===
         int port1 = 30000;
-        int peerAmount = 1;
+        int peerAmount = 5;
         CountDownLatch handshakeLatch = new CountDownLatch(peerAmount); // 期望连上两个 seed
         AtomicInteger connectedPeers = new AtomicInteger(0);
 

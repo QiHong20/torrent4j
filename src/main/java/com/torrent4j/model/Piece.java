@@ -170,8 +170,10 @@ public class Piece {
             if (isBlockRequesting(i)) {
                 continue;
             }
-            setBlockRequesting(i, peer);
-            return i;
+            if (peer.canRequestMorePieceBlockAndIncrementCount()) {
+                setBlockRequesting(i, peer);
+                return i;
+            }
         }
         return null;
     }
