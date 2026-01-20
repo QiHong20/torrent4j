@@ -120,7 +120,11 @@ public class PeerSession {
      */
     public ConcurrentHashMap<String, Long> pieceBlockRequestTimestampMap = new ConcurrentHashMap<>();
 
-
+    /**
+     * 正在请求的分片数量
+     */
+    @Getter
+    private final AtomicInteger pendingRequestAmount = new AtomicInteger(0);
     /**
      * 是否发送过 fast扩展消息
      */
@@ -151,11 +155,7 @@ public class PeerSession {
      */
     private final LinkedBlockingQueue<PendingPieceRequest> pendingRequestQueue = new LinkedBlockingQueue<>(100);
 
-    /**
-     * 正在请求的分片数量
-     */
-    @Getter
-    private final AtomicInteger pendingRequestAmount = new AtomicInteger(0);
+
     public PeerSession(Peer peer, Channel channel, PeerMessageEncryption peerMessageEncryption, ConnectionRole connectionRole) {
         this.peer = peer;
         this.channel = channel;

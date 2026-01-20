@@ -68,7 +68,7 @@ public class DhtMessageEncoder {
             byte[] transactionId,
             byte[] nodeId,
             byte[] infoHash,
-//                                                int port,
+            int port,
             byte[] token) {
 
         return BEncodeParser.encode(Map.of(
@@ -78,7 +78,7 @@ public class DhtMessageEncoder {
                 "a", Map.of(
                         "id", nodeId,       // 宣布者节点ID
                         "info_hash", infoHash, // 资源infohash
-//                        "port", port,       // 监听端口
+                        "port", port,       // 监听端口
                         "implied_port", 1,       // 监听端口
                         "token", token      // 之前获得的token
                 )

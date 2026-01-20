@@ -284,7 +284,7 @@ public class DhtManager {
     public void announcePeer(InetSocketAddress sender, byte[] infoHash, int port, byte[] token) {
         try {
             byte[] transactionId = DhtMessageEncoder.getTransactionId();
-            byte[] msg = DhtMessageEncoder.buildAnnouncePeerQuery(transactionId, this.getNodeId(), infoHash, token);
+            byte[] msg = DhtMessageEncoder.buildAnnouncePeerQuery(transactionId, this.getNodeId(), infoHash, port, token);
             cache.put(ByteUtils.bytes2HexString(transactionId), msg);
             ByteBuf byteBuf = Unpooled.wrappedBuffer(msg);
             taskManager.getUdpServer().getChannel().writeAndFlush(new DatagramPacket(byteBuf, sender));

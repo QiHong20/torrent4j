@@ -309,6 +309,7 @@ public class Peer {
             pieceManager.onPeerBlockRemove(this, pieceIndex, blockIndex);
             iterator.remove();
         }
+        session.getPendingRequestAmount().set(0);
     }
 
 //    /**
@@ -338,7 +339,7 @@ public class Peer {
         if (session == null) {
             return 0;
         }
-        return session.pieceBlockRequestTimestampMap.size();
+        return session.getPendingRequestAmount().get();
     }
 
     public MetadataInfo getMetadataInfo() {
@@ -618,9 +619,9 @@ public class Peer {
 //            return;
 //        }
 
-//        if (getRequestingPieceCount() > 0) {
-//            return;
-//        }
+        if (getRequestingPieceCount() > 1) {
+            return;
+        }
 
         //获取请求 piece的消息
         List<TorrentRequestMessage> requestPieceMessages = this.getPieceManager().getRequestPieceMessages(this);
