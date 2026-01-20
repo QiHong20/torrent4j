@@ -316,6 +316,7 @@ public class PeerHandler {
     public void onAllowFast(int pieceIndex) {
         log.debug("收到peer:{} 允许快速消息:{}", peer.getIpPort(), pieceIndex);
         getSession().onAllowFast(pieceIndex);
+        peer.requestMorePiece();
     }
 
     public void onMetadataRejectMessage(Integer pieceIndex) {
