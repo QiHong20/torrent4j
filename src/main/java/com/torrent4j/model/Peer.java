@@ -260,7 +260,6 @@ public class Peer {
 //        log.debug("{} 设置没有正在下载分片,{}:{},reason:{}", getIpPort(), pieceIndex, blockIndex, reason);
         if (session != null) {
             session.pieceBlockRequestTimestampMap.remove(pieceIndex + ":" + blockIndex);
-            session.getPendingRequestAmount().decrementAndGet();
         }
         pieceManager.onPeerBlockRemove(this, pieceIndex, blockIndex);
 
@@ -309,37 +308,24 @@ public class Peer {
             pieceManager.onPeerBlockRemove(this, pieceIndex, blockIndex);
             iterator.remove();
         }
-        session.getPendingRequestAmount().set(0);
     }
 
-//    /**
-//     * 获取该peer剩余能获取的数量
-//     * //TODO 考虑动态扩容
-//     */
-//    public int getRestPieceBlockRequestCount() {
-//
-//        int size = getTask().getTaskManager().getTaskManagerConfig().getPeerBaseConcurrentBlockRequests() - session.pieceBlockRequestTimestampMap.size();
-//        return Math.max(size, 0);
-//    }
-
-    public boolean canRequestMorePieceBlock() {
-        return session.getPendingRequestAmount().get() < getTask().getTaskManager().getTaskManagerConfig().getPeerBaseConcurrentBlockRequests();
+    /**
+     * 获取该peer剩余能获取的数量
+     * //TODO 考虑动态扩容
+     */
+    public int getRestPieceBlockRequestCount() {
+        int size = getTask().getTaskManager().getTaskManagerConfig().getPeerBaseConcurrentBlockRequests() - session.pieceBlockRequestTimestampMap.size();
+        return Math.max(size, 0);
     }
 
-    public boolean canRequestMorePieceBlockAndIncrementCount() {
-        int expectedValue = session.getPendingRequestAmount().get();
-        if (expectedValue < getTask().getTaskManager().getTaskManagerConfig().getPeerBaseConcurrentBlockRequests()
-                && session.getPendingRequestAmount().compareAndSet(expectedValue, expectedValue + 1)) {
-            return true;
-        }
-        return false;
-    }
+
 
     public int getRequestingPieceCount() {
         if (session == null) {
             return 0;
         }
-        return session.getPendingRequestAmount().get();
+        return session.pieceBlockRequestTimestampMap.size();
     }
 
     public MetadataInfo getMetadataInfo() {

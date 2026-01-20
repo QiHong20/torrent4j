@@ -184,10 +184,8 @@ public class Piece {
             if (isBlockRequesting(i, getRepeatTimeout())) {
                 continue;
             }
-            if (peer.canRequestMorePieceBlockAndIncrementCount()) {
-                setBlockRequesting(i, peer);
-                return i;
-            }
+            setBlockRequesting(i, peer);
+            return i;
         }
         return null;
     }

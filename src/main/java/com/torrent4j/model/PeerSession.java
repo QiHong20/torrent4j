@@ -21,7 +21,6 @@ import java.util.List;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.Collectors;
 
@@ -120,11 +119,7 @@ public class PeerSession {
      */
     public ConcurrentHashMap<String, Long> pieceBlockRequestTimestampMap = new ConcurrentHashMap<>();
 
-    /**
-     * 正在请求的分片数量
-     */
-    @Getter
-    private final AtomicInteger pendingRequestAmount = new AtomicInteger(0);
+
     /**
      * 是否发送过 fast扩展消息
      */
