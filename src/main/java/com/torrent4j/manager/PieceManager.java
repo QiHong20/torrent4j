@@ -161,49 +161,60 @@ public class PieceManager {
         File resumeFile = new File(getSavePath(), task.getInfoHash() + ".resume");
         if (resumeFile.exists()) {
 
-            try (FileInputStream fis = new FileInputStream(resumeFile); BufferedInputStream bis = new BufferedInputStream(fis)) {
-                TorrentResumeData torrentResumeData = TorrentResumeData.fromData(bis);
-                this.havePieces = new BitSet(metadataInfo.getPieceCount());
-                torrentResumeData.getCompletedPieces().forEach(v -> this.havePieces.set(v));
-                this.downloadedPieces = new AtomicInteger(this.havePieces.cardinality());
-
-                this.downloadedLength.set(torrentResumeData.getTotalDownload());
-                this.uploadedLength.set(torrentResumeData.getTotalUpload());
-                long currentStart = 0;
-                //初始化所有piece
-                for (int pieceIndex = 0; pieceIndex < metadataInfo.getPieceCount(); pieceIndex++) {
-                    //实际的piece大小
-                    int pieceActualLength = TorrentUtils.calculatePieceActualLength(pieceIndex, metadataInfo.getPieceLength(), metadataInfo.getTotalLength());
-
-                    long currentEnd = currentStart + pieceActualLength;
-                    Piece piece = getPiece(metadataInfo, currentStart, currentEnd, pieceIndex, pieceActualLength);
-
-                    Map<Integer, byte[]> blockDataMap = torrentResumeData.getDownloadingPieces().get(pieceIndex);
-                    if (blockDataMap != null) {
-                        blockDataMap.forEach(piece::storeBlock);
-                        piece.setIsDownloading();
-                    }
-                    pieces.put(pieceIndex, piece);
-                    currentStart = currentEnd;
-                }
-
-                //校验完成
-                this.verified.set(true);
-                for (PeerInfo activePeer : torrentResumeData.getActivePeers()) {
-                    task.connectToPeer(new PendingPeer(ConnectionRole.CLIENT, PeerSource.LOCAL_CACHE, metadataInfo.getInfoHash(), activePeer.getIp(), activePeer.getPort()));
-                }
-
-                this.task.emitEvent(new TorrentCheckedEvent(this.task));
-                this.task.getTaskPeersManager().batchOperation(Peer::sendInitMessage);
-            } catch (IOException e) {
-                log.error("resume file error", e);
-                throw new RuntimeException(e);
-            }
+            this.verifyFromResumeFile(resumeFile, metadataInfo);
         } else {
-            fileOperationSingleThreadPool.submit(this::checkFile);
+            fileOperationSingleThreadPool.submit(this::verifyFile);
         }
 
 
+    }
+
+    /**
+     * 从resume文件初始化
+     *
+     * @param resumeFile   resume文件
+     * @param metadataInfo metadataInfo
+     */
+    private void verifyFromResumeFile(File resumeFile, MetadataInfo metadataInfo) {
+        try (FileInputStream fis = new FileInputStream(resumeFile); BufferedInputStream bis = new BufferedInputStream(fis)) {
+            TorrentResumeData torrentResumeData = TorrentResumeData.fromData(bis);
+            this.havePieces = new BitSet(metadataInfo.getPieceCount());
+            torrentResumeData.getCompletedPieces().forEach(v -> this.havePieces.set(v));
+            this.downloadedPieces = new AtomicInteger(this.havePieces.cardinality());
+
+            this.downloadedLength.set(torrentResumeData.getTotalDownload());
+            this.uploadedLength.set(torrentResumeData.getTotalUpload());
+            long currentStart = 0;
+            //初始化所有piece
+            for (int pieceIndex = 0; pieceIndex < metadataInfo.getPieceCount(); pieceIndex++) {
+                //实际的piece大小
+                int pieceActualLength = TorrentUtils.calculatePieceActualLength(pieceIndex, metadataInfo.getPieceLength(), metadataInfo.getTotalLength());
+
+                long currentEnd = currentStart + pieceActualLength;
+                Piece piece = this.getPiece(metadataInfo, currentStart, currentEnd, pieceIndex, pieceActualLength);
+
+                Map<Integer, byte[]> blockDataMap = torrentResumeData.getDownloadingPieces().get(pieceIndex);
+                if (blockDataMap != null) {
+                    blockDataMap.forEach(piece::storeBlock);
+                    piece.setIsDownloading();
+                }
+                pieces.put(pieceIndex, piece);
+                currentStart = currentEnd;
+            }
+            this.initFileCompleted(metadataInfo);
+
+            //校验完成
+            this.verified.set(true);
+            for (PeerInfo activePeer : torrentResumeData.getActivePeers()) {
+                task.connectToPeer(new PendingPeer(ConnectionRole.CLIENT, PeerSource.LOCAL_CACHE, metadataInfo.getInfoHash(), activePeer.getIp(), activePeer.getPort()));
+            }
+
+            this.task.emitEvent(new TorrentCheckedEvent(this.task));
+            this.task.getTaskPeersManager().batchOperation(Peer::sendInitMessage);
+        } catch (IOException e) {
+            log.error("resume file error", e);
+            throw new RuntimeException(e);
+        }
     }
 
     private Piece getPiece(MetadataInfo metadataInfo, long currentStart, long currentEnd, int i, int pieceActualLength) {
@@ -240,7 +251,7 @@ public class PieceManager {
         return piece;
     }
 
-    private void checkFile() {
+    private void verifyFile() {
         try {
             MetadataInfo metadataInfo = getTask().getMetadataInfo();
             this.task.emitEvent(new TorrentCheckingEvent(this.task));
@@ -256,8 +267,7 @@ public class PieceManager {
                 int pieceActualLength = TorrentUtils.calculatePieceActualLength(pieceIndex, metadataInfo.getPieceLength(), metadataInfo.getTotalLength());
 
                 long currentEnd = currentStart + pieceActualLength;
-                Piece piece = getPiece(metadataInfo, currentStart, currentEnd, pieceIndex, pieceActualLength);
-
+                Piece piece = this.getPiece(metadataInfo, currentStart, currentEnd, pieceIndex, pieceActualLength);
 
                 pieces.put(pieceIndex, piece);
                 currentStart = currentEnd;
@@ -267,6 +277,9 @@ public class PieceManager {
                     .filter(v -> v.getPriority() != PiecePriority.IGNORE)
                     .filter(Piece::isStore).forEach(piece -> downloadedLength.addAndGet(piece.getLength()));
 
+            //初始化file
+            this.initFileCompleted(metadataInfo);
+
             //校验完成
             this.verified.set(true);
             this.task.emitEvent(new TorrentCheckedEvent(this.task));
@@ -274,6 +287,22 @@ public class PieceManager {
         } catch (Exception e) {
             log.error("文件校验异常", e);
             throw new RuntimeException(e);
+        }
+    }
+
+    private void initFileCompleted(MetadataInfo metadataInfo) {
+        for (TorrentFile file : metadataInfo.getFiles()) {
+            if (file.getPriority() == FilePriority.IGNORE) {
+                continue;
+            }
+            //判断文件是否写入完成，写入完成则关闭文件句柄
+            if (pieces.values().stream().noneMatch(v -> v.isWaitWriteThisFile(file.getIndex()))) {
+                if (!file.isCompleted()) {
+                    task.emitEvent(new TorrentFileCompletedEvent(task, file));
+                }
+                file.completeWrite();
+            }
+
         }
     }
 

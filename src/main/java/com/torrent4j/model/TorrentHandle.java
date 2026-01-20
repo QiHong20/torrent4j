@@ -214,4 +214,11 @@ public class TorrentHandle {
 
 
     }
+
+    public List<Integer> finishedFiles() {
+        return task.getMetadataInfo().getFiles()
+                .stream()
+                .filter(TorrentFile::isCompleted)
+                .map(TorrentFile::getIndex).toList();
+    }
 }
