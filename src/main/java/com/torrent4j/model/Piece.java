@@ -153,6 +153,20 @@ public class Piece {
     }
 
     /**
+     * 重复请求的超时时间
+     *
+     * @return
+     */
+    private int getRepeatTimeout() {
+        switch (priority) {
+            case SEVEN, THREE:
+                return 5000;
+            default:
+                return 15000;
+
+        }
+    }
+    /**
      * 获取一个下载的块索引
      *
      */
@@ -167,7 +181,7 @@ public class Piece {
                 continue;
             }
             //正在请求跳过
-            if (isBlockRequesting(i)) {
+            if (isBlockRequesting(i, getRepeatTimeout())) {
                 continue;
             }
             if (peer.canRequestMorePieceBlockAndIncrementCount()) {
@@ -182,14 +196,14 @@ public class Piece {
         blockRequestedMap.put(blockIndex, System.currentTimeMillis());
     }
 
-    public boolean isBlockRequesting(Integer blockIndex) {
+    public boolean isBlockRequesting(Integer blockIndex, int canRepeatTimeout) {
         boolean b = blockRequestedMap.containsKey(blockIndex);
         if (!b) {
             return false;
         } else {
             long requestTime = blockRequestedMap.get(blockIndex);
-            // 检查是否超过15秒未响应
-            if (System.currentTimeMillis() - requestTime > 15000) {
+            // 检查是否超过n秒未响应
+            if (System.currentTimeMillis() - requestTime > canRepeatTimeout) {
                 return false;
             }
             return true;
@@ -232,11 +246,9 @@ public class Piece {
      */
     public synchronized void storeBlock(int blockIndex, byte[] blockData) {
         if (isComplete()) {
-//            log.error("piece：{}:{} 已经完成，异常重复下载：", this.getIndex(), blockIndex);
             return;
         }
         if (receivedBlocks.get(blockIndex)) {
-            log.error("block：{}:{} 已经接收，异常重复下载：", this.getIndex(), blockIndex);
             return;
         }
         blockDataMap.put(blockIndex, blockData);

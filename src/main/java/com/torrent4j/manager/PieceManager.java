@@ -607,16 +607,6 @@ public class PieceManager {
                 .filter(Piece::isDownloading)
                 .filter(v -> peer.canRequestPiece(v.getIndex()))
                 .toList());
-
-//        //完成率和分片热门程度排序
-//        list.sort((a, b) -> {
-//            double v = b.getCompletedRate() - a.getCompletedRate();
-//            if (v == 0) {
-//                return b.getPeersHaveAmount().get() - a.getPeersHaveAmount().get();
-//            }
-//            return (int) v;
-//        });
-
         int index = 0;
         while (true) {
             //当前节点剩余可下载的block

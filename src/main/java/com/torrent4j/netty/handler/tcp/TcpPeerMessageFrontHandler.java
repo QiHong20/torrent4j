@@ -45,6 +45,12 @@ public class TcpPeerMessageFrontHandler extends ByteToMessageDecoder {
                 peer.closeConnection();
                 return;
             }
+            //防止大数据攻击
+            else if (length < 65536) {
+                log.error("异常情况 peer:{},length>65536", peer != null ? peer.getIpPort() : "");
+                peer.closeConnection();
+                return;
+            }
 
             if (in.readableBytes() < length) {
                 // 数据不完整，重置并等待更多数据
