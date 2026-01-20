@@ -309,7 +309,7 @@ public class PeerMessageEncryption {
         // 1. 校验 Packet 1 长度（96~608 字节）
         int dataLen = data.readableBytes();
         if (dataLen < 96 || dataLen > 96 + MsePeConstants.MAX_PAD_LENGTH) {
-            log.warn("[mse]Invalid Packet 1 length: {}", dataLen);
+            log.debug("[mse] Packet 1 length not in range [96, 608]: {}", dataLen);
             return;
         }
         log.debug("[mse]服务端收到Packet1, length is {}", dataLen);
