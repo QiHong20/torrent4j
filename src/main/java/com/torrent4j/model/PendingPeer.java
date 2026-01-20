@@ -67,8 +67,8 @@ public class PendingPeer {
     /**
      * 初始化加密处理器
      */
-    public void initEncryption() {
-        this.peerMessageEncryption = PeerMessageEncryption.initClient(this.fileNodeId);
+    public void initEncryption(TaskManager taskManager) {
+        this.peerMessageEncryption = new PeerMessageEncryption(taskManager, this.fileNodeId);
     }
 
     public String toString() {
@@ -113,7 +113,7 @@ public class PendingPeer {
         } else {
             this.connectionAttempt = nextConnectionAttempt;
             if (this.connectionAttempt.isEncrypted()) {
-                this.initEncryption();
+                this.initEncryption(taskManager);
             }
         }
         return true;

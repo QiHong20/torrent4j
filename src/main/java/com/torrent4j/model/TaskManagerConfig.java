@@ -64,6 +64,10 @@ public class TaskManagerConfig {
          */
         private boolean enableUtp = false;
         /**
+         * 是否打印mse加密相关日志
+         */
+        private boolean enableMse = false;
+        /**
          * 本地服务发现相关日志
          */
         private boolean enableLsd = false;

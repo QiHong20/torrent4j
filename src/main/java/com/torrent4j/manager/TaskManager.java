@@ -460,7 +460,7 @@ public class TaskManager {
             pendingPeer = new PendingPeer(ConnectionRole.SERVER, PeerSource.INCOME, ip, port);
             this.addPendingPeer(pendingPeer);
             if (getServerEncryptionMode() != ServerEncryptionMode.NOT_ENCRYPTION && !TorrentUtils.isPlainHandshake(ByteUtils.copyByteBuf2Bytes(buf))) {
-                pendingPeer.initEncryption();
+                pendingPeer.initEncryption(this);
             }
         }
         //检查是否有未padding的数据
@@ -703,6 +703,20 @@ public class TaskManager {
             log.error("error is", e);
         }
 
+    }
+
+    public boolean printMseLog() {
+        if (getTaskManagerConfig() == null) {
+            return true;
+        }
+        if (getTaskManagerConfig().getLogConfig() == null) {
+
+            return true;
+        }
+        if (!getTaskManagerConfig().getLogConfig().isEnable()) {
+            return false;
+        }
+        return getTaskManagerConfig().getLogConfig().isEnableMse();
     }
 
     public boolean printUtpLog() {
