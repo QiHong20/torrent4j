@@ -285,8 +285,14 @@ public class Piece {
         return writeenFileIndexSet.contains(index);
     }
 
-    public void writtenThisFile(int index) {
-        writeenFileIndexSet.add(index);
+    public void writtenThisFile(int fileIndex) {
+        writeenFileIndexSet.add(fileIndex);
+    }
+
+    public void writtenAllFile() {
+        for (Integer fileIndex : belongsFileIndexArr) {
+            this.writtenThisFile(fileIndex);
+        }
     }
 
     public boolean writtenDone() {

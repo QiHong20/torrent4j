@@ -3,6 +3,7 @@ package utp;
 import com.torrent4j.enums.ConnectionMode;
 import com.torrent4j.manager.TaskManager;
 import com.torrent4j.manager.event.PeerHandshakeSuccessEvent;
+import com.torrent4j.manager.event.TorrentCheckedEvent;
 import com.torrent4j.manager.event.TorrentCompletedEvent;
 import com.torrent4j.manager.event.TorrentDownloadSpeedEvent;
 import com.torrent4j.model.PeerInfo;
@@ -57,6 +58,11 @@ public class UtpOnePeersOneSeedTest {
         configure(seed);
         seed.download(new File(TORRENT_PATH), new File(DOWNLOAD_DIR_BASE, "seed"));
 
+        seed.addListener(event -> {
+            if (event instanceof TorrentCheckedEvent checkedEvent) {
+                log.info("种子检查完成:{}", checkedEvent.finishedFiles());
+            }
+        });
         new Thread(() -> {
             //定时打印utpConnection发送数据的积压情况
             while (true) {
@@ -75,13 +81,13 @@ public class UtpOnePeersOneSeedTest {
             }
         }).start();
 
-        Thread.sleep(50000000000L);
+        Thread.sleep(1000 * 60);
     }
 
 
     @Test
     void testOnePeerOneSeed() throws InterruptedException {
-
+        seed();
         // === 启动 两个Peer 并连接一个 Seed ===
         peer = new TaskManager(peerPort, false);
         configure(peer);
@@ -110,7 +116,6 @@ public class UtpOnePeersOneSeedTest {
         //
 
         peerTorrent1.addAndConnectPeer("127.0.0.1", port1);
-//        peerTorrent1.addAndConnectPeer("127.0.0.1", 21010);
 
         // === 等待关键事件 ===
         CountDownLatch handshakeLatch = new CountDownLatch(1); // 期望连上两个 seed

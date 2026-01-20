@@ -275,7 +275,12 @@ public class PieceManager {
 
             pieces.values().stream()
                     .filter(v -> v.getPriority() != PiecePriority.IGNORE)
-                    .filter(Piece::isStore).forEach(piece -> downloadedLength.addAndGet(piece.getLength()));
+                    .filter(Piece::isStore)
+                    .forEach(piece -> {
+                        piece.writtenAllFile();
+                        //已下载累计
+                        downloadedLength.addAndGet(piece.getLength());
+                    });
 
             //初始化file
             this.initFileCompleted(metadataInfo);
@@ -513,7 +518,6 @@ public class PieceManager {
 
 
     }
-
 
 
     public boolean isHaveAll() {
