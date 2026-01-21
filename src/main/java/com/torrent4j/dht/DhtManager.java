@@ -33,6 +33,7 @@ import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
 import java.util.concurrent.*;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import static com.torrent4j.dht.contants.DHTConstants.DHT_NODES;
 
@@ -97,6 +98,8 @@ public class DhtManager {
      * 宣告管理器
      */
     private final DhtAnnounceManager dhtAnnounceManager = new DhtAnnounceManager();
+
+    private final AtomicBoolean shutdown = new AtomicBoolean(false);
 
     public DhtManager(TaskManager taskManager) {
 //        this(NodeId.random().id, taskManager);
@@ -385,6 +388,10 @@ public class DhtManager {
                     log.debug("[DHT]发送查询节点ping: {}:{}", ip, port);
                 }
                 this.asyncPing(ip, port);
+            } catch (RejectedExecutionException e) {
+                if (!shutdown.get()) {
+                    log.error("[DHT]startFindNode error is {}", e.getMessage());
+                }
             } catch (Exception e) {
                 log.error("[DHT]startFindNode error is {}", e.getMessage());
             }
@@ -408,6 +415,9 @@ public class DhtManager {
      */
 
     public void asyncPing(String ip, int port) {
+        if (shutdown.get()) {
+            return;
+        }
         sendThreadPool.submit(() -> {
             try {
                 byte[] transactionId = DhtMessageEncoder.getTransactionId();
@@ -573,13 +583,17 @@ public class DhtManager {
     }
 
     public void shutdown() {
-        // 关闭所有线程池
-        sendThreadPool.shutdown();
-        storeThreadPool.shutdown();
-        checkNodeThreadPool.shutdown();
-        // 关闭dht宣告管理器
-        dhtAnnounceManager.shutdown();
-        //清除缓存
-        getCache().invalidateAll();
+        if (shutdown.compareAndSet(false, true)) {
+            running = false;
+            // 关闭所有线程池
+            sendThreadPool.shutdown();
+            storeThreadPool.shutdown();
+            checkNodeThreadPool.shutdown();
+            // 关闭dht宣告管理器
+            dhtAnnounceManager.shutdown();
+            //清除缓存
+            getCache().invalidateAll();
+        }
+
     }
 }
