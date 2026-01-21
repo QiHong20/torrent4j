@@ -576,8 +576,6 @@ public class PieceManager {
      */
     public List<TorrentRequestMessage> getRequestPieceMessages(Peer peer) {
         List<TorrentRequestMessage> bufList = new ArrayList<>();
-
-
         // 判断元数据是否初始化
         if (this.getMetadataInfo() == null) {
             return bufList;

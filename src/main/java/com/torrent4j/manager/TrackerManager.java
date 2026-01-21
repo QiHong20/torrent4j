@@ -312,4 +312,9 @@ public class TrackerManager {
     public TrackerMessageCache getByTransactionId(int transactionId) {
         return cache.getIfPresent(transactionId);
     }
+
+    public void shutdown() {
+        //清除缓存
+        cache.invalidateAll();
+    }
 }

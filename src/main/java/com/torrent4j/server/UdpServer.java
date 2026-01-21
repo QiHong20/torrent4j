@@ -65,7 +65,7 @@ public class UdpServer {
     public void startLsdServer() {
 
         try {
-            Bootstrap bootstrap = new Bootstrap();
+            bootstrap = new Bootstrap();
             bootstrap.group(group)
                     .channel(NioDatagramChannel.class)
                     // 允许重用地址
@@ -185,4 +185,8 @@ public class UdpServer {
         }
     }
 
+    public void shutdown() {
+        // 关闭netty事件循环组
+        group.shutdownGracefully();
+    }
 }

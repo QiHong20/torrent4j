@@ -806,7 +806,13 @@ public class TaskManager {
     }
 
     public void shutdown() {
-        //TODO 关闭
+        // 1. 停止所有任务
+        tasks.values().forEach(Task::stop);
+        // 2. 关闭所有服务
+        dhtManager.shutdown();
+        trackerManager.shutdown();
+        tcpServer.shutdown();
+        udpServer.shutdown();
     }
 
     public Task getTask(byte[] infoHash) {

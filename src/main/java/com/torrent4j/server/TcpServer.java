@@ -5,17 +5,16 @@ import com.torrent4j.netty.handler.tcp.TcpMessageToByteConvertHandler;
 import com.torrent4j.netty.handler.tcp.TcpPeerHandshakeHandler;
 import io.netty.bootstrap.Bootstrap;
 import io.netty.bootstrap.ServerBootstrap;
-import io.netty.channel.*;
+import io.netty.channel.ChannelFuture;
+import io.netty.channel.ChannelInitializer;
+import io.netty.channel.ChannelOption;
+import io.netty.channel.EventLoopGroup;
 import io.netty.channel.nio.NioEventLoopGroup;
 import io.netty.channel.socket.SocketChannel;
 import io.netty.channel.socket.nio.NioServerSocketChannel;
 import io.netty.channel.socket.nio.NioSocketChannel;
 import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
-
-import java.net.InetSocketAddress;
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * 节点连接管理器（总的
@@ -25,7 +24,6 @@ public class TcpServer {
     @Getter
     private final EventLoopGroup bossGroup;
     private final EventLoopGroup workerGroup;
-    private final Map<InetSocketAddress, Channel> peerConnections;
     private final int port;
     private final Bootstrap connectBootstrap = new Bootstrap();
 
@@ -41,7 +39,6 @@ public class TcpServer {
         this.taskManager = taskManager;
         this.bossGroup = new NioEventLoopGroup(1);
         this.workerGroup = new NioEventLoopGroup();
-        this.peerConnections = new ConcurrentHashMap<>();
 
 
     }
@@ -56,7 +53,6 @@ public class TcpServer {
     }
 
     public void stop() {
-        peerConnections.values().forEach(Channel::close);
         bossGroup.shutdownGracefully();
         workerGroup.shutdownGracefully();
     }
@@ -115,5 +111,12 @@ public class TcpServer {
 
     public ChannelFuture connect(String ip, Integer port) {
         return connectBootstrap.connect(ip, port);
+    }
+
+    public void shutdown() {
+        //关闭netty事件循环组
+        bossGroup.shutdownGracefully();
+        workerGroup.shutdownGracefully();
+
     }
 }

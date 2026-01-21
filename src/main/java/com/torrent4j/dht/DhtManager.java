@@ -55,12 +55,15 @@ public class DhtManager {
     /**
      * 发送线程池
      */
-    private final ExecutorService sendThreadPool;
+    private final ExecutorService sendThreadPool = Executors.newFixedThreadPool(4);
 
     /**
-     * 发送线程池
+     * 存储线程池
      */
     private final ExecutorService storeThreadPool = Executors.newSingleThreadExecutor();
+    /**
+     * 检查node线程池
+     */
     private final ExecutorService checkNodeThreadPool = Executors.newSingleThreadExecutor();
 
 
@@ -105,7 +108,7 @@ public class DhtManager {
 
     public DhtManager(byte[] nodeId, TaskManager taskManager) {
         this.taskManager = taskManager;
-        this.sendThreadPool = Executors.newFixedThreadPool(4);
+        ;
         this.localId = new NodeId(nodeId);
         this.routingTable = new RoutingTable<>(localId, 20);
 
@@ -524,11 +527,11 @@ public class DhtManager {
         DictBEncodeElement a = BEncodeParser.getDict(decode, "a");
         //请求的info_hash
         byte[] infoHashBytes = BEncodeParser.getBytes(a, "info_hash");
-            // 宣告
+        // 宣告
         // 获取dht宣告列表。检测宣告间隔，是否可以进行宣告
-            if (this.canAnnounce(infoHashBytes, sender.getAddress().getHostAddress(), sender.getPort())) {
-                this.announcePeer(sender, infoHashBytes, taskManager.getPort(), token);
-            }
+        if (this.canAnnounce(infoHashBytes, sender.getAddress().getHostAddress(), sender.getPort())) {
+            this.announcePeer(sender, infoHashBytes, taskManager.getPort(), token);
+        }
 
 
         if (values instanceof ArrayBEncodeElement valuesList) {
@@ -567,5 +570,16 @@ public class DhtManager {
      */
     public void onAnnouncePeerResponse(byte[] bytes, String ip, int port) {
         dhtAnnounceManager.onAnnouncePeerResponse(bytes, ip, port);
+    }
+
+    public void shutdown() {
+        // 关闭所有线程池
+        sendThreadPool.shutdown();
+        storeThreadPool.shutdown();
+        checkNodeThreadPool.shutdown();
+        // 关闭dht宣告管理器
+        dhtAnnounceManager.shutdown();
+        //清除缓存
+        getCache().invalidateAll();
     }
 }

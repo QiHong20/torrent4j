@@ -228,10 +228,12 @@ public class PeerHandler {
         if (peer.getSession().getMySessionInfo().getIsChoked()) {
             return;
         }
+
         //检测是否需要choke对方
         //如果对方当前session的uploadad > 一个piece
         // 保存到请求队列，等待全局上传调度器调度上传
         getSession().addPendingBlockRequest(pieceIndex, blockOffset, blockLength);
+
     }
 
 

@@ -22,6 +22,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.*;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 
@@ -161,6 +162,8 @@ public class Peer {
      */
     @Getter
     private final BlockingQueue<InteractionLogItem> interactionLog = new LinkedBlockingQueue<>(1000);
+
+    private final AtomicBoolean isRequestingPiece = new AtomicBoolean(false);
 
 
     private Peer(byte[] fileNodeId, PeerSource source, byte[] ipBytes, byte[] portBytes) {
@@ -318,7 +321,6 @@ public class Peer {
         int size = getTask().getTaskManager().getTaskManagerConfig().getPeerBaseConcurrentBlockRequests() - session.pieceBlockRequestTimestampMap.size();
         return Math.max(size, 0);
     }
-
 
 
     public int getRequestingPieceCount() {
@@ -595,23 +597,25 @@ public class Peer {
      *
      * @return 是否push（flush
      */
-    public synchronized void requestMorePiece() {
-        if (!isConnecting() || getTask().isPaused() || getTask().isStopped()) {
+    public void requestMorePiece() {
+
+        if (!isRequestingPiece.compareAndSet(false, true)) {
             return;
         }
 
-
-//        if (getRequestingPieceCount() >= getTask().getTaskManager().getTaskManagerConfig().getPeerBaseConcurrentBlockRequests() / 2) {
-//            return;
-//        }
-
-        if (getRequestingPieceCount() > 1) {
-            return;
+        try {
+            if (!isConnecting() || getTask().isPaused() || getTask().isStopped()) {
+                return;
+            }
+            if (getRequestingPieceCount() > 1) {
+                return;
+            }
+            //获取请求 piece的消息
+            List<TorrentRequestMessage> requestPieceMessages = this.getPieceManager().getRequestPieceMessages(this);
+            requestPieceMessages.forEach(this::write);
+        } finally {
+            isRequestingPiece.set(false);
         }
-
-        //获取请求 piece的消息
-        List<TorrentRequestMessage> requestPieceMessages = this.getPieceManager().getRequestPieceMessages(this);
-        requestPieceMessages.forEach(this::write);
     }
 
     /**
