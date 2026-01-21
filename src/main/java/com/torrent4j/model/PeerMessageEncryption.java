@@ -438,7 +438,7 @@ public class PeerMessageEncryption {
 
         List<byte[]> list = infoHashList.stream().filter(v -> Arrays.equals(expectedReq2Hash, MsePeConstants.sha1(MsePeConstants.REQ2, v))).toList();
         if (list.isEmpty()) {
-            log.debug("未找到匹配的Infohash");
+            log.debug("未找到匹配的Infohash:{}", ByteUtils.bytes2HexString(expectedReq2Hash));
 //            log.error("[mse]SKEY (infoHash) verify failed");
             return null;
         }
