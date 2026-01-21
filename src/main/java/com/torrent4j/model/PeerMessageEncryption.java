@@ -411,7 +411,9 @@ public class PeerMessageEncryption {
     public byte[] onPacket3(Channel channel, ByteBuf data, List<byte[]> infoHashList, PendingPeer pendingPeer, byte[] peerId) {
         // 1. 提取验证段（前 40 字节）
         if (data.readableBytes() < 40) {
-            log.error("[mse]Packet 3 too short (missing verify segment)");
+            if (taskManager.printMseLog()) {
+                log.debug("[mse]Packet 3 too short (missing verify segment)");
+            }
             return null;
         }
         byte[] req1Hash = new byte[20];
@@ -419,8 +421,10 @@ public class PeerMessageEncryption {
         byte[] req2XorReq3 = new byte[20];
         data.readBytes(req2XorReq3);
 
-        log.info("[mse]收到req1Hash (HASH(\"req1\" + S)):{}", ByteUtils.bytes2HexString(req1Hash));
-        log.info("[mse]收到req2Hash XOR req3Hash:{}", ByteUtils.bytes2HexString(req2XorReq3));
+        if (taskManager.printMseLog()) {
+            log.debug("[mse]收到req1Hash (HASH(\"req1\" + S)):{}", ByteUtils.bytes2HexString(req1Hash));
+            log.debug("[mse]收到req2Hash XOR req3Hash:{}", ByteUtils.bytes2HexString(req2XorReq3));
+        }
         // 2. 验证 req1 哈希（HASH("req1" + S)）
         byte[] expectedReq1Hash = MsePeConstants.sha1(MsePeConstants.REQ1, SBytes);
         if (!java.util.Arrays.equals(req1Hash, expectedReq1Hash)) {
@@ -434,7 +438,8 @@ public class PeerMessageEncryption {
 
         List<byte[]> list = infoHashList.stream().filter(v -> Arrays.equals(expectedReq2Hash, MsePeConstants.sha1(MsePeConstants.REQ2, v))).toList();
         if (list.isEmpty()) {
-            log.error("[mse]SKEY (infoHash) verify failed");
+            log.debug("未找到匹配的Infohash");
+//            log.error("[mse]SKEY (infoHash) verify failed");
             return null;
         }
         pendingPeer.setFileNodeId(list.get(0));

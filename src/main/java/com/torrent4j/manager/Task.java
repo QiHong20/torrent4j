@@ -322,6 +322,11 @@ public class Task {
         pieceManager.saveResumeDataNow();
         this.state = TaskState.STOP;
         taskPeersManager.stop();
+        if (metadataInfo != null) {
+            for (TorrentFile file : metadataInfo.getFiles()) {
+                file.releaseRaf();
+            }
+        }
         this.emitEvent(new TorrentStoppedEvent(this));
     }
 

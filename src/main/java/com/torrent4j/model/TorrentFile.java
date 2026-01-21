@@ -165,6 +165,11 @@ public class TorrentFile {
     }
 
     public void completeWrite() {
+        this.releaseRaf();
+        isCompleted = true;
+    }
+
+    public void releaseRaf() {
         if (raf != null) {
             try {
                 raf.close();
@@ -173,6 +178,5 @@ public class TorrentFile {
                 log.error("close file error", e);
             }
         }
-        isCompleted = true;
     }
 }

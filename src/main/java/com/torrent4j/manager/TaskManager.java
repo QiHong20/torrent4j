@@ -413,7 +413,12 @@ public class TaskManager {
         return MetadataInfo.getMetadataInfo(file);
     }
 
-    private boolean existTorrentCache(String infoHash) {
+    public boolean existTorrentCache(String infoHash) {
+        if (infoHash.contains("magnet")) {
+            infoHash = TorrentUtils.getMagnetInfoHash(infoHash);
+        }
+
+
         if (getTaskManagerConfig().getTorrentCache() == null) {
             return false;
         }
@@ -591,9 +596,9 @@ public class TaskManager {
         //查找 task
         Task task = getRunningTask(ByteUtils.bytes2HexString(decode.getInfoHashBytes()));
         if (task == null) {
-            log.error("未找到任务");
+            log.debug("未找到任务");
             NettyUtils.closeChannel(channel);
-            throw new RuntimeException("未找到任务");
+            return null;
         }
         PendingPeer pendingPeer = getPendingPeer(ip, port);
         if (pendingPeer != null) {
