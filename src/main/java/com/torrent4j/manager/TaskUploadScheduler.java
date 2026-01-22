@@ -90,7 +90,7 @@ public class TaskUploadScheduler {
 
             while (true) {
                 if (!isTryAcquire()) {
-                    log.debug("上传限速器未获取到许可");
+//                    log.debug("上传限速器未获取到许可");
                     break;
                 }
 
@@ -105,8 +105,7 @@ public class TaskUploadScheduler {
                     Peer peer = activeUnChokedPeers.get(i);
                     if (!isFirst) {
                         if (!isTryAcquire()) {
-                            log.debug("上传限速器未获取到许可");
-
+//                            log.debug("上传限速器未获取到许可");
                             return;
                         }
                     }
