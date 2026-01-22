@@ -1,7 +1,9 @@
 package com.torrent4j.utils;
 
+import com.torrent4j.model.FileVerifyResult;
 import com.torrent4j.model.MetadataInfo;
 import com.torrent4j.model.TorrentFile;
+import com.torrent4j.model.VerifyUnit;
 import lombok.Data;
 import lombok.extern.slf4j.Slf4j;
 
@@ -277,39 +279,12 @@ public class TorrentUtils {
         return objects;
     }
 
-
-    @Data
-    public static class FileVerifyResult {
-        /**
-         * 已有的分片
-         */
-        private BitSet havePieces;
-        /**
-         * 请求的分片
-         */
-        private BitSet requestedPieces;
-
-
+    @FunctionalInterface
+    public interface VerifyNotifier {
+        void notifyVerifyResult(double progress);
     }
 
-    @Data
-    public static class VerifyUnit {
-        private byte[] data;
-        /**
-         * -1则表示没有了
-         */
-        private Integer pieceIndex;
-
-        public VerifyUnit(byte[] data, Integer pieceIndex) {
-            this.data = data;
-            this.pieceIndex = pieceIndex;
-        }
-
-        public VerifyUnit() {
-        }
-    }
-
-    public static FileVerifyResult verifyFile(File savePath, MetadataInfo metadataInfo) {
+    public static FileVerifyResult verifyFile(File savePath, MetadataInfo metadataInfo, VerifyNotifier verifyNotifier) {
         try {
             int pieceLength = metadataInfo.getPieceLength();
             int threadSize = pieceLength / 1024 / 20;
@@ -331,12 +306,11 @@ public class TorrentUtils {
                     //单一生产者
                     executorService.submit(() -> {
                         produceVerUnit(savePath, metadataInfo, pieceLength, waitVerifyPiece, countDownLatch);
-
                     });
                 } else {
                     //多消费者
                     executorService.submit(() -> {
-                        verifyUnit(metadataInfo, waitVerifyPiece, countDownLatch, haveDataPiece);
+                        verifyUnit(metadataInfo, waitVerifyPiece, countDownLatch, haveDataPiece, verifyNotifier);
                     });
 
                 }
@@ -367,7 +341,11 @@ public class TorrentUtils {
 
     }
 
-    private static void verifyUnit(MetadataInfo metadataInfo, LinkedBlockingQueue<VerifyUnit> waitVerifyPiece, CountDownLatch countDownLatch, LinkedBlockingQueue<Integer> haveDataPiece) {
+    private static void verifyUnit(MetadataInfo metadataInfo,
+                                   LinkedBlockingQueue<VerifyUnit> waitVerifyPiece,
+                                   CountDownLatch countDownLatch,
+                                   LinkedBlockingQueue<Integer> haveDataPiece,
+                                   VerifyNotifier verifyNotifier) {
         try {
 
             while (true) {
@@ -380,12 +358,13 @@ public class TorrentUtils {
                     waitVerifyPiece.put(verifyUnit);
                     break;
                 }
-//                                log.debug("正在校验piece:{}的数据", verifyUnit.getPieceIndex());
 
                 if (Arrays.equals(sha1.digest(verifyUnit.getData()), metadataInfo.getPieceSha1(verifyUnit.getPieceIndex()))) {
                     haveDataPiece.put(verifyUnit.getPieceIndex());
-                } else {
-//                    log.warn("piece:{}校验失败", verifyUnit.getPieceIndex());
+                }
+                if (verifyNotifier != null) {
+                    //通知校验进度
+                    verifyNotifier.notifyVerifyResult((double) haveDataPiece.size() / metadataInfo.getPieceCount());
                 }
 
             }

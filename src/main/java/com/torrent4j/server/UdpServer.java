@@ -91,7 +91,7 @@ public class UdpServer {
 
             // 绑定端口并启动监听
             channel = bootstrap.bind().sync().channel();
-            log.info("LSD单通道启动成功（发送+监听），绑定端口：" + LsdConstants.LSD_MULTICAST_PORT);
+            log.debug("LSD单通道启动成功（发送+监听），绑定端口：" + LsdConstants.LSD_MULTICAST_PORT);
             // 启动定时广播任务
             scheduler.scheduleAtFixedRate(this::sendLsdMessage, 0, LsdConstants.ANNOUNCE_INTERVAL, TimeUnit.MILLISECONDS);
 
@@ -176,10 +176,10 @@ public class UdpServer {
         try {
             // 4. 绑定端口，启动服务
             ChannelFuture future = bootstrap.bind(port).sync();
-            log.info("Netty DHT UDP 服务启动，监听端口：{}", port);
+            log.debug("Netty DHT UDP 服务启动，监听端口：{}", port);
             this.channel = future.channel();
 //                future.channel().closeFuture().sync(); // 阻塞直到通道关闭
-            log.info("Netty UDP 发送通道初始化完成，绑定端口：{}", future.channel().localAddress());
+            log.debug("Netty UDP 发送通道初始化完成，绑定端口：{}", future.channel().localAddress());
         } catch (Exception e) {
 
         }

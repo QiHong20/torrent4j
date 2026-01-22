@@ -254,8 +254,10 @@ public class PieceManager {
     private void verifyFile() {
         try {
             MetadataInfo metadataInfo = getTask().getMetadataInfo();
-            this.task.emitEvent(new TorrentCheckingEvent(this.task));
-            TorrentUtils.FileVerifyResult fileVerifyResult = TorrentUtils.verifyFile(this.getSavePath(), metadataInfo);
+            this.task.emitEvent(new TorrentCheckingEvent(this.task, 0D));
+            FileVerifyResult fileVerifyResult = TorrentUtils.verifyFile(this.getSavePath(), metadataInfo, (progress) -> {
+                this.task.emitEvent(new TorrentCheckingEvent(this.task, progress));
+            });
             this.havePieces = fileVerifyResult.getHavePieces();
             this.downloadedPieces = new AtomicInteger(this.havePieces.cardinality());
             this.onlyLog(metadataInfo, fileVerifyResult);
@@ -313,7 +315,7 @@ public class PieceManager {
     /**
      * 用于调试
      */
-    private void onlyLog(MetadataInfo metadataInfo, TorrentUtils.FileVerifyResult fileVerifyResult) {
+    private void onlyLog(MetadataInfo metadataInfo, FileVerifyResult fileVerifyResult) {
         if (metadataInfo.getPieceCount() - this.downloadedPieces.intValue() < 10) {
             for (int i = 0; i < metadataInfo.getPieceCount(); i++) {
                 if (!fileVerifyResult.getHavePieces().get(i)) {

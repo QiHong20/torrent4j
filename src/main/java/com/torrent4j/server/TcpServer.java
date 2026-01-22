@@ -81,7 +81,7 @@ public class TcpServer {
         try {
             // 监听端口
             ChannelFuture future = bootstrap.bind(port).sync();
-            log.info("Peer服务器监听端口: {}", port);
+            log.debug("Peer服务器监听端口: {}", port);
         } catch (Exception e) {
             log.error("Peer服务器启动失败", e);
         }

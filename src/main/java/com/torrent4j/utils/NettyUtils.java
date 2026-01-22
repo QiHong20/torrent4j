@@ -75,7 +75,7 @@ public class NettyUtils {
 
                 // 符合条件的网卡加入列表
                 validInterfaces.add(ni);
-                log.info("找到有效网卡：" + ni.getName() + " (" + ni.getDisplayName() + ")");
+                log.debug("找到有效网卡：" + ni.getName() + " (" + ni.getDisplayName() + ")");
             }
         } catch (SocketException e) {
             log.error("枚举网卡失败：" + e.getMessage());
