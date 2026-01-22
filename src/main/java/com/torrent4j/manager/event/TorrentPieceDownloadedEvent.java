@@ -6,7 +6,7 @@ import lombok.Getter;
 /**
  * 分片下载完成事件（分片包含的所有块均下载完成）
  */
-public class PieceDownloadedEvent extends TorrentEvent {
+public class TorrentPieceDownloadedEvent extends TorrentEvent {
 
     @Getter
     private final Integer pieceIndex;  // 分片索引
@@ -17,7 +17,7 @@ public class PieceDownloadedEvent extends TorrentEvent {
     @Getter
     private final Long downloadDurationMs; // 分片下载总耗时（毫秒）
 
-    public PieceDownloadedEvent(Task task, Integer pieceIndex, Integer pieceSize, Integer totalBlocks, Long downloadDurationMs) {
+    public TorrentPieceDownloadedEvent(Task task, Integer pieceIndex, Integer pieceSize, Integer totalBlocks, Long downloadDurationMs) {
         super(task);
         this.pieceIndex = pieceIndex;
         this.pieceSize = pieceSize;

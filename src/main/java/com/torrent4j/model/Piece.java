@@ -127,6 +127,7 @@ public class Piece {
     public void setIsDownloading() {
         isDownloading.set(true);
         this.downloadStartTime.set(System.currentTimeMillis());
+
 //        this.data = new byte[length];
     }
 

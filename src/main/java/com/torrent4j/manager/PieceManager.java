@@ -398,13 +398,13 @@ public class PieceManager {
 
                 if (!piece.verifyHash(getMetadataInfo().getPieceSha1(pieceIndex))) {
                     log.error("分片 {} 校验失败!", pieceIndex);
-                    this.task.emitEvent(new PieceVerifyFailedEvent(task, pieceIndex));
+                    this.task.emitEvent(new TorrentPieceVerifyFailedEvent(task, pieceIndex));
                     piece.reInit();
                     requestedPieces.clear(pieceIndex);
                     return;
                 }
 
-                this.task.emitEvent(new PieceVerifiedEvent(task, pieceIndex));
+                this.task.emitEvent(new TorrentPieceVerifiedEvent(task, pieceIndex));
 
                 //标记该 piece已经没有请求了
                 requestedPieces.clear(pieceIndex);
@@ -513,7 +513,7 @@ public class PieceManager {
 
             if (piece.isDownloadDone()) {
                 this.onPieceCompleted(pieceIndex);
-                this.task.emitEvent(new PieceDownloadedEvent(task, pieceIndex, piece.getLength(), TorrentUtils.getBlockAmount(getMetadataInfo().getPieceLength()), piece.getDownloadDurationTime()));
+                this.task.emitEvent(new TorrentPieceDownloadedEvent(task, pieceIndex, piece.getLength(), TorrentUtils.getBlockAmount(getMetadataInfo().getPieceLength()), piece.getDownloadDurationTime()));
             }
         }
 
@@ -626,6 +626,7 @@ public class PieceManager {
                     break;
                 }
                 piece.setIsDownloading();
+                task.emitEvent(new TorrentPieceDownloadingEvent(task, piece.getIndex()));
             } else {
                 piece = list.get(index++);
             }

@@ -287,7 +287,8 @@ public class TorrentUtils {
     public static FileVerifyResult verifyFile(File savePath, MetadataInfo metadataInfo, VerifyNotifier verifyNotifier) {
         try {
             int pieceLength = metadataInfo.getPieceLength();
-            int threadSize = pieceLength / 1024 / 20;
+//            int threadSize = pieceLength / 1024 / 20;
+            int threadSize = 4;
 //            int threadSize = 1;
 
             long start = System.currentTimeMillis();

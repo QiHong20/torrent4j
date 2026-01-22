@@ -4,22 +4,22 @@ import com.torrent4j.manager.Task;
 import lombok.Getter;
 
 /**
- * 分片校验失败事件（分片整体校验与元数据哈希不匹配）
+ * 分片下载中事件（分片包含的所有块均下载完成）
  */
-public class PieceVerifyFailedEvent extends TorrentEvent {
+public class TorrentPieceDownloadingEvent extends TorrentEvent {
 
     @Getter
     private final Integer pieceIndex;  // 分片索引
 
 
-    public PieceVerifyFailedEvent(Task task, Integer pieceIndex) {
+    public TorrentPieceDownloadingEvent(Task task, Integer pieceIndex) {
         super(task);
         this.pieceIndex = pieceIndex;
     }
 
+
     @Override
     public TorrentEventType getEventType() {
-        return TorrentEventType.PIECE_VERIFY_FAILED;
+        return TorrentEventType.PIECE_DOWNLOADING;
     }
-
 }

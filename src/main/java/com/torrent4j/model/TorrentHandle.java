@@ -96,6 +96,14 @@ public class TorrentHandle {
         return task.getMetadataInfo().getPieceCount();
     }
 
+    public List<Integer> downloadDonePieces() {
+        return task.getPieceManager().getDownloadDonePieces();
+    }
+
+    public List<Integer> downloadingPieces() {
+        return task.getPieceManager().getDownloadingPieces();
+    }
+
     public void start() {
         task.start();
     }
