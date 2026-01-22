@@ -2,10 +2,7 @@ package utp;
 
 import com.torrent4j.enums.ConnectionMode;
 import com.torrent4j.manager.TaskManager;
-import com.torrent4j.manager.event.PeerHandshakeSuccessEvent;
-import com.torrent4j.manager.event.TorrentCheckedEvent;
-import com.torrent4j.manager.event.TorrentCompletedEvent;
-import com.torrent4j.manager.event.TorrentDownloadSpeedEvent;
+import com.torrent4j.manager.event.*;
 import com.torrent4j.model.PeerInfo;
 import com.torrent4j.model.TorrentHandle;
 import com.torrent4j.utp.model.UtpConnection;
@@ -34,7 +31,7 @@ public class UtpOnePeersOneSeedTest {
     private TaskManager peer;
     private File downloadDir;
     // === 启动两个 Seed (uTP 模式) ===
-    private static final int port1 = 30001;
+    private static final int port1 = 30004;
 
     private static final int peerPort = 40002;
 
@@ -54,6 +51,12 @@ public class UtpOnePeersOneSeedTest {
 
     @Test
     public void seed() throws InterruptedException {
+        _seed();
+        Thread.sleep(500000000L);
+    }
+
+    public void _seed() throws InterruptedException {
+
         seed = new TaskManager(port1, false);
         configure(seed);
         seed.download(new File(TORRENT_PATH), new File(DOWNLOAD_DIR_BASE, "seed"));
@@ -61,6 +64,8 @@ public class UtpOnePeersOneSeedTest {
         seed.addListener(event -> {
             if (event instanceof TorrentCheckedEvent checkedEvent) {
                 log.info("种子检查完成:{}", checkedEvent.finishedFiles());
+            } else if (event instanceof TorrentCheckingEvent checkingEvent) {
+                log.info("种子校验进度:{}", checkingEvent.getProgress());
             }
         });
         new Thread(() -> {
@@ -81,13 +86,12 @@ public class UtpOnePeersOneSeedTest {
             }
         }).start();
 
-        Thread.sleep(1000 * 60);
     }
 
 
     @Test
     void testOnePeerOneSeed() throws InterruptedException {
-        seed();
+        _seed();
         // === 启动 两个Peer 并连接一个 Seed ===
         peer = new TaskManager(peerPort, false);
         configure(peer);
@@ -141,7 +145,8 @@ public class UtpOnePeersOneSeedTest {
                 if (now - lastSpeedPrint[0] >= 1000) {
                     lastSpeedPrint[0] = now;
                     if (speedEvent.getSpeed() > 0 && speedEvent.getDownloadPercent() > 0) {
-                        log.info("peer1 Download progress: {}%, speed: {} KB/s",
+                        log.info("peer1 Download progress: {}%, " +
+                                        ": {} KB/s",
                                 speedEvent.getDownloadPercent(), speedEvent.getSpeed() / 1024.0);
 //                    progressLatch.countDown();
                     }
