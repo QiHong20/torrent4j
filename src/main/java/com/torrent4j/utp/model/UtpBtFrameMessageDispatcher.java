@@ -109,8 +109,8 @@ public class UtpBtFrameMessageDispatcher {
                     peer.onMessage(new TorrentReceiveKeepAliveMessage(peer));
                     continue;
                 }
-                if (length > 65536) {
-                    log.error("异常情况 peer:{},length>65536", peer != null ? peer.getIpPort() : "");
+                if (length > 655360) {
+                    log.error("异常情况 peer:{},length>655360", peer != null ? peer.getIpPort() : "");
                     throw new RuntimeException("异常情况");
                 }
                 if (length < 0) {

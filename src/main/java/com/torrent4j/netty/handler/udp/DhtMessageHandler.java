@@ -61,11 +61,11 @@ public class DhtMessageHandler extends SimpleChannelInboundHandler<DhtReceivedMe
                     List<BEncodeElement> e = BEncodeParser.getList(message, "e");
 
                     if (e.get(1) instanceof StringBEncodeElement stringBEncodeElement) {
-                        log.error("[DHT]收到错误: {},address:{}:{},{}", stringBEncodeElement.getString(StandardCharsets.UTF_8), sender.getAddress().getHostAddress(), sender.getPort(), message);
+                        log.debug("[DHT]收到错误: {},address:{}:{},{}", stringBEncodeElement.getString(StandardCharsets.UTF_8), sender.getAddress().getHostAddress(), sender.getPort(), message);
                         byte[] requestData = this.dhtManager.getCache().getIfPresent(ByteUtils.bytes2HexString(BEncodeParser.getBytes(message, "t")));
                         if (requestData != null) {
                             BEncodeElement decode1 = BEncodeParser.decode(requestData);
-                            log.error("[DHT]错误的请求为：{}", decode1);
+                            log.debug("[DHT]错误的请求为：{}", decode1);
                         }
 
                     } else {

@@ -231,7 +231,7 @@ public class PeerSession {
                     log.debug("发送 peer:{}心跳", peer.getIpPort());
                 }
                 PieceManager pieceManager = peer.getPieceManager();
-                if (peer.getTask().getTaskManager().isEnableUtPex()) {
+                if (peer.getTask().getTaskManager().isEnableUtPex() && peer.getMetadataExtendInfo().getUtPex() != null) {
                     if ((System.currentTimeMillis() - lastSendUtPexTime) > 60 * 1000) {
                         //一分钟发送一次 utPex消息
                         lastSendUtPexTime = System.currentTimeMillis();

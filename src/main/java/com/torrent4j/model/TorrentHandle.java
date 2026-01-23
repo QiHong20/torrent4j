@@ -93,7 +93,11 @@ public class TorrentHandle {
     }
 
     public Integer pieceCount() {
-        return task.getMetadataInfo().getPieceCount();
+        if (task.getMetadataInfo() != null) {
+            return task.getMetadataInfo().getPieceCount();
+        } else {
+            return 0;
+        }
     }
 
     public List<Integer> downloadDonePieces() {

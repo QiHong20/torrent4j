@@ -88,7 +88,9 @@ public class PeerHandler {
             log.debug("peer 加密类型={},peer v={} peer metadata_size={},peer reqq={}", e, peer.getMetadataExtendInfo().getV(), peer.getMetadataExtendInfo().getMetadataSize(), peer.getMetadataExtendInfo().getReqq());
             if (dictBEncodeElement.get("m") instanceof DictBEncodeElement mDictBEncodeElement) {
                 peer.getMetadataExtendInfo().setUtMetadata(BEncodeParser.getInt(mDictBEncodeElement, "ut_metadata"));
-                peer.getMetadataExtendInfo().setUtPex(BEncodeParser.getInt(mDictBEncodeElement, "ut_pex"));
+                if (mDictBEncodeElement.containsKey("ut_pex")) {
+                    peer.getMetadataExtendInfo().setUtPex(BEncodeParser.getInt(mDictBEncodeElement, "ut_pex"));
+                }
 //                log.debug("peer utMetadata={},utPex={}", peer.getMetadataExtendInfo().getUtMetadata(), peer.getMetadataExtendInfo().getUtPex());
             }
             peer.metadataHandShakeReceived();
@@ -172,7 +174,7 @@ public class PeerHandler {
         log.debug("收到peer:{} Choke消息,节点阻塞", peer.getIpPort());
         peer.getPeerSessionInfo().setIsChoked(true);
         // 清除当前peer正在请求的
-        peer.clearPieceBlockRequest();
+//        peer.clearPieceBlockRequest();
         peer.emitEvent(new PeerStatusEvent(peer, peer.getTask()));
     }
 

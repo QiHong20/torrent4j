@@ -15,6 +15,7 @@ import com.torrent4j.model.message.send.TorrentPieceMessage;
 import com.torrent4j.model.message.send.TorrentRequestMessage;
 import com.torrent4j.utils.ByteUtils;
 import com.torrent4j.utils.TorrentUtils;
+import com.torrent4j.utils.TorrentVerifyUtils;
 import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
 
@@ -255,7 +256,7 @@ public class PieceManager {
         try {
             MetadataInfo metadataInfo = getTask().getMetadataInfo();
             this.task.emitEvent(new TorrentCheckingEvent(this.task, 0D));
-            FileVerifyResult fileVerifyResult = TorrentUtils.verifyFile(this.getSavePath(), metadataInfo, (progress) -> {
+            FileVerifyResult fileVerifyResult = TorrentVerifyUtils.verifyFile(this.getSavePath(), metadataInfo, (progress) -> {
                 this.task.emitEvent(new TorrentCheckingEvent(this.task, progress));
             });
             this.havePieces = fileVerifyResult.getHavePieces();
