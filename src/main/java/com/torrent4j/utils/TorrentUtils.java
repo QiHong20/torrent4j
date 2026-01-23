@@ -14,6 +14,7 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.*;
 import java.util.concurrent.*;
+import java.util.concurrent.atomic.AtomicInteger;
 
 @Slf4j
 public class TorrentUtils {
@@ -302,6 +303,7 @@ public class TorrentUtils {
 
             ExecutorService executorService = Executors.newFixedThreadPool(threadSize + 1);
 
+            AtomicInteger verifyCount = new AtomicInteger(0);
             for (int i = 0; i < threadSize + 1; i++) {
                 if (i == 0) {
                     //单一生产者
@@ -311,7 +313,7 @@ public class TorrentUtils {
                 } else {
                     //多消费者
                     executorService.submit(() -> {
-                        verifyUnit(metadataInfo, waitVerifyPiece, countDownLatch, haveDataPiece, verifyNotifier);
+                        verifyUnit(metadataInfo, waitVerifyPiece, countDownLatch, haveDataPiece, verifyCount, verifyNotifier);
                     });
 
                 }
@@ -346,6 +348,7 @@ public class TorrentUtils {
                                    LinkedBlockingQueue<VerifyUnit> waitVerifyPiece,
                                    CountDownLatch countDownLatch,
                                    LinkedBlockingQueue<Integer> haveDataPiece,
+                                   AtomicInteger verifyCount,
                                    VerifyNotifier verifyNotifier) {
         try {
 
@@ -365,12 +368,12 @@ public class TorrentUtils {
                 }
                 if (verifyNotifier != null) {
                     //通知校验进度
-                    verifyNotifier.notifyVerifyResult((double) haveDataPiece.size() / metadataInfo.getPieceCount());
+                    verifyNotifier.notifyVerifyResult((double) verifyCount.addAndGet(1) / metadataInfo.getPieceCount());
                 }
 
             }
         } catch (Exception e) {
-            log.error("eeror is ", e);
+            log.error("error is ", e);
         }
     }
 
