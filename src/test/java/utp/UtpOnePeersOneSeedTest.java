@@ -59,8 +59,6 @@ public class UtpOnePeersOneSeedTest {
 
         seed = new TaskManager(port1, false);
         configure(seed);
-        seed.download(new File(TORRENT_PATH), new File(DOWNLOAD_DIR_BASE, "seed"));
-
         seed.addListener(event -> {
             if (event instanceof TorrentCheckedEvent checkedEvent) {
                 log.info("种子检查完成:{}", checkedEvent.finishedFiles());
@@ -68,6 +66,9 @@ public class UtpOnePeersOneSeedTest {
                 log.info("种子校验进度:{}", checkingEvent.getProgress());
             }
         });
+        seed.download(new File(TORRENT_PATH), new File(DOWNLOAD_DIR_BASE, "seed"));
+
+
         new Thread(() -> {
             //定时打印utpConnection发送数据的积压情况
             while (true) {
@@ -78,10 +79,10 @@ public class UtpOnePeersOneSeedTest {
                 }
                 UtpConnection utpConnection = seed.getUdpServer().getUtpConnectionManager().getUtpConnection("127.0.0.1", peerPort);
                 if (utpConnection != null) {
-                    log.info("utpConnection发送数据的队列大小:{}", utpConnection.getCacheSendCount());
-                    log.info("utpConnection发送数据的积压情况:{}", utpConnection.getCacheSendUnSendCount());
-                    log.info("utpConnection接收数据的积压情况:{}", utpConnection.getCacheReceiveCount());
-                    log.info("utpConnection数据处理器的积压情况:{}", utpConnection.getDispatcherConditionBytes());
+//                    log.info("utpConnection发送数据的队列大小:{}", utpConnection.getCacheSendCount());
+//                    log.info("utpConnection发送数据的积压情况:{}", utpConnection.getCacheSendUnSendCount());
+//                    log.info("utpConnection接收数据的积压情况:{}", utpConnection.getCacheReceiveCount());
+//                    log.info("utpConnection数据处理器的积压情况:{}", utpConnection.getDispatcherConditionBytes());
                 }
             }
         }).start();
@@ -172,7 +173,7 @@ public class UtpOnePeersOneSeedTest {
 
     private void configure(TaskManager taskManager) {
         taskManager.setConnectionMode(ConnectionMode.UTP);
-//        taskManager.uploadRateLimit(50 * 1024);
+        taskManager.uploadRateLimit(200 * 1024);
         taskManager.getTaskManagerConfig().setEnableUtPex(false);
         taskManager.getTaskManagerConfig().setEnableLsd(false);
 //        taskManager.getTaskManagerConfig().getLogConfig().setEnableUtp(true);

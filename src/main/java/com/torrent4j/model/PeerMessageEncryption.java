@@ -309,10 +309,14 @@ public class PeerMessageEncryption {
         // 1. 校验 Packet 1 长度（96~608 字节）
         int dataLen = data.readableBytes();
         if (dataLen < 96 || dataLen > 96 + MsePeConstants.MAX_PAD_LENGTH) {
-            log.debug("[mse] Packet 1 length not in range [96, 608]: {}", dataLen);
+            if (taskManager.printMseLog()) {
+                log.debug("[mse] Packet 1 length not in range [96, 608]: {}", dataLen);
+            }
             return;
         }
-        log.debug("[mse]服务端收到Packet1, length is {}", dataLen);
+        if (taskManager.printMseLog()) {
+            log.debug("[mse]服务端收到Packet1, length is {}", dataLen);
+        }
         // 2. 提取 Client 公钥（前 96 字节）
         byte[] clientPublicKey = new byte[96];
         data.readBytes(clientPublicKey);
@@ -323,7 +327,9 @@ public class PeerMessageEncryption {
         this.S = MsePeConstants.calculateSharedSecret(Xa, clientPublicKey);
 //        this.sharedSecretBytes = MsePeConstants.toFixedLengthBytes(S, 96);
         this.SBytes = BigIntegers.encodeUnsigned(S, 96);
-        log.debug("[mse]服务端生成共享密钥：{}", ByteUtils.bytes2HexString(SBytes));
+        if (taskManager.printMseLog()) {
+            log.debug("[mse]服务端生成共享密钥：{}", ByteUtils.bytes2HexString(SBytes));
+        }
 
         byte[] padding = new byte[data.readableBytes()];
         data.readBytes(padding);
@@ -349,7 +355,9 @@ public class PeerMessageEncryption {
         }
 
         int dataLen = data.readableBytes();
-        log.debug("[mse]Client 处理 Packet 2 {}( length: {})", pendingPeer.getIpPort(), dataLen);
+        if (taskManager.printMseLog()) {
+            log.debug("[mse]Client 处理 Packet 2 {}( length: {})", pendingPeer.getIpPort(), dataLen);
+        }
         if (dataLen > 96 + MsePeConstants.MAX_PAD_LENGTH) {
             log.error("[mse]错误的packet2 长度，超过了最大值{}", 96 + MsePeConstants.MAX_PAD_LENGTH);
             //消耗所有的 data防止死循环
@@ -395,7 +403,9 @@ public class PeerMessageEncryption {
 
             // 9. 发送 Packet 3（触发加密器初始化 + 加密协商）
             this.sendClientPacket3(channel, pendingPeer, peerId);
-            log.debug("[mse]Client on Packet 2 发送 Packet 3 {} ", pendingPeer.getIpPort());
+            if (taskManager.printMseLog()) {
+                log.debug("[mse]Client on Packet 2 发送 Packet 3 {} ", pendingPeer.getIpPort());
+            }
 
         } catch (Exception e) {
             log.error("[mse]Failed to process Packet 2", e);

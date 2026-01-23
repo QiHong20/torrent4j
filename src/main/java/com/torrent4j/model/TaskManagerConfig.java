@@ -14,9 +14,13 @@ public class TaskManagerConfig {
     @Setter
     private File dhtRouteTableCache;
 
+    /**
+     * 任务缓存目录<br>
+     * 缓存任务torrent文件，缓存任务resume文件
+     */
     @Getter
     @Setter
-    private File torrentCache;
+    private File taskCachePath;
     /**
      * Peer同时并发请求Block的基础数量（动态调整的基准值）
      */
@@ -79,6 +83,11 @@ public class TaskManagerConfig {
          * 是否打印tracker相关日志
          */
         private boolean enableTracker = false;
+        /**
+         * 是否打印peer交互记录日志
+         */
+        private boolean enablePeerMessage = false;
+
 //        /**
 //         * 是否打印mse加密相关日志
 //         */
@@ -89,7 +98,7 @@ public class TaskManagerConfig {
     public static TaskManagerConfig defaultConfig() {
         TaskManagerConfig taskManagerConfig = new TaskManagerConfig();
         taskManagerConfig.setDhtRouteTableCache(new File("dht-route-table.cache"));
-        taskManagerConfig.setTorrentCache(new File("cache"));
+        taskManagerConfig.setTaskCachePath(new File("cache"));
         taskManagerConfig.setLogConfig(new LogConfig());
         return taskManagerConfig;
     }

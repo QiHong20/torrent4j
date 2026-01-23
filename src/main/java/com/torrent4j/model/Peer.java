@@ -413,12 +413,12 @@ public class Peer {
         if (!session.isSendFastMessage.get() && isSupportFastExtension()) {
 
             if (pieceManager.isHaveAll()) {
-                log.debug("发送至peer:{},fast扩展消息:have all", getIpPort());
+//                log.debug("发送至peer:{},fast扩展消息:have all", getIpPort());
 //                write(PeerMessageEncode.createHaveAllMessage());
                 write(new TorrentHaveAllMessage(this));
             }
             if (pieceManager.isHaveNone()) {
-                log.debug("发送至peer:{},fast扩展消息:have none", getIpPort());
+//                log.debug("发送至peer:{},fast扩展消息:have none", getIpPort());
 //                write(PeerMessageEncode.createHaveNoneMessage());
                 write(new TorrentHaveNoneMessage(this));
             }
@@ -778,6 +778,9 @@ public class Peer {
 
     public void onMessage(TorrentReceiveMessage torrentReceiveMessage) {
         try {
+            if (getTask().getTaskManager().printPeerMessageLog()) {
+                log.debug("收到peer:{} 消息:{}", torrentReceiveMessage.getPeer().getIpPort(), torrentReceiveMessage.getChineseDesc());
+            }
             PeerMessageTypeEnum messageTypeEnum = torrentReceiveMessage.getType();
             peerHandler.updateActiveTime();
             if (getTask().getTaskManager().getTaskManagerConfig().isEnableSavePeerInteractionLog()) {
@@ -845,7 +848,7 @@ public class Peer {
     private void sendChokeMessage() {
 //        ByteBuf chokeMessage = PeerMessageEncode.createChokeMessage();
         writeAndFlush(new TorrentChokeMessage(this));
-        log.debug("发送choked消息到: {}", this.getIpPort(), this.getPort());
+//        log.debug("发送choked消息到: {}", this.getIpPort(), this.getPort());
     }
 
 
@@ -853,7 +856,10 @@ public class Peer {
 
         // 读取协议长度
         if (peerHandshakeMessageDecode.getProtocolLength() != 19) {
-            log.debug("无效的协议长度: {},,关闭连接", peerHandshakeMessageDecode.getProtocolLength());
+            if (getTask().getTaskManager().printPeerMessageLog()) {
+
+                log.debug("无效的协议长度: {},,关闭连接", peerHandshakeMessageDecode.getProtocolLength());
+            }
             closeConnection();
             return;
         }
@@ -861,13 +867,18 @@ public class Peer {
         // 读取协议字符串
         String protocol = new String(peerHandshakeMessageDecode.getProtocolBytes(), StandardCharsets.US_ASCII);
         if (!"BitTorrent protocol".equals(protocol)) {
-            log.debug("不支持的协议: {},,关闭连接", protocol);
+            if (getTask().getTaskManager().printPeerMessageLog()) {
+                log.debug("不支持的协议: {},,关闭连接", protocol);
+            }
             closeConnection();
             return;
         }
 
+
         // 读取保留字
-        log.debug("对端的保留字节: {}", ByteUtils.bytes2HexString(peerHandshakeMessageDecode.getExtensionBytes()));
+        if (getTask().getTaskManager().printPeerMessageLog()) {
+            log.debug("对端的保留字节: {}", ByteUtils.bytes2HexString(peerHandshakeMessageDecode.getExtensionBytes()));
+        }
         // 读取对方的info hash (20字节)
         if (!Arrays.equals(fileNodeId, peerHandshakeMessageDecode.getInfoHashBytes())) {
             log.error("文件节点ID不匹配");

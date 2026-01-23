@@ -154,7 +154,9 @@ public class UdpMessageDuplexHandler extends ChannelDuplexHandler {
                     }
 
                     ByteBuf message = torrentMessage.toMessage();
-                    log.debug("发送{}，{} 消息", torrentMessage.getPeer().getIpPort(), torrentMessage.getChineseDesc());
+                    if (taskManager.printPeerMessageLog()) {
+                        log.debug("发送{}，{} 消息", torrentMessage.getPeer().getIpPort(), torrentMessage.getChineseDesc());
+                    }
                     utpConnection.write(message);
                 }
 

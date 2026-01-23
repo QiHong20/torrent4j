@@ -163,7 +163,7 @@ public class TorrentVerifyUtils {
                 }
                 if (!isFail) {
                     waitVerifyPiece.put(new VerifyUnit(bos.toByteArray(), pieceIndex));
-                    log.info("push 第{}/{}个校验单元,当前积累：{}个", pieceIndex, metadataInfo.getPieceCount(), waitVerifyPiece.size());
+                    log.debug("push 第{}/{}个校验单元,当前积累：{}个", pieceIndex, metadataInfo.getPieceCount(), waitVerifyPiece.size());
                 }
 
 
@@ -173,7 +173,7 @@ public class TorrentVerifyUtils {
             VerifyUnit verifyUnit = new VerifyUnit();
             verifyUnit.setPieceIndex(-1);
             waitVerifyPiece.put(verifyUnit);
-            log.info("push 第{}/{}个校验单元", verifyUnit.getPieceIndex(), metadataInfo.getPieceCount());
+            log.debug("push 第{}/{}个校验单元", verifyUnit.getPieceIndex(), metadataInfo.getPieceCount());
 
         } catch (Exception e) {
             log.error("error is ", e);

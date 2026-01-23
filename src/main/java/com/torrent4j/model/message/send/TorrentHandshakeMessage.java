@@ -2,7 +2,6 @@ package com.torrent4j.model.message.send;
 
 import com.torrent4j.enums.PeerMessageTypeEnum;
 import com.torrent4j.model.Peer;
-import com.torrent4j.utils.ByteUtils;
 import com.torrent4j.utils.PeerMessageEncode;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
@@ -44,7 +43,6 @@ public class TorrentHandshakeMessage extends TorrentMessage {
         // Peer ID (20字节) (nodeId
 //        buf.writeBytes(peer.getTask().getTaskManager().getDhtManager().getNodeId());
         buf.writeBytes(peerId);
-        log.debug("发送握手消息: {}", ByteUtils.bytes2HexString(ByteUtils.copyByteBuf2Bytes(buf)));
         return this.encrypt(buf);
     }
 

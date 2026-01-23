@@ -5,12 +5,13 @@ import com.torrent4j.enums.PiecePriority;
 import com.torrent4j.enums.TaskState;
 import com.torrent4j.manager.event.*;
 import com.torrent4j.model.*;
+import com.torrent4j.utils.BucketSpeedCalculator;
 import com.torrent4j.utils.ByteUtils;
 import com.torrent4j.utils.NetUtils;
-import com.torrent4j.utils.SlidingWindowSpeedCalculator;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.codec.digest.DigestUtils;
 
 import java.io.File;
 import java.util.Map;
@@ -47,8 +48,8 @@ public class Task {
      */
     private Map<String, TaskTracker> announceTrackers = new ConcurrentHashMap<>();
 
-    private final SlidingWindowSpeedCalculator downloadSpeedCalculator = new SlidingWindowSpeedCalculator(2000, 100);
-    private final SlidingWindowSpeedCalculator uploadSpeedCalculator = new SlidingWindowSpeedCalculator(2000, 100);
+    private final BucketSpeedCalculator downloadSpeedCalculator = new BucketSpeedCalculator(5000, 50);
+    private final BucketSpeedCalculator uploadSpeedCalculator = new BucketSpeedCalculator(5000, 50);
 
     /**
      * 元数据管理器
@@ -162,13 +163,9 @@ public class Task {
     public void emitDownloadData(long dataLength) {
         eventExecutor.submit(() -> {
             downloadSpeedCalculator.addRecord(dataLength);
-
-
-            if (downloadSpeedCalculator.needCalc()) {
-                taskManager.emitEvent(new TorrentDownloadSpeedEvent(this, downloadSpeedCalculator.getCurrentSpeed(), this.pieceManager.getDownloadedLength().get(), this.metadataInfo.getTotalLength()));
-            }
         });
     }
+
 
     public void scheduleNow() {
         taskUploadScheduler.scheduleNow();
@@ -190,11 +187,7 @@ public class Task {
     public void emitUploadData(long dataLength) {
         eventExecutor.submit(() -> {
             uploadSpeedCalculator.addRecord(dataLength);
-            if (uploadSpeedCalculator.needCalc()) {
-                taskManager.emitEvent(new TorrentUploadSpeedEvent(this, uploadSpeedCalculator.getCurrentSpeed(), this.pieceManager.getUploadedLength().get()));
-            }
         });
-
     }
 
     /**
@@ -374,6 +367,11 @@ public class Task {
 
     public void saveResumeData() {
         pieceManager.saveResumeData();
+    }
+
+    public File getResumeFile() {
+        String resumeFileName = infoHash + "_" + DigestUtils.md5Hex(pieceManager.getSavePath().getPath());
+        return new File(taskManager.getTaskManagerConfig().getTaskCachePath(), resumeFileName + ".resume");
     }
 
     /**

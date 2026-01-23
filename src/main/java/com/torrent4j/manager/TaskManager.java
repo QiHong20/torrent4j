@@ -3,9 +3,7 @@ package com.torrent4j.manager;
 import com.torrent4j.dht.DhtManager;
 import com.torrent4j.enums.*;
 import com.torrent4j.exception.MseVCVerifyException;
-import com.torrent4j.manager.event.Event;
-import com.torrent4j.manager.event.TaskManagerListener;
-import com.torrent4j.manager.event.TorrentAddEvent;
+import com.torrent4j.manager.event.*;
 import com.torrent4j.model.*;
 import com.torrent4j.model.message.send.TorrentHandshakeMessage;
 import com.torrent4j.netty.handler.UdpTcpGlobalTrafficShapingHandler;
@@ -31,10 +29,7 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.CopyOnWriteArrayList;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
+import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicLong;
 
 @Slf4j
@@ -122,11 +117,16 @@ public class TaskManager {
             }
     );
 
+    //定时任务线程池 一个线程
+
+    private final ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor(r -> {
+        Thread t = new Thread(r, "speed-Scheduler");
+        t.setDaemon(true);
+        return t;
+    });
 
     public TaskManager(int port) {
-
         this(port, true);
-
     }
 
     public TaskManager(int port, boolean startDhtNetwork) {
@@ -148,6 +148,17 @@ public class TaskManager {
         if (startDhtNetwork) {
             this.startDhtNetwork();
         }
+        scheduler.scheduleAtFixedRate(() -> {
+            for (Task task : tasks.values()) {
+                if (!task.isRunning()) {
+                    continue;
+                }
+                if (task.getMetadataInfo() != null) {
+                    emitEvent(new TorrentDownloadSpeedEvent(task, task.getDownloadSpeed(), task.getPieceManager().getUploadedLength().get(), task.getMetadataInfo().getTotalLength()));
+                    emitEvent(new TorrentUploadSpeedEvent(task, task.getUploadSpeed(), task.getPieceManager().getUploadedLength().get()));
+                }
+            }
+        }, 0, 1000, TimeUnit.MILLISECONDS);
     }
 
 
@@ -403,10 +414,10 @@ public class TaskManager {
     }
 
     private MetadataInfo getTorrentCache(String infoHash) {
-        if (getTaskManagerConfig().getTorrentCache() == null) {
+        if (getTaskManagerConfig().getTaskCachePath() == null) {
             return null;
         }
-        File file = new File(getTaskManagerConfig().getTorrentCache(), infoHash + ".torrent");
+        File file = new File(getTaskManagerConfig().getTaskCachePath(), infoHash + ".torrent");
         if (!file.exists()) {
             return null;
         }
@@ -419,10 +430,10 @@ public class TaskManager {
         }
 
 
-        if (getTaskManagerConfig().getTorrentCache() == null) {
+        if (getTaskManagerConfig().getTaskCachePath() == null) {
             return false;
         }
-        File file = new File(getTaskManagerConfig().getTorrentCache(), infoHash + ".torrent");
+        File file = new File(getTaskManagerConfig().getTaskCachePath(), infoHash + ".torrent");
         return file.exists();
     }
 
@@ -434,7 +445,7 @@ public class TaskManager {
     private void returnHandshakeMessage(Channel channel, Peer peer, byte[] nodeId) {
 //        ByteBuf handshake = PeerMessageEncode.createHandshakeMessage(peer.getFileNodeId(), nodeId);
         channel.writeAndFlush(new PeerMessage(peer, new TorrentHandshakeMessage(peer, nodeId), channel));
-        log.debug("发送握手消息到: {}:{}", peer.getIp(), peer.getPort());
+//        log.debug("发送握手消息到: {}:{}", peer.getIp(), peer.getPort());
     }
 
     /**
@@ -521,7 +532,9 @@ public class TaskManager {
                 }
 
                 case HANDSHAKE_COMPLETED -> {
-                    log.debug("加密链接握手请求：buf length:{}", buf.readableBytes());
+                    if (printMseLog()) {
+                        log.debug("加密链接握手请求：buf length:{}", buf.readableBytes());
+                    }
                     if (buf.readableBytes() < 68) {
                         return null;
                     }
@@ -586,13 +599,18 @@ public class TaskManager {
      *
      */
     public Peer onHandshakeMessage(Channel channel, String ip, int port, ByteBuf buf) {
-        log.debug("收到握手消息: {}", ByteUtils.bytes2HexString(ByteUtils.copyByteBuf2Bytes(buf)));
+        if (printPeerMessageLog()) {
+            log.debug("收到握手消息: {}", ByteUtils.bytes2HexString(ByteUtils.copyByteBuf2Bytes(buf)));
+        }
         PeerHandshakeMessageDecode decode = PeerMessageDecode.decodeHandshakeMessage(buf);
         byte[] infoHashBytes = decode.getInfoHashBytes();
         String fileInfoHash = ByteUtils.bytes2HexString(infoHashBytes);
-        log.debug("对方文件 infoHash : {}", fileInfoHash);
-        log.debug("对方Peer ID: {},String:{}", ByteUtils.bytes2HexString(decode.getPeerIdBytes()), new String(decode.getPeerIdBytes()));
-        log.debug("对方地址: {}:{}", ip, port);
+        if (printPeerMessageLog()) {
+            log.debug("对方文件 infoHash : {}", fileInfoHash);
+            log.debug("对方Peer ID: {},String:{}", ByteUtils.bytes2HexString(decode.getPeerIdBytes()), new String(decode.getPeerIdBytes()));
+            log.debug("对方地址: {}:{}", ip, port);
+        }
+
         //查找 task
         Task task = getRunningTask(ByteUtils.bytes2HexString(decode.getInfoHashBytes()));
         if (task == null) {
@@ -692,7 +710,7 @@ public class TaskManager {
      */
     public void cacheMetadataFile(MetadataInfo metadataInfo) {
 
-        File torrentFile = new File(getTaskManagerConfig().getTorrentCache(), metadataInfo.getInfoHashHex() + ".torrent");
+        File torrentFile = new File(getTaskManagerConfig().getTaskCachePath(), metadataInfo.getInfoHashHex() + ".torrent");
 
         if (!torrentFile.getAbsoluteFile().getParentFile().exists()) {
             torrentFile.getAbsoluteFile().getParentFile().mkdirs();
@@ -710,6 +728,7 @@ public class TaskManager {
 
     }
 
+
     public boolean printMseLog() {
         if (getTaskManagerConfig() == null) {
             return true;
@@ -723,6 +742,21 @@ public class TaskManager {
         }
         return getTaskManagerConfig().getLogConfig().isEnableMse();
     }
+
+    public boolean printPeerMessageLog() {
+        if (getTaskManagerConfig() == null) {
+            return true;
+        }
+        if (getTaskManagerConfig().getLogConfig() == null) {
+
+            return true;
+        }
+        if (!getTaskManagerConfig().getLogConfig().isEnable()) {
+            return false;
+        }
+        return getTaskManagerConfig().getLogConfig().isEnablePeerMessage();
+    }
+
 
     public boolean printUtpLog() {
         if (getTaskManagerConfig() == null) {

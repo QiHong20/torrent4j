@@ -285,11 +285,13 @@ public class PeerSession {
 
         }
         if (havePieces != null) {
-            log.debug("初始化peer：{} 拥有的分片结束  总 Piece 数={}, 拥有 Piece 数={} ，拥有的piece列表:{}", peer.getIpPort(), pieceCount,
-                    havePieces.cardinality(),
-                    TorrentUtils.getHavePieceList(havePieces).stream().map(Object::toString).collect(Collectors.joining(","))
+            if (getPeer().getTask().getTaskManager().printPeerMessageLog()) {
+                log.debug("初始化peer：{} 拥有的分片结束  总 Piece 数={}, 拥有 Piece 数={} ，拥有的piece列表:{}", peer.getIpPort(), pieceCount,
+                        havePieces.cardinality(),
+                        TorrentUtils.getHavePieceList(havePieces).stream().map(Object::toString).collect(Collectors.joining(","))
 
-            );
+                );
+            }
             for (int i = 0; i < this.peer.getMetadataInfo().getPieceCount(); i++) {
                 if (havePieces.get(i)) {
                     this.markPieceAvailable(i);

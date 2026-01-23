@@ -34,7 +34,7 @@ public class PeerHandler {
     protected void onMetadataPieceDataMessage(DictBEncodeElement infoMap, Integer pieceIndex) {
         //数据 data
         long totalSize = BEncodeParser.getLong(infoMap, "total_size");
-        log.info("收到 Metadata piece: piece Index: {},totalSize:{}", pieceIndex, totalSize);
+//        log.info("收到 Metadata piece: piece Index: {},totalSize:{}", pieceIndex, totalSize);
         byte[] pieceBytes = infoMap.getRestBytes();
         //缓存分片数据
         peer.getMetadataPieceManager().onMetadataPieceData(pieceIndex, pieceBytes, peer);
@@ -85,7 +85,9 @@ public class PeerHandler {
             peer.setClientName(peer.getMetadataExtendInfo().getV());
             peer.getMetadataExtendInfo().setMetadataSize(BEncodeParser.getInt(dictBEncodeElement, "metadata_size"));
             peer.getMetadataExtendInfo().setReqq(BEncodeParser.getInt(dictBEncodeElement, "reqq"));
-            log.debug("peer 加密类型={},peer v={} peer metadata_size={},peer reqq={}", e, peer.getMetadataExtendInfo().getV(), peer.getMetadataExtendInfo().getMetadataSize(), peer.getMetadataExtendInfo().getReqq());
+            if (peer.getTask().getTaskManager().printPeerMessageLog()) {
+                log.debug("peer 加密类型={},peer v={} peer metadata_size={},peer reqq={}", e, peer.getMetadataExtendInfo().getV(), peer.getMetadataExtendInfo().getMetadataSize(), peer.getMetadataExtendInfo().getReqq());
+            }
             if (dictBEncodeElement.get("m") instanceof DictBEncodeElement mDictBEncodeElement) {
                 peer.getMetadataExtendInfo().setUtMetadata(BEncodeParser.getInt(mDictBEncodeElement, "ut_metadata"));
                 if (mDictBEncodeElement.containsKey("ut_pex")) {
@@ -171,7 +173,7 @@ public class PeerHandler {
     }
 
     public void onChokeMessage() {
-        log.debug("收到peer:{} Choke消息,节点阻塞", peer.getIpPort());
+//        log.debug("收到peer:{} Choke消息,节点阻塞", peer.getIpPort());
         peer.getPeerSessionInfo().setIsChoked(true);
         // 清除当前peer正在请求的
 //        peer.clearPieceBlockRequest();
@@ -179,7 +181,7 @@ public class PeerHandler {
     }
 
     public void onUnchokeMessage() {
-        log.debug("收到peer:{} Unchoke消息, 节点非阻塞", peer.getIpPort());
+//        log.debug("收到peer:{} Unchoke消息, 节点非阻塞", peer.getIpPort());
 
         peer.getPeerSessionInfo().setIsChoked(false);
         peer.emitEvent(new PeerStatusEvent(peer, peer.getTask()));
@@ -189,28 +191,28 @@ public class PeerHandler {
     }
 
     public void onInterestedMessage() {
-        log.debug("收到peer:{} Interested消息", peer.getIpPort());
+//        log.debug("收到peer:{} Interested消息", peer.getIpPort());
         peer.getPeerSessionInfo().setIsInterested(true);
         peer.emitEvent(new PeerStatusEvent(peer, peer.getTask()));
         peer.sendInitMessage();
     }
 
     public void onNotInterestedMessage() {
-        log.debug("收到peer:{} NotInterested消息", peer.getIpPort());
+//        log.debug("收到peer:{} NotInterested消息", peer.getIpPort());
         peer.getPeerSessionInfo().setIsInterested(false);
         peer.emitEvent(new PeerStatusEvent(peer, peer.getTask()));
     }
 
 
     public void onHave(int pieceIndex) {
-        log.debug("收到peer:{} Have 消息: {}", peer.getIpPort(), pieceIndex);
+//        log.debug("收到peer:{} Have 消息: {}", peer.getIpPort(), pieceIndex);
         getSession().markPieceAvailable(pieceIndex);
         peer.sendInitMessage();
     }
 
 
     public void onBitfield(byte[] bitfieldData) {
-        log.debug("收到peer:{} Bitfield消息", peer.getIpPort());
+//        log.debug("收到peer:{} Bitfield消息", peer.getIpPort());
         getSession().setBitfield(bitfieldData);
         getSession().initHavePieces();
         peer.sendInitMessage();
@@ -223,7 +225,7 @@ public class PeerHandler {
 
 
     public void onRequest(int pieceIndex, int blockOffset, int blockLength) {
-        log.debug("peer:{},请求分片:{},分片块索引:{},分片块长度:{}", peer.getIpPort(), pieceIndex, blockOffset / (16 * 1024), blockLength);
+//        log.debug("peer:{},请求分片:{},分片块索引:{},分片块长度:{}", peer.getIpPort(), pieceIndex, blockOffset / (16 * 1024), blockLength);
         this.peer.getTask().emitEvent(new BlockRequestedByPeerEvent(peer, pieceIndex, blockOffset, blockLength));
         //判断是否请求过这个pieceBlock,请求过则返回reject
         peer.checkChokeInterestStatus();
@@ -260,7 +262,7 @@ public class PeerHandler {
 
 
     public void onCancelMessage(byte[] payload) {
-        log.debug("收到peer:{} cancel消息", peer.getIpPort());
+//        log.debug("收到peer:{} cancel消息", peer.getIpPort());
         ByteBuffer buffer = ByteBuffer.wrap(payload)
                 .order(ByteOrder.BIG_ENDIAN);
         int pieceIndex = buffer.getInt();  // 读取 4 字节 → pieceIndex
@@ -291,17 +293,17 @@ public class PeerHandler {
 
     public void onSuggest(int pieceIndex) {
         //TODO 提高优先级
-        log.debug("收到peer:{} suggest消息，推荐的pieceIndex:{}", peer.getIpPort(), pieceIndex);
+//        log.debug("收到peer:{} suggest消息，推荐的pieceIndex:{}", peer.getIpPort(), pieceIndex);
     }
 
     public void onHaveAllMessage() {
-        log.debug("收到peer:{} Have All消息", peer.getIpPort());
+//        log.debug("收到peer:{} Have All消息", peer.getIpPort());
         peer.getFastExtendedInfo().setHaveAll(true);
         peer.sendInitMessage();
     }
 
     public void onHaveNoneMessage() {
-        log.debug("收到peer:{} Have None消息", peer.getIpPort());
+//        log.debug("收到peer:{} Have None消息", peer.getIpPort());
         peer.getFastExtendedInfo().setHaveNone(true);
         getSession().initHavePieces();
 

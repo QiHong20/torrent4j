@@ -159,9 +159,9 @@ public class PieceManager {
         //检测文件piece是否存在
 
         //查找本地resume文件，有则通过resume文件初始化,没有则检查文件初始化
-        File resumeFile = new File(getSavePath(), task.getInfoHash() + ".resume");
-        if (resumeFile.exists()) {
-
+        File file = new File(getSavePath(), metadataInfo.getName());
+        File resumeFile = task.getResumeFile();
+        if (file.exists() && resumeFile.exists()) {
             this.verifyFromResumeFile(resumeFile, metadataInfo);
         } else {
             fileOperationSingleThreadPool.submit(this::verifyFile);
@@ -288,6 +288,7 @@ public class PieceManager {
             //初始化file
             this.initFileCompleted(metadataInfo);
 
+            this.saveResumeDataNow();
             //校验完成
             this.verified.set(true);
             this.task.emitEvent(new TorrentCheckedEvent(this.task));
@@ -486,8 +487,7 @@ public class PieceManager {
         getTask().getTaskManager().flushPieceOnce();
         if (Objects.equals(havePieces.cardinality(), getMetadataInfo().getPieceCount())) {
             //删除resume文件
-            //TODO 优化resume文件逻辑
-            File resumeDataFile = new File(savePath, task.getInfoHash() + ".resume");
+            File resumeDataFile = task.getResumeFile();
             if (resumeDataFile.exists()) {
                 resumeDataFile.delete();
             }
@@ -503,7 +503,9 @@ public class PieceManager {
         this.task.emitEvent(new TorrentDownloadProgressEvent(task, this.downloadedLength.addAndGet(data.length), getMetadataInfo().getTotalLength()));
 
         synchronized (piece) {
-            log.debug("收到{}的分片数据 {}:{}  大小: {},第{}/{}块,{}%", peer.getIpPort(), pieceIndex, blockIndex, data.length, blockIndex, getMetadataInfo().getPieceLength() / (16 * 1024) - 1, piece.getCompletedRate() * 100);
+            if (task.getTaskManager().printPeerMessageLog()) {
+                log.debug("收到{}的分片数据 {}:{}  大小: {},第{}/{}块,{}%", peer.getIpPort(), pieceIndex, blockIndex, data.length, blockIndex, getMetadataInfo().getPieceLength() / (16 * 1024) - 1, piece.getCompletedRate() * 100);
+            }
             if (piece.isComplete()) {
                 log.error("异常情况,piece：{}:{}已完成", pieceIndex, blockIndex);
                 return;
@@ -749,8 +751,9 @@ public class PieceManager {
         try {
             byte[] bytes = pieceCache.get(pieceIndex);
             byte[] blockData = Arrays.copyOfRange(bytes, blockOffset, blockOffset + blockLength);
-
-            log.debug("发送分片块至peer:{}: pieceIndex: {}, blockIndex: {}, blockLength: {}", peer.getIpPort(), pieceIndex, blockOffset / (16 * 1024), blockLength);
+            if (task.getTaskManager().printPeerMessageLog()) {
+                log.debug("发送分片块至peer:{}: pieceIndex: {}, blockIndex: {}, blockLength: {}", peer.getIpPort(), pieceIndex, blockOffset / (16 * 1024), blockLength);
+            }
             peer.writeAndFlush(new TorrentPieceMessage(peer, pieceIndex, blockOffset, blockData));
             peer.addUploaded(blockData.length);
             this.uploadedLength.addAndGet(blockLength);
@@ -809,10 +812,7 @@ public class PieceManager {
      * 保存断点数据
      */
     public void saveResumeData() {
-
         fileOperationSingleThreadPool.submit(this::saveResumeDataNow);
-
-
     }
 
     public void saveResumeDataNow() {
@@ -843,8 +843,9 @@ public class PieceManager {
         torrentResumeData.setActivePeers(task.getTaskPeersManager().getActivePeers().stream().map(PeerInfo::new).toList());
 
         try {
-            File resumeDataFile = new File(savePath, task.getInfoHash() + ".resume");
+            File resumeDataFile = task.getResumeFile();
             Files.write(resumeDataFile.toPath(), torrentResumeData.toData());
+            getTask().emitEvent(new TorrentSaveResumeDataEvent(task));
         } catch (Exception e) {
             log.error("保存断点数据失败:", e);
         }

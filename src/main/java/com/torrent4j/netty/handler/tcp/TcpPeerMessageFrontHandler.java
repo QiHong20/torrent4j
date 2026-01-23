@@ -63,6 +63,7 @@ public class TcpPeerMessageFrontHandler extends ByteToMessageDecoder {
             in.readBytes(payload);
 
             TorrentReceiveMessage receiveMessage = TorrentReceiveMessage.decodeMessage(peer, payload);
+
             peer.onMessage(receiveMessage);
             length = null;
         }
