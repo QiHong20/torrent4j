@@ -118,7 +118,7 @@ public class DhtNode extends KadNode {
      *
      */
     public boolean canRequest() {
-        return (System.currentTimeMillis() - getLastRequestTime()) >10 * 1000;
+        return (System.currentTimeMillis() - getLastRequestTime()) > 15 * 1000;
     }
 
     public void updateRequestTime() {

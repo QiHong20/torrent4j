@@ -113,12 +113,13 @@ public class DictBEncodeElement extends BEncodeElement {
 
         boolean isFirst = true;
         for (String key : keyMap.keySet()) {
-            stringBuilder.append(key);
-            stringBuilder.append(":");
-            stringBuilder.append(map.get(keyMap.get(key)).toString());
             if (!isFirst) {
                 stringBuilder.append(",");
             }
+            stringBuilder.append(key);
+            stringBuilder.append(":");
+            stringBuilder.append(map.get(keyMap.get(key)).toString());
+
             isFirst = false;
         }
         stringBuilder.append("}");

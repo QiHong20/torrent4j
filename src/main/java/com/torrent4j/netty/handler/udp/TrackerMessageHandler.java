@@ -44,7 +44,7 @@ public class TrackerMessageHandler extends SimpleChannelInboundHandler<TrackerMe
                 // 处理 tracker 消息
                 taskManager.getTrackerManager().onScrape(data);
             } else {
-                log.warn("未知的 tracker 消息: {}", ByteUtils.bytes2HexString(data));
+                log.warn("未知的 tracker 消息:{}:{}: {}", hostAddress, port, ByteUtils.bytes2HexString(data));
             }
 
         }

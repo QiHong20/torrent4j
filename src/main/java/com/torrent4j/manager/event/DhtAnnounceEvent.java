@@ -5,7 +5,6 @@ import lombok.Getter;
 
 public class DhtAnnounceEvent extends Event {
 
-    @Getter
     private final byte[] infoHash;
     @Getter
     private final String ip;
@@ -16,6 +15,10 @@ public class DhtAnnounceEvent extends Event {
         this.ip = ip;
         this.port = port;
         this.infoHash = infoHash;
+    }
+
+    public String getInfoHash() {
+        return ByteUtils.bytes2HexString(infoHash);
     }
 
     @Override

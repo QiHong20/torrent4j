@@ -1,6 +1,5 @@
 package com.torrent4j.dht.utils;
 
-import com.torrent4j.kad.NodeId;
 import com.torrent4j.utils.BEncodeParser;
 
 import java.util.List;
@@ -33,14 +32,14 @@ public class DhtMessageEncoder {
     /**
      * 构建get_peers查询消息
      */
-    public static byte[] buildGetPeersQuery(byte[] transactionId, byte[] queryingNode, NodeId targetNode) {
+    public static byte[] buildGetPeersQuery(byte[] transactionId, byte[] queryingNode, byte[] infoHash) {
         return BEncodeParser.encode(Map.of(
                 "t", transactionId,
                 "y", "q",
                 "q", "get_peers",
                 "a", Map.of(
                         "id", queryingNode,      // 获取者节点ID
-                        "info_hash", targetNode.getId() // 获取的资源ID
+                        "info_hash", infoHash // 获取的资源ID
                 )
         ));
 

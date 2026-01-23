@@ -53,6 +53,7 @@ public enum TorrentEventType {
     DHT_NODE_ADDED,         // DHT 网络添加新节点
     DHT_GET_PEERS,   // DHT 搜索peer成功
     DHT_FIND_NODE,   // DHT 搜索NODE成功
+    DHT_NODE_INVALID,         // DHT 节点失效
     DHT_ANNOUNCE, // DHT 宣告成功
 
     // ------------------- 进度与状态更新事件 -------------------

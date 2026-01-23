@@ -5,7 +5,6 @@ import lombok.Getter;
 
 public class DhtGetPeerEvent extends Event {
 
-    @Getter
     private final byte[] infoHash;
     @Getter
     private final String ip;
@@ -21,6 +20,10 @@ public class DhtGetPeerEvent extends Event {
     @Override
     public TorrentEventType getEventType() {
         return TorrentEventType.DHT_GET_PEERS;
+    }
+
+    public String getInfoHash() {
+        return ByteUtils.bytes2HexString(infoHash);
     }
 
     @Override

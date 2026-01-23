@@ -10,6 +10,7 @@ import com.torrent4j.kad.RoutingTable;
 import com.torrent4j.manager.TaskManager;
 import com.torrent4j.manager.event.DhtFindNodeEvent;
 import com.torrent4j.manager.event.DhtGetPeerEvent;
+import com.torrent4j.manager.event.DhtNodeInvalidEvent;
 import com.torrent4j.model.PendingPeer;
 import com.torrent4j.utils.BEncodeParser;
 import com.torrent4j.utils.ByteUtils;
@@ -145,6 +146,7 @@ public class DhtManager {
             if (l > NODE_DEAD_TIME) {
                 if (taskManager.printDhtLog()) {
                     log.debug("[DHT]节点 {} 已失效", node.getNodeId());
+                    taskManager.emitEvent(new DhtNodeInvalidEvent(node.getNodeId().getId(), node.getIp(), node.getPort()));
                 }
                 routingTable.removeNode(node.getNodeId());
             } else if (l > NODE_CHECK_TIME) {
@@ -181,10 +183,13 @@ public class DhtManager {
             asyncPing(node.getIp(), node.getPort());
         });
 
-        //建立路由表
-        sendThreadPool.submit(() -> {
-            this.startFindNode(getNodeId());
-        });
+        if (localDhtNode.isEmpty()) {
+            //建立路由表
+            sendThreadPool.submit(() -> {
+                this.startFindNode(getNodeId());
+            });
+        }
+
         running = true;
 
     }
@@ -246,10 +251,10 @@ public class DhtManager {
             }
             try {
                 byte[] transactionId = DhtMessageEncoder.getTransactionId();
-//                byte[] msg = DhtMessageEncode.buildGetPeersQuery(transactionId, closestNode, target);
-                byte[] msg = DhtMessageEncoder.buildGetPeersQuery(transactionId, this.getNodeId(), target);
-                ByteBuf byteBuf = Unpooled.wrappedBuffer(msg);
-                cache.put(ByteUtils.bytes2HexString(transactionId), msg);
+//                byte[] getPeersQuery = DhtMessageEncode.buildGetPeersQuery(transactionId, closestNode, target);
+                byte[] getPeersQuery = DhtMessageEncoder.buildGetPeersQuery(transactionId, this.getNodeId(), ByteUtils.hex2Bytes(infoHashHex));
+                ByteBuf byteBuf = Unpooled.wrappedBuffer(getPeersQuery);
+                cache.put(ByteUtils.bytes2HexString(transactionId), getPeersQuery);
                 InetSocketAddress address = new InetSocketAddress(closestNode.getIp(), closestNode.getPort());
                 if (taskManager.printDhtLog()) {
 
@@ -377,14 +382,12 @@ public class DhtManager {
         ByteBuf byteBuf = Unpooled.wrappedBuffer(findNodeQueryData);
         for (String node : DHT_NODES) {
             try {
-                com.torrent4j.utils.NetUtils.IpPort ipPort = NetUtils.convertIpPort(node);
-
+                NetUtils.IpPort ipPort = NetUtils.convertIpPort(node);
                 String ip = ipPort.getIp();
                 int port = ipPort.getPort();
                 DatagramPacket packet = new DatagramPacket(byteBuf.copy(), new InetSocketAddress(ip, port));
                 taskManager.getUdpServer().getChannel().writeAndFlush(packet);
                 if (taskManager.printDhtLog()) {
-
                     log.debug("[DHT]发送查询节点ping: {}:{}", ip, port);
                 }
                 this.asyncPing(ip, port);
@@ -421,11 +424,10 @@ public class DhtManager {
         sendThreadPool.submit(() -> {
             try {
                 byte[] transactionId = DhtMessageEncoder.getTransactionId();
-                byte[] findNodeQueryData = DhtMessageEncoder.buildPingQuery(transactionId, this.getNodeId());
-//                cache.put(ByteUtils.bytes2HexString(transactionId), findNodeQueryData);
-                ByteBuf byteBuf = Unpooled.wrappedBuffer(findNodeQueryData);
+                byte[] pingQuery = DhtMessageEncoder.buildPingQuery(transactionId, this.getNodeId());
+//                cache.put(ByteUtils.bytes2HexString(transactionId), pingQuery);
+                ByteBuf byteBuf = Unpooled.wrappedBuffer(pingQuery);
                 if (taskManager.printDhtLog()) {
-
                     log.debug("[DHT]ping node: {}:{}", ip, port);
                 }
                 try {
@@ -475,20 +477,7 @@ public class DhtManager {
             System.arraycopy(nodes, i, nodeData, 0, 26);
             //前20字节为nodeid 后四字为ipv4 最后两个字节为端口号
 
-            NodeId nodeId = new NodeId(Arrays.copyOfRange(nodeData, 0, 20));
-
-            DhtNode node = this.isContainDhtNode(nodeId);
-            if (node == null) {
-                node = DhtNode.parse(nodeData);
-                taskManager.emitEvent(new DhtFindNodeEvent(node.getIp(), node.getPort()));
-                //仅发送ping请求，不加入路由表
-                this.asyncPing(node.getIp(), node.getPort());
-
-
-            } else if (node.canRequest()) {
-                node.updateRequestTime();
-                this.asyncPing(node.getIp(), node.getPort());
-            }
+            _onFoundNode(nodeData);
         }
     }
 
@@ -502,19 +491,23 @@ public class DhtManager {
         for (int i = 0; i < nodes6.length; i += 38) {
             byte[] nodeData = new byte[38];
             System.arraycopy(nodes6, i, nodeData, 0, 38);
-            //前20字节为nodeid 后四字为ipv4 最后两个字节为端口号
-            //添加到路由表中
-            NodeId nodeId = new NodeId(Arrays.copyOfRange(nodeData, 0, 20));
-            DhtNode dhtNode = this.isContainDhtNode(nodeId);
-            if (dhtNode == null) {
-                dhtNode = DhtNode.parse(nodeData);
-                taskManager.emitEvent(new DhtFindNodeEvent(dhtNode.getIp(), dhtNode.getPort()));
-                //仅发送ping请求，不加入路由表
-                this.asyncPing(dhtNode.getIp(), dhtNode.getPort());
-            } else if (dhtNode.canRequest()) {
-                dhtNode.updateRequestTime();
-                this.asyncPing(dhtNode.getIp(), dhtNode.getPort());
-            }
+            _onFoundNode(nodeData);
+        }
+    }
+
+    private void _onFoundNode(byte[] nodeData) {
+        //前20字节为nodeid 后四字为ipv4 最后两个字节为端口号
+        //添加到路由表中
+        NodeId nodeId = new NodeId(Arrays.copyOfRange(nodeData, 0, 20));
+        DhtNode dhtNode = this.isContainDhtNode(nodeId);
+        if (dhtNode == null) {
+            dhtNode = DhtNode.parse(nodeData);
+            taskManager.emitEvent(new DhtFindNodeEvent(dhtNode.getIp(), dhtNode.getPort()));
+            //仅发送ping请求，不加入路由表
+            this.asyncPing(dhtNode.getIp(), dhtNode.getPort());
+        } else if (dhtNode.canRequest()) {
+            dhtNode.updateRequestTime();
+            this.asyncPing(dhtNode.getIp(), dhtNode.getPort());
         }
     }
 

@@ -61,7 +61,7 @@ public class DhtMessageHandler extends SimpleChannelInboundHandler<DhtReceivedMe
                     List<BEncodeElement> e = BEncodeParser.getList(message, "e");
 
                     if (e.get(1) instanceof StringBEncodeElement stringBEncodeElement) {
-                        log.error("[DHT]收到错误: {},address:{}:{}", stringBEncodeElement.getString(StandardCharsets.UTF_8), sender.getAddress().getHostAddress(), sender.getPort());
+                        log.error("[DHT]收到错误: {},address:{}:{},{}", stringBEncodeElement.getString(StandardCharsets.UTF_8), sender.getAddress().getHostAddress(), sender.getPort(), message);
                         byte[] requestData = this.dhtManager.getCache().getIfPresent(ByteUtils.bytes2HexString(BEncodeParser.getBytes(message, "t")));
                         if (requestData != null) {
                             BEncodeElement decode1 = BEncodeParser.decode(requestData);
@@ -317,7 +317,6 @@ public class DhtMessageHandler extends SimpleChannelInboundHandler<DhtReceivedMe
 
     public void addNode(byte[] nodeId, InetSocketAddress address) {
         // 直接添加至node网络
-
         NodeId nodeIdObj = new NodeId(nodeId);
 
         DhtNode dhtNode = dhtManager.isContainDhtNode(nodeIdObj);
