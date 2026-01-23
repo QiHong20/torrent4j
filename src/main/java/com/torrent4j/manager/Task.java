@@ -328,6 +328,9 @@ public class Task {
      * 暂停任务（停止所有网络活动，但保持状态）
      */
     public void pause() {
+        if (this.state == TaskState.PAUSE) {
+            return;
+        }
         this.state = TaskState.PAUSE;
         taskPeersManager.pause();
         this.emitEvent(new TorrentPausedEvent(this));

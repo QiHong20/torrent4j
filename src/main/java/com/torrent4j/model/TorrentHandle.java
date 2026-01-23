@@ -9,6 +9,7 @@ import com.torrent4j.utils.NetUtils;
 import lombok.Getter;
 import lombok.Setter;
 
+import java.io.File;
 import java.util.List;
 
 public class TorrentHandle {
@@ -100,6 +101,14 @@ public class TorrentHandle {
         }
     }
 
+    public Integer pieceLength() {
+        if (task.getMetadataInfo() != null) {
+            return task.getMetadataInfo().getPieceLength();
+        } else {
+            return 0;
+        }
+    }
+
     public List<Integer> downloadDonePieces() {
         return task.getPieceManager().getDownloadDonePieces();
     }
@@ -114,6 +123,30 @@ public class TorrentHandle {
 
     public void saveResumeData() {
         task.saveResumeData();
+    }
+
+    /**
+     * 重新检查文件
+     */
+    public void checkFile() {
+        //暂停
+        task.pause();
+        //校验文件
+        task.getPieceManager().verifyFile();
+        //恢复
+        task.resume();
+    }
+
+    /**
+     * 取消该任务
+     */
+    public void cancel() {
+        task.stop();
+        //删除resume文件
+        File resumeDataFile = task.getResumeFile();
+        if (resumeDataFile.exists()) {
+            resumeDataFile.delete();
+        }
     }
 
     /**
@@ -176,6 +209,7 @@ public class TorrentHandle {
         return task.getDownloadByFile();
 
     }
+
     /**
      * 下载速度，单位B/s
      */
@@ -191,6 +225,7 @@ public class TorrentHandle {
         return task.getTaskPeersManager().getPeers().stream()
                 .map(PeerInfo::new).toList();
     }
+
     public List<PeerInfo> getPeers() {
         return task.getTaskPeersManager().getPeers().stream()
                 .filter(v -> v.getPeerId() != null)
@@ -228,6 +263,9 @@ public class TorrentHandle {
     }
 
     public List<Integer> finishedFiles() {
+        if (task.getMetadataInfo() == null) {
+            return List.of();
+        }
         return task.getMetadataInfo().getFiles()
                 .stream()
                 .filter(TorrentFile::isCompleted)

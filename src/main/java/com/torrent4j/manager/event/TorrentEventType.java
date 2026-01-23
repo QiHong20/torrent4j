@@ -37,7 +37,6 @@ public enum TorrentEventType {
     BLOCK_WRITTEN,          // 块数据写入磁盘完成
     BLOCK_DISCARDED,        // 丢弃无效块（如校验失败/重复接收）
     PIECE_DOWNLOADING,       // 分片下载中事件（分片包含的所有块均下载完成）
-    PIECE_DOWNLOADED,       // 分片所有块下载完成
     PIECE_VERIFIED,         // 分片完整校验通过（合并所有块后）
     PIECE_VERIFY_FAILED,    // 分片校验失败（数据损坏）
     PIECE_SEEDED,           // 分片成功上传给其他 peer

@@ -252,13 +252,19 @@ public class PieceManager {
         return piece;
     }
 
-    private void verifyFile() {
+    /**
+     * 校验文件
+     */
+    public void verifyFile() {
         try {
             MetadataInfo metadataInfo = getTask().getMetadataInfo();
             this.task.emitEvent(new TorrentCheckingEvent(this.task, 0D));
-            FileVerifyResult fileVerifyResult = TorrentVerifyUtils.verifyFile(this.getSavePath(), metadataInfo, (progress) -> {
-                this.task.emitEvent(new TorrentCheckingEvent(this.task, progress));
-            });
+            FileVerifyResult fileVerifyResult = TorrentVerifyUtils.verifyFile(
+                    this.getSavePath(),
+                    metadataInfo,
+                    (progress) -> this.task.emitEvent(new TorrentCheckingEvent(this.task, progress))
+                    , (pieceIndex) -> this.task.emitEvent(new TorrentPieceVerifiedEvent(this.task, pieceIndex))
+            );
             this.havePieces = fileVerifyResult.getHavePieces();
             this.downloadedPieces = new AtomicInteger(this.havePieces.cardinality());
             this.onlyLog(metadataInfo, fileVerifyResult);
@@ -486,11 +492,6 @@ public class PieceManager {
                 });
         getTask().getTaskManager().flushPieceOnce();
         if (Objects.equals(havePieces.cardinality(), getMetadataInfo().getPieceCount())) {
-            //删除resume文件
-            File resumeDataFile = task.getResumeFile();
-            if (resumeDataFile.exists()) {
-                resumeDataFile.delete();
-            }
             task.emitEvent(new TorrentCompletedEvent(task));
         }
     }
@@ -507,7 +508,7 @@ public class PieceManager {
                 log.debug("收到{}的分片数据 {}:{}  大小: {},第{}/{}块,{}%", peer.getIpPort(), pieceIndex, blockIndex, data.length, blockIndex, getMetadataInfo().getPieceLength() / (16 * 1024) - 1, piece.getCompletedRate() * 100);
             }
             if (piece.isComplete()) {
-                log.error("异常情况,piece：{}:{}已完成", pieceIndex, blockIndex);
+//                log.error("异常情况,piece：{}:{}已完成", pieceIndex, blockIndex);
                 return;
             }
             piece.storeBlock(blockIndex, data);
@@ -516,7 +517,6 @@ public class PieceManager {
 
             if (piece.isDownloadDone()) {
                 this.onPieceCompleted(pieceIndex);
-                this.task.emitEvent(new TorrentPieceDownloadedEvent(task, pieceIndex, piece.getLength(), TorrentUtils.getBlockAmount(getMetadataInfo().getPieceLength()), piece.getDownloadDurationTime()));
             }
         }
 

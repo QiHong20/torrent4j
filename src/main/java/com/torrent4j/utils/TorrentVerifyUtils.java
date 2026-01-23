@@ -20,7 +20,15 @@ public class TorrentVerifyUtils {
         void notifyVerifyResult(double progress);
     }
 
-    public static FileVerifyResult verifyFile(File savePath, MetadataInfo metadataInfo, VerifyNotifier verifyNotifier) {
+    @FunctionalInterface
+    public interface VerifyPieceNotifier {
+        void notifyVerifyPiece(Integer pieceIndex);
+    }
+
+    public static FileVerifyResult verifyFile(File savePath,
+                                              MetadataInfo metadataInfo,
+                                              VerifyNotifier verifyNotifier,
+                                              VerifyPieceNotifier verifyPieceNotifier) {
         try {
             int pieceLength = metadataInfo.getPieceLength();
 //            int threadSize = pieceLength / 1024 / 20;
@@ -48,7 +56,7 @@ public class TorrentVerifyUtils {
                 } else {
                     //多消费者
                     executorService.submit(() -> {
-                        verifyUnit(metadataInfo, waitVerifyPiece, countDownLatch, haveDataPiece, verifyCount, verifyNotifier);
+                        verifyUnit(metadataInfo, waitVerifyPiece, countDownLatch, haveDataPiece, verifyCount, verifyNotifier, verifyPieceNotifier);
                     });
 
                 }
@@ -84,7 +92,9 @@ public class TorrentVerifyUtils {
                                    CountDownLatch countDownLatch,
                                    LinkedBlockingQueue<Integer> haveDataPiece,
                                    AtomicInteger verifyCount,
-                                   VerifyNotifier verifyNotifier) {
+                                   VerifyNotifier verifyNotifier,
+                                   VerifyPieceNotifier verifyPieceNotifier
+    ) {
         try {
 
             while (true) {
@@ -100,6 +110,7 @@ public class TorrentVerifyUtils {
 
                 if (Arrays.equals(sha1.digest(verifyUnit.getData()), metadataInfo.getPieceSha1(verifyUnit.getPieceIndex()))) {
                     haveDataPiece.put(verifyUnit.getPieceIndex());
+                    verifyPieceNotifier.notifyVerifyPiece(verifyUnit.getPieceIndex());
                 }
                 if (verifyNotifier != null) {
                     //通知校验进度

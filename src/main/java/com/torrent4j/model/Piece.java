@@ -163,7 +163,7 @@ public class Piece {
             case SEVEN, THREE:
                 return 5000;
             default:
-                return 15000;
+                return 30000;
 
         }
     }
