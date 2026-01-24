@@ -504,8 +504,12 @@ public class PeerMessageEncryption {
         // 9. 解析初始数据 IA（BT 握手消息）
         int iaLength = decryptedBuf.readShort();
         byte[] ia = new byte[iaLength];
-        decryptedBuf.readBytes(ia);
-
+        if (decryptedBuf.readableBytes() < iaLength) {
+            log.error("[mse]异常情况，iaLength不足,iaLength:{},剩余字节数：{}", iaLength, decryptedBuf.readableBytes());
+        } else {
+            //TODO 该处会有字节不够的情况
+            decryptedBuf.readBytes(ia);
+        }
         // 10. 发送 Packet 4（Server 响应）
         sendServerPacket4(channel, pendingPeer, peerId);
         // 11. 握手完成，回调结果

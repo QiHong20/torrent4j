@@ -41,7 +41,7 @@ public class checkFileTest {
     }
 
     @Test
-    void testIgnoreFile() throws InterruptedException {
+    void checkFile() throws InterruptedException {
         // === 启动两个 Seed (uTP 模式) ===
         int port1 = 30000;
         // === 等待关键事件 ===

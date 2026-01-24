@@ -86,7 +86,7 @@ public class TaskManagerConfig {
         /**
          * 是否打印peer交互记录日志
          */
-        private boolean enablePeerMessage = false;
+        private boolean enablePeerMessage = true;
 
 //        /**
 //         * 是否打印mse加密相关日志

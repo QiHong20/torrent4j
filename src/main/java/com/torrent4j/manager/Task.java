@@ -254,8 +254,9 @@ public class Task {
 //        return ((double) this.pieceManager.getDownloadedLength().get() /
 //                pieceManager.getNeedDownloadTotalLength());
 
-        return this.pieceManager.getDownloadDonePieces().size() / (double) metadataInfo.getPieceCount();
+        return this.pieceManager.getHavePieces().cardinality() / (double) this.pieceManager.getNeedDownloadPieceCount();
     }
+
 
     /**
      * 当前是否允许连接 （判断是否是暂停状态等

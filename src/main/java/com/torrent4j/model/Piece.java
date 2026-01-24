@@ -148,7 +148,6 @@ public class Piece {
     public synchronized void setIsStore() {
         this.isStore.set(true);
         this.blockDataMap = null;
-
         for (Integer fileIndex : belongsFileIndexArr) {
             this.writtenThisFile(fileIndex);
         }
@@ -270,12 +269,9 @@ public class Piece {
         if (isStore.get()) {
             return true;
         }
-//        if (data == null) {
-//            return false;
-//        }
-//        if (data.length == 0) {
-//            return false;
-//        }
+        if (priority == PiecePriority.IGNORE) {
+            return true;
+        }
         return receivedBlocks.cardinality() == this.blockAmount;
     }
 
@@ -305,11 +301,6 @@ public class Piece {
         writeenFileIndexSet.add(fileIndex);
     }
 
-    public void writtenAllFile() {
-        for (Integer fileIndex : belongsFileIndexArr) {
-            this.writtenThisFile(fileIndex);
-        }
-    }
 
     public boolean writtenDone() {
         return writeenFileIndexSet.size() == belongsFileIndexArr.stream().filter(v -> metadataInfo.getFiles().get(v).getPriority() != FilePriority.IGNORE).count();

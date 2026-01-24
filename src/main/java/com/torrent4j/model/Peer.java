@@ -477,7 +477,7 @@ public class Peer {
     private boolean isInterested() {
         // 1. 前置校验：空值/异常场景直接返回 false
         PieceManager pieceManager = this.getPieceManager();
-        BitSet localHavePiece = pieceManager.getHavePieces();
+        BitSet localHavePiece = pieceManager.getHaveAndIgnorePiece();
         BitSet peerHavePiece = session.havePieces;
         if (localHavePiece == null) {
             return true;

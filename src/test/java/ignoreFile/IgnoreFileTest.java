@@ -51,37 +51,14 @@ public class IgnoreFileTest {
     void testIgnoreFile() throws InterruptedException {
         // === 启动两个 Seed (uTP 模式) ===
         int port1 = 30000;
-
-        seed = new TaskManager(port1, false);
-        configure(seed);
-        seed.download(new File(TORRENT_PATH), new File(DOWNLOAD_DIR_BASE, "seed"));
-
-
-        // === 启动 两个Peer 并连接一个 Seed ===
-        peer = new TaskManager(33333, false);
-        configure(peer);
-        TaskConfig taskConfig = new TaskConfig();
-//        taskConfig.setFilePriority(0, FilePriority.FOUR);
-//        taskConfig.setFilePriority(1, FilePriority.FOUR);
-        taskConfig.setFilePriority(2, FilePriority.FOUR);
-        taskConfig.setFilePriority(3, FilePriority.FOUR);
-        taskConfig.setFilePriority(4, FilePriority.FOUR);
-        taskConfig.setFilePriority(5, FilePriority.FOUR);
-//        taskConfig.setFilePriority(6, FilePriority.FOUR);
-//        taskConfig.setFilePriority(7, FilePriority.FOUR);
-//        taskConfig.setFilePriority(8, FilePriority.FOUR);
-//        taskConfig.setFilePriority(9, FilePriority.FOUR);
-        taskConfig.setDefaultFilePriority(FilePriority.IGNORE);
-        TorrentHandle peerTorrent = peer.download(new File(TORRENT_PATH), downloadDir, taskConfig);
-
-        peerTorrent.addAndConnectPeer("127.0.0.1", port1);
-
         // === 等待关键事件 ===
         CountDownLatch handshakeLatch = new CountDownLatch(1); // 期望连上两个 seed
         CountDownLatch fileCompleteLatch = new CountDownLatch(5);  // 期望有下载进度
         AtomicInteger connectedPeers = new AtomicInteger(0);
 
         CountDownLatch torrentCompleteLatch = new CountDownLatch(1);
+        seed = new TaskManager(port1, false);
+        configure(seed);
         seed.addListener(event -> {
             if (event instanceof PeerHandshakeSuccessEvent peerHandshakeSuccessEvent) {
                 log.info("Connected to peer: {}", peerHandshakeSuccessEvent.getPeer().getIpPort());
@@ -89,7 +66,40 @@ public class IgnoreFileTest {
                 handshakeLatch.countDown();
             }
         });
+        seed.download(new File(TORRENT_PATH), new File(DOWNLOAD_DIR_BASE, "seed"));
 
+
+        TorrentHandle peerTorrent = peer(torrentCompleteLatch, fileCompleteLatch);
+
+        peerTorrent.addAndConnectPeer("127.0.0.1", port1);
+
+
+        // 等待握手完成（最多 10 秒）
+        boolean handshakesDone = handshakeLatch.await(TEST_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+        assertTrue(handshakesDone, "Peer should connect to both seeds within timeout");
+        assertEquals(1, connectedPeers.get(), "Should have exactly 2 successful handshakes");
+
+
+        boolean await = fileCompleteLatch.await(30, TimeUnit.SECONDS);
+        assertTrue(await, "下载失败");
+        boolean torrentComplete = torrentCompleteLatch.await(5, TimeUnit.SECONDS);
+        assertTrue(torrentComplete, "下载失败");
+
+    }
+
+    @Test
+    public void peer() throws InterruptedException {
+        CountDownLatch fileCompleteLatch = new CountDownLatch(5);  // 期望有下载进度
+
+        CountDownLatch torrentCompleteLatch = new CountDownLatch(1);
+        TorrentHandle peerTorrent = peer(torrentCompleteLatch, fileCompleteLatch);
+        Thread.sleep(5000000000L);
+    }
+
+    private TorrentHandle peer(CountDownLatch torrentCompleteLatch, CountDownLatch fileCompleteLatch) {
+        // === 启动 两个Peer 并连接一个 Seed ===
+        peer = new TaskManager(33333, false);
+        configure(peer);
         peer.addListener(event -> {
             if (event instanceof TorrentCompletedEvent completedEvent) {
                 List<PeerInfo> peers = completedEvent.getPeers();
@@ -111,19 +121,20 @@ public class IgnoreFileTest {
 
             }
         });
-
-
-        // 等待握手完成（最多 10 秒）
-        boolean handshakesDone = handshakeLatch.await(TEST_TIMEOUT_SECONDS, TimeUnit.SECONDS);
-        assertTrue(handshakesDone, "Peer should connect to both seeds within timeout");
-        assertEquals(1, connectedPeers.get(), "Should have exactly 2 successful handshakes");
-
-
-        boolean await = fileCompleteLatch.await(30, TimeUnit.SECONDS);
-        assertTrue(await, "下载失败");
-        boolean torrentComplete = torrentCompleteLatch.await(5, TimeUnit.SECONDS);
-        assertTrue(torrentComplete, "下载失败");
-
+        TaskConfig taskConfig = new TaskConfig();
+//        taskConfig.setFilePriority(0, FilePriority.FOUR);
+//        taskConfig.setFilePriority(1, FilePriority.FOUR);
+        taskConfig.setFilePriority(2, FilePriority.FOUR);
+        taskConfig.setFilePriority(3, FilePriority.FOUR);
+        taskConfig.setFilePriority(4, FilePriority.FOUR);
+        taskConfig.setFilePriority(5, FilePriority.FOUR);
+//        taskConfig.setFilePriority(6, FilePriority.FOUR);
+//        taskConfig.setFilePriority(7, FilePriority.FOUR);
+//        taskConfig.setFilePriority(8, FilePriority.FOUR);
+//        taskConfig.setFilePriority(9, FilePriority.FOUR);
+        taskConfig.setDefaultFilePriority(FilePriority.IGNORE);
+        TorrentHandle peerTorrent = peer.download(new File(TORRENT_PATH), downloadDir, taskConfig);
+        return peerTorrent;
     }
 
     private void configure(TaskManager taskManager) {

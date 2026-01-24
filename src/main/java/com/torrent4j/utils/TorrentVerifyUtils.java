@@ -1,9 +1,7 @@
 package com.torrent4j.utils;
 
-import com.torrent4j.model.FileVerifyResult;
-import com.torrent4j.model.MetadataInfo;
-import com.torrent4j.model.TorrentFile;
-import com.torrent4j.model.VerifyUnit;
+import com.torrent4j.enums.PiecePriority;
+import com.torrent4j.model.*;
 import lombok.extern.slf4j.Slf4j;
 
 import java.io.*;
@@ -27,6 +25,7 @@ public class TorrentVerifyUtils {
     }
 
     public static FileVerifyResult verifyFile(File savePath,
+                                              Map<Integer, Piece> pieceMap,
                                               MetadataInfo metadataInfo,
                                               Function<Integer, byte[]> getPieceCache,
                                               VerifyNotifier verifyNotifier,
@@ -53,7 +52,7 @@ public class TorrentVerifyUtils {
                 if (i == 0) {
                     //单一生产者
                     executorService.submit(() -> {
-                        produceVerUnit(savePath, metadataInfo, pieceLength, waitVerifyPiece, getPieceCache);
+                        produceVerUnit(savePath, pieceMap, metadataInfo, pieceLength, waitVerifyPiece, getPieceCache);
                     });
                 } else {
                     //多消费者
@@ -113,8 +112,6 @@ public class TorrentVerifyUtils {
                 if (Arrays.equals(sha1.digest(verifyUnit.getData()), metadataInfo.getPieceSha1(verifyUnit.getPieceIndex()))) {
                     haveDataPiece.put(verifyUnit.getPieceIndex());
                     verifyPieceNotifier.notifyVerifyPiece(verifyUnit.getPieceIndex());
-                } else {
-                    log.error("校验失败，pieceIndex:{}", verifyUnit.getPieceIndex());
                 }
                 if (verifyNotifier != null) {
                     //通知校验进度
@@ -130,7 +127,10 @@ public class TorrentVerifyUtils {
     /**
      * 生产piece数据，没有则产生pieceIndex=-1的终止数据
      */
-    private static void produceVerUnit(File savePath, MetadataInfo metadataInfo, int pieceLength,
+    private static void produceVerUnit(File savePath,
+                                       Map<Integer, Piece> pieceMap,
+                                       MetadataInfo metadataInfo,
+                                       int pieceLength,
                                        LinkedBlockingQueue<VerifyUnit> waitVerifyPiece, Function<Integer, byte[]> getPieceCache) {
         Map<Integer, RandomAccessFile> fileMap = new HashMap<>();
         try {
@@ -138,6 +138,10 @@ public class TorrentVerifyUtils {
 
 
             for (int pieceIndex = 0; pieceIndex < metadataInfo.getPieceCount(); pieceIndex++) {
+                Piece piece = pieceMap.get(pieceIndex);
+                if (piece.getPriority() == PiecePriority.IGNORE) {
+                    continue;
+                }
                 long pieceStartOfTorrent = (long) pieceIndex * (long) pieceLength;
                 long pieceEndOfTorrent = Math.min(pieceStartOfTorrent + pieceLength, metadataInfo.getTotalLength());
 
@@ -189,7 +193,6 @@ public class TorrentVerifyUtils {
             }
 
             //获取缓存中的数据
-
 
 
             VerifyUnit verifyUnit = new VerifyUnit();
