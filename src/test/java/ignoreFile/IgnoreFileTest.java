@@ -62,7 +62,7 @@ public class IgnoreFileTest {
         configure(peer);
         TaskConfig taskConfig = new TaskConfig();
 //        taskConfig.setFilePriority(0, FilePriority.FOUR);
-        taskConfig.setFilePriority(1, FilePriority.FOUR);
+//        taskConfig.setFilePriority(1, FilePriority.FOUR);
         taskConfig.setFilePriority(2, FilePriority.FOUR);
         taskConfig.setFilePriority(3, FilePriority.FOUR);
         taskConfig.setFilePriority(4, FilePriority.FOUR);

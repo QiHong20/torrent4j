@@ -11,6 +11,7 @@ import java.security.MessageDigest;
 import java.util.*;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Function;
 
 @Slf4j
 public class TorrentVerifyUtils {
@@ -27,6 +28,7 @@ public class TorrentVerifyUtils {
 
     public static FileVerifyResult verifyFile(File savePath,
                                               MetadataInfo metadataInfo,
+                                              Function<Integer, byte[]> getPieceCache,
                                               VerifyNotifier verifyNotifier,
                                               VerifyPieceNotifier verifyPieceNotifier) {
         try {
@@ -51,7 +53,7 @@ public class TorrentVerifyUtils {
                 if (i == 0) {
                     //单一生产者
                     executorService.submit(() -> {
-                        produceVerUnit(savePath, metadataInfo, pieceLength, waitVerifyPiece, countDownLatch);
+                        produceVerUnit(savePath, metadataInfo, pieceLength, waitVerifyPiece, getPieceCache);
                     });
                 } else {
                     //多消费者
@@ -111,6 +113,8 @@ public class TorrentVerifyUtils {
                 if (Arrays.equals(sha1.digest(verifyUnit.getData()), metadataInfo.getPieceSha1(verifyUnit.getPieceIndex()))) {
                     haveDataPiece.put(verifyUnit.getPieceIndex());
                     verifyPieceNotifier.notifyVerifyPiece(verifyUnit.getPieceIndex());
+                } else {
+                    log.error("校验失败，pieceIndex:{}", verifyUnit.getPieceIndex());
                 }
                 if (verifyNotifier != null) {
                     //通知校验进度
@@ -126,7 +130,8 @@ public class TorrentVerifyUtils {
     /**
      * 生产piece数据，没有则产生pieceIndex=-1的终止数据
      */
-    private static void produceVerUnit(File savePath, MetadataInfo metadataInfo, int pieceLength, LinkedBlockingQueue<VerifyUnit> waitVerifyPiece, CountDownLatch countDownLatch) {
+    private static void produceVerUnit(File savePath, MetadataInfo metadataInfo, int pieceLength,
+                                       LinkedBlockingQueue<VerifyUnit> waitVerifyPiece, Function<Integer, byte[]> getPieceCache) {
         Map<Integer, RandomAccessFile> fileMap = new HashMap<>();
         try {
             Set<Integer> notExistFile = new HashSet<>();
@@ -174,17 +179,23 @@ public class TorrentVerifyUtils {
                 }
                 if (!isFail) {
                     waitVerifyPiece.put(new VerifyUnit(bos.toByteArray(), pieceIndex));
-                    log.debug("push 第{}/{}个校验单元,当前积累：{}个", pieceIndex, metadataInfo.getPieceCount(), waitVerifyPiece.size());
+//                    log.debug("push 第{}/{}个校验单元,当前积累：{}个", pieceIndex, metadataInfo.getPieceCount(), waitVerifyPiece.size());
+                } else {
+                    byte[] data = getPieceCache.apply(pieceIndex);
+                    if (data != null) {
+                        waitVerifyPiece.put(new VerifyUnit(data, pieceIndex));
+                    }
                 }
-
-
             }
+
+            //获取缓存中的数据
+
 
 
             VerifyUnit verifyUnit = new VerifyUnit();
             verifyUnit.setPieceIndex(-1);
             waitVerifyPiece.put(verifyUnit);
-            log.debug("push 第{}/{}个校验单元", verifyUnit.getPieceIndex(), metadataInfo.getPieceCount());
+//            log.debug("push 第{}/{}个校验单元", verifyUnit.getPieceIndex(), metadataInfo.getPieceCount());
 
         } catch (Exception e) {
             log.error("error is ", e);

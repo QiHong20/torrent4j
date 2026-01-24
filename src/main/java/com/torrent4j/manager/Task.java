@@ -248,11 +248,13 @@ public class Task {
     }
 
     /**
-     * 获取当前下载进度
+     * 获取当前下载进度 (已完成piece数量/总piece数量)
      */
     public Double getDownloadPercent() {
-        return ((double) this.pieceManager.getDownloadedLength().get() /
-                pieceManager.getNeedDownloadTotalLength());
+//        return ((double) this.pieceManager.getDownloadedLength().get() /
+//                pieceManager.getNeedDownloadTotalLength());
+
+        return this.pieceManager.getDownloadDonePieces().size() / (double) metadataInfo.getPieceCount();
     }
 
     /**
@@ -375,6 +377,10 @@ public class Task {
     public File getResumeFile() {
         String resumeFileName = infoHash + "_" + DigestUtils.md5Hex(pieceManager.getSavePath().getPath());
         return new File(taskManager.getTaskManagerConfig().getTaskCachePath(), resumeFileName + ".resume");
+    }
+
+    public File getCachePath() {
+        return taskManager.getTaskManagerConfig().getTaskCachePath();
     }
 
     /**

@@ -1,5 +1,6 @@
 package com.torrent4j.model;
 
+import com.torrent4j.enums.FilePriority;
 import com.torrent4j.enums.PiecePriority;
 import com.torrent4j.utils.TorrentUtils;
 import lombok.Getter;
@@ -91,6 +92,9 @@ public class Piece {
     @Getter
     private final Map<Integer, Long> blockRequestedMap = new ConcurrentHashMap<>();
 
+
+    private final MetadataInfo metadataInfo;
+
     /**
      * 是否属于该文件
      */
@@ -98,7 +102,7 @@ public class Piece {
         return belongsFileIndexArr.contains(fileIndex);
     }
 
-    public Piece(int index, int length, List<Integer> belongsFileIndexArr, PiecePriority piecePriority) {
+    public Piece(int index, int length, List<Integer> belongsFileIndexArr, PiecePriority piecePriority, MetadataInfo metadataInfo) {
         this.index = index;
 //        this.data = null;
         this.length = length;
@@ -107,6 +111,7 @@ public class Piece {
         this.blockAmount = TorrentUtils.getBlockAmount(length);
         this.receivedBlocks = new BitSet(this.blockAmount);
         this.blockDataMap = new ConcurrentHashMap<>(this.blockAmount);
+        this.metadataInfo = metadataInfo;
     }
 
     public void reInit() {
@@ -307,11 +312,18 @@ public class Piece {
     }
 
     public boolean writtenDone() {
-        return writeenFileIndexSet.size() == belongsFileIndexArr.size();
+        return writeenFileIndexSet.size() == belongsFileIndexArr.stream().filter(v -> metadataInfo.getFiles().get(v).getPriority() != FilePriority.IGNORE).count();
     }
 
     public boolean isBelongThisFile(int index) {
         return belongsFileIndexArr.contains(index);
+    }
+
+    /**
+     * 是否属于多个文件
+     */
+    public boolean isBelongMoreFile() {
+        return belongsFileIndexArr.size() > 1;
     }
 
     public boolean isWaitWriteThisFile(int index) {

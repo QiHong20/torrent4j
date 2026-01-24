@@ -224,9 +224,6 @@ public class PieceManager {
 
         PiecePriority piecePriority = PiecePriority.IGNORE;
         for (TorrentFile file : metadataInfo.getFiles()) {
-            if (file.getPriority() == FilePriority.IGNORE) {
-                continue;
-            }
             long beginOfTorrent = file.getBeginOfTorrent();
             long endOfTorrent = file.getEndOfTorrent();
             if (currentStart <= endOfTorrent && currentEnd >= beginOfTorrent) {
@@ -237,8 +234,8 @@ public class PieceManager {
                 }
             }
         }
-        //piece优先级
-        Piece piece = new Piece(i, pieceActualLength, fileIndexArr, piecePriority);
+        //分片优先级
+        Piece piece = new Piece(i, pieceActualLength, fileIndexArr, piecePriority, metadataInfo);
 
         //已有的piece 修改状态
         if (havePieces.get(i)) {
@@ -259,9 +256,12 @@ public class PieceManager {
         try {
             MetadataInfo metadataInfo = getTask().getMetadataInfo();
             this.task.emitEvent(new TorrentCheckingEvent(this.task, 0D));
+
+
             FileVerifyResult fileVerifyResult = TorrentVerifyUtils.verifyFile(
                     this.getSavePath(),
                     metadataInfo,
+                    (pieceIndex) -> getPieceCache(pieceIndex),
                     (progress) -> this.task.emitEvent(new TorrentCheckingEvent(this.task, progress))
                     , (pieceIndex) -> this.task.emitEvent(new TorrentPieceVerifiedEvent(this.task, pieceIndex))
             );
@@ -270,9 +270,9 @@ public class PieceManager {
             this.onlyLog(metadataInfo, fileVerifyResult);
 
             long currentStart = 0;
-            //初始化所有piece
+            //初始化所有分片
             for (int pieceIndex = 0; pieceIndex < metadataInfo.getPieceCount(); pieceIndex++) {
-                //实际的piece大小
+                //实际的分片大小
                 int pieceActualLength = TorrentUtils.calculatePieceActualLength(pieceIndex, metadataInfo.getPieceLength(), metadataInfo.getTotalLength());
 
                 long currentEnd = currentStart + pieceActualLength;
@@ -281,7 +281,6 @@ public class PieceManager {
                 pieces.put(pieceIndex, piece);
                 currentStart = currentEnd;
             }
-
             pieces.values().stream()
                     .filter(v -> v.getPriority() != PiecePriority.IGNORE)
                     .filter(Piece::isStore)
@@ -291,7 +290,7 @@ public class PieceManager {
                         downloadedLength.addAndGet(piece.getLength());
                     });
 
-            //初始化file
+            //初始化文件
             this.initFileCompleted(metadataInfo);
 
             this.saveResumeDataNow();
@@ -414,6 +413,7 @@ public class PieceManager {
 
                 this.task.emitEvent(new TorrentPieceVerifiedEvent(task, pieceIndex));
 
+
                 //标记该 piece已经没有请求了
                 requestedPieces.clear(pieceIndex);
                 downloadedPieces.incrementAndGet();
@@ -455,9 +455,7 @@ public class PieceManager {
                         || getTask().getTaskManager().canFlushPiece()
 
         )) {
-
             return;
-
         }
         List<Piece> _completedPieces = new ArrayList<>();
         waitFlushPieces.drainTo(_completedPieces, 100);
@@ -473,7 +471,11 @@ public class PieceManager {
                             log.error("写入文件失败!", e);
                         }
                         if (piece.writtenDone() && !piece.isStore()) {
-                            //释放掉已经写入本地的piece
+                            //如果该分片是边缘分片（该分片属于多个文件，则缓存该piece到本地）
+                            if (piece.isBelongMoreFile()) {
+                                this.cachePiece(piece);
+                            }
+                            //释放掉已经写入本地的分片
                             piece.setIsStore();
                             //标记 piece完成
                             havePieces.set(piece.getIndex());
@@ -496,6 +498,30 @@ public class PieceManager {
         }
     }
 
+    /**
+     * 缓存分片数据到本地
+     */
+    public void cachePiece(Piece piece) {
+        try {
+            Files.write(new File(task.getCachePath(), task.getInfoHash() + "_" + piece.getIndex() + ".piece").toPath(), piece.getData());
+        } catch (IOException e) {
+            throw new RuntimeException(e);
+        }
+    }
+
+    /**
+     * 获取缓存的分片数据
+     */
+    public byte[] getPieceCache(Integer pieceIndex) {
+        if (!Files.exists(new File(task.getCachePath(), task.getInfoHash() + "_" + pieceIndex + ".piece").toPath())) {
+            return null;
+        }
+        try {
+            return Files.readAllBytes(new File(task.getCachePath(), task.getInfoHash() + "_" + pieceIndex + ".piece").toPath());
+        } catch (IOException e) {
+            return null;
+        }
+    }
 
     public void onBlockReceived(Peer peer, int pieceIndex, int blockIndex, byte[] data) {
         // 这里实现分片数据组装和验证
