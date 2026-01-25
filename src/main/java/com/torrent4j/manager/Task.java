@@ -251,8 +251,10 @@ public class Task {
      * 获取当前下载进度 (已完成piece数量/总piece数量)
      */
     public Double getDownloadPercent() {
-//        return ((double) this.pieceManager.getDownloadedLength().get() /
-//                pieceManager.getNeedDownloadTotalLength());
+        if (this.pieceManager.getHavePieces() == null) {
+            return 0.0d;
+        }
+
 
         return this.pieceManager.getHavePieces().cardinality() / (double) this.pieceManager.getNeedDownloadPieceCount();
     }

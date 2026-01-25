@@ -760,7 +760,7 @@ public class PieceManager {
      * 随机发送一个
      */
     public Integer getOneNotHavePieceIndex(Peer peer) {
-        if (peer.getFastExtendedInfo().getHaveAll()) {
+        if (peer.getFastExtendedInfo() == null || peer.getFastExtendedInfo().getHaveAll()) {
             return null;
         }
 //        for (int i = 0; i < metadataInfo.getPieceCount(); i++) {

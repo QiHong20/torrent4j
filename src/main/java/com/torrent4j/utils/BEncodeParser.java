@@ -140,7 +140,8 @@ public class BEncodeParser {
             input.mark(1);
             nextByte = input.read();
             if (nextByte == -1) {
-                throw new EOFException("Unexpected end of list");
+//                throw new EOFException("Unexpected end of list");
+                break;
             }
             if (nextByte == 'e') {
                 break; // 列表结束
@@ -175,7 +176,8 @@ public class BEncodeParser {
             input.mark(1);
             nextByte = input.read();
             if (nextByte == -1) {
-                throw new EOFException("Unexpected end of dictionary");
+//                throw new EOFException("Unexpected end of dictionary");
+                break;
             }
             if (nextByte == 'e') {
                 break; // 字典结束
@@ -212,8 +214,8 @@ public class BEncodeParser {
 
     @Data
     public static class ReadStringLengthResult {
-        private byte[] data;
-        private int length;
+        private byte[] data = new byte[0];
+        private int length = 0;
     }
 
 
@@ -226,7 +228,8 @@ public class BEncodeParser {
         while ((b = input.read()) != ':') {
             byteArrayOutputStream.write(b);
             if (b == -1) {
-                throw new EOFException("Unexpected end of length");
+                return readStringLengthResult;
+//                throw new EOFException("Unexpected end of length");
             }
             if (!Character.isDigit(b)) {
                 throw new IOException("Invalid length format, expected digit, got: " + (char) b);

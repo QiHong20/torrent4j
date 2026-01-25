@@ -569,6 +569,10 @@ public class TaskManager {
                 NettyUtils.closeChannel(channel);
                 return null;
             }
+            if (buf.readableBytes() < 68) {
+                log.warn("{}:{},握手消息,但buf长度不足68,buf length:{}", ip, port, buf.readableBytes());
+                return null;
+            }
             return onHandshakeMessage(channel, ip, port, buf);
         }
 

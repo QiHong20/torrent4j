@@ -732,11 +732,9 @@ public class Peer {
 
     public void flush() {
         if (session == null) {
-            log.error("session is null");
             return;
         }
         if (session.getChannel() == null) {
-            log.error("channel is null");
             return;
         }
         if (!session.getChannel().isActive()) {

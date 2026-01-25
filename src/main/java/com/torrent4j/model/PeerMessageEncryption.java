@@ -438,7 +438,10 @@ public class PeerMessageEncryption {
         // 2. 验证 req1 哈希（HASH("req1" + S)）
         byte[] expectedReq1Hash = MsePeConstants.sha1(MsePeConstants.REQ1, SBytes);
         if (!java.util.Arrays.equals(req1Hash, expectedReq1Hash)) {
-            log.error("[mse]req1 hash verify failed");
+            log.error("[mse]{}:{} req1 hash verify failed, expected:{},actual:{}", pendingPeer.getIp(),
+                    pendingPeer.getPort(),
+                    ByteUtils.bytes2HexString(expectedReq1Hash),
+                    ByteUtils.bytes2HexString(req1Hash));
             return null;
         }
 
@@ -505,7 +508,7 @@ public class PeerMessageEncryption {
         int iaLength = decryptedBuf.readShort();
         byte[] ia = new byte[iaLength];
         if (decryptedBuf.readableBytes() < iaLength) {
-            log.error("[mse]异常情况，iaLength不足,iaLength:{},剩余字节数：{}", iaLength, decryptedBuf.readableBytes());
+            log.error("[mse]异常情况，{},iaLength不足,iaLength:{},剩余字节数：{},infoHash:{}", pendingPeer.getIpPort(), iaLength, decryptedBuf.readableBytes(), pendingPeer.getFileNodeId() != null ? ByteUtils.bytes2HexString(pendingPeer.getFileNodeId()) : "");
         } else {
             //TODO 该处会有字节不够的情况
             decryptedBuf.readBytes(ia);
