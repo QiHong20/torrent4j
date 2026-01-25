@@ -738,7 +738,7 @@ public class Peer {
             return;
         }
         if (!session.getChannel().isActive()) {
-            log.error("channel is not active");
+            log.error("channel:{} is not active", getIpPort());
             return;
         }
         session.getChannel().flush();

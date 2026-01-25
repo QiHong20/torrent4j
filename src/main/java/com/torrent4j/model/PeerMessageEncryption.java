@@ -506,10 +506,11 @@ public class PeerMessageEncryption {
 
         // 9. 解析初始数据 IA（BT 握手消息）
         int iaLength = decryptedBuf.readShort();
-        byte[] ia = new byte[iaLength];
+        byte[] ia = null;
         if (decryptedBuf.readableBytes() < iaLength) {
             log.error("[mse]异常情况，{},iaLength不足,iaLength:{},剩余字节数：{},infoHash:{}", pendingPeer.getIpPort(), iaLength, decryptedBuf.readableBytes(), pendingPeer.getFileNodeId() != null ? ByteUtils.bytes2HexString(pendingPeer.getFileNodeId()) : "");
         } else {
+            ia = new byte[iaLength];
             //TODO 该处会有字节不够的情况
             decryptedBuf.readBytes(ia);
         }

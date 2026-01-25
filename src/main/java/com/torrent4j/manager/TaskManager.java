@@ -262,7 +262,7 @@ public class TaskManager {
      * @param savePath  保存位置
      */
     public TorrentHandle download(String magnetUrl, File savePath) {
-        return this.download(magnetUrl, savePath, null);
+        return this.download(magnetUrl, savePath, new TaskConfig());
     }
 
     /**
@@ -618,7 +618,7 @@ public class TaskManager {
         //查找 task
         Task task = getRunningTask(ByteUtils.bytes2HexString(decode.getInfoHashBytes()));
         if (task == null) {
-            log.debug("未找到任务");
+            log.warn("未找到任务,infoHash:{}", fileInfoHash);
             NettyUtils.closeChannel(channel);
             return null;
         }
