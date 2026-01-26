@@ -214,6 +214,7 @@ public class PeerMessageEncryption {
             encryptPlainSegment.writeShort(ia.length);
             //IA
             encryptPlainSegment.writeBytes(ia);
+
             if (taskManager.printMseLog()) {
                 log.debug("[mse]Added IA (initial data, length: {}): {}", ia.length, Hex.encodeHexString(ia));
             }
@@ -257,9 +258,20 @@ public class PeerMessageEncryption {
             }
 
             // 发送 Packet 3
-            MseHandshakeMessage mseHandshakeMessagePacket3 = new MseHandshakeMessage(packet3, peerId, pendingPeer);
 
+
+//            byte[] mseHandshakeBytes = new byte[packet3.readableBytes() - 68];
+//            packet3.readBytes(mseHandshakeBytes);
+//            byte[] handshake = new byte[68];
+//            packet3.readBytes(handshake);
+//            packet3.release();
+//
+//            channel.writeAndFlush(new MseHandshakeMessage(Unpooled.wrappedBuffer(mseHandshakeBytes), peerId, pendingPeer));
+//            channel.writeAndFlush(new MseHandshakeMessage(Unpooled.wrappedBuffer(handshake), peerId, pendingPeer));
+
+            MseHandshakeMessage mseHandshakeMessagePacket3 = new MseHandshakeMessage(packet3, peerId, pendingPeer);
             channel.writeAndFlush(mseHandshakeMessagePacket3);
+
             if (taskManager.printMseLog()) {
 
                 log.debug("[mse]Client 发送 MSE/PE Packet 3");
@@ -503,17 +515,23 @@ public class PeerMessageEncryption {
             }
             decryptedBuf.skipBytes(padCLength);
         }
-
-        // 9. 解析初始数据 IA（BT 握手消息）
-        int iaLength = decryptedBuf.readShort();
         byte[] ia = null;
-        if (decryptedBuf.readableBytes() < iaLength) {
-            log.error("[mse]异常情况，{},iaLength不足,iaLength:{},剩余字节数：{},infoHash:{}", pendingPeer.getIpPort(), iaLength, decryptedBuf.readableBytes(), pendingPeer.getFileNodeId() != null ? ByteUtils.bytes2HexString(pendingPeer.getFileNodeId()) : "");
+        if (decryptedBuf.readableBytes() >= 2) {
+            // 9. 解析初始数据 IA（BT 握手消息）
+            int iaLength = decryptedBuf.readShort();
+
+            if (decryptedBuf.readableBytes() < iaLength) {
+                log.warn("[mse]异常情况，{},iaLength不足,iaLength:{},剩余字节数：{},infoHash:{}", pendingPeer.getIpPort(), iaLength, decryptedBuf.readableBytes(), pendingPeer.getFileNodeId() != null ? ByteUtils.bytes2HexString(pendingPeer.getFileNodeId()) : "");
+            } else {
+                ia = new byte[iaLength];
+                //TODO 该处会有字节不够的情况
+                decryptedBuf.readBytes(ia);
+            }
         } else {
-            ia = new byte[iaLength];
-            //TODO 该处会有字节不够的情况
-            decryptedBuf.readBytes(ia);
+            log.warn("[mse]异常情况，{},未找到ia,剩余字节数：{},infoHash:{}", pendingPeer.getIpPort(), decryptedBuf.readableBytes(), pendingPeer.getFileNodeId() != null ? ByteUtils.bytes2HexString(pendingPeer.getFileNodeId()) : "");
         }
+
+
         // 10. 发送 Packet 4（Server 响应）
         sendServerPacket4(channel, pendingPeer, peerId);
         // 11. 握手完成，回调结果

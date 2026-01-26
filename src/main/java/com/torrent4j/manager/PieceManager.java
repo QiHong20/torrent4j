@@ -164,7 +164,9 @@ public class PieceManager {
     public BitSet getIgnoreBitSet() {
         BitSet bitSet = new BitSet(getMetadataInfo().getPieceCount());
 
-        pieces.values().forEach(v -> bitSet.set(v.getIndex()));
+        pieces.values()
+                .stream().filter(v -> v.getPriority() == PiecePriority.IGNORE)
+                .forEach(v -> bitSet.set(v.getIndex()));
         return bitSet;
     }
     /**
@@ -755,37 +757,7 @@ public class PieceManager {
 
     }
 
-    /**
-     * 获取一个该peer没有的 piece
-     * 随机发送一个
-     */
-    public Integer getOneNotHavePieceIndex(Peer peer) {
-        if (peer.getFastExtendedInfo() == null || peer.getFastExtendedInfo().getHaveAll()) {
-            return null;
-        }
-//        for (int i = 0; i < metadataInfo.getPieceCount(); i++) {
-//            if (havePieces.get(i)) {
-//                if (!peer.havePiece(i)) {
-//                    return i;
-//                }
-//            }
-//        }
-        Random random = ThreadLocalRandom.current(); // 多线程安全，性能优
-        Integer selectedIndex = null; // 存储最终选中的索引
-        int matchCount = 0; // 符合条件的 Piece 计数
 
-        for (int i = 0; i < getMetadataInfo().getPieceCount(); i++) {
-            // 核心条件：本端有 && Peer 无
-            if (havePieces.get(i) && !peer.havePiece(i)) {
-                matchCount++; // 符合条件的计数+1
-                // 水塘抽样：以 1/matchCount 的概率选中当前索引
-                if (random.nextInt(matchCount) == 0) {
-                    selectedIndex = i;
-                }
-            }
-        }
-        return selectedIndex;
-    }
 
     /**
      * 上传pieceData

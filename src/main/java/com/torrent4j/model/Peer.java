@@ -444,6 +444,17 @@ public class Peer {
      * 检测choke 状态
      */
     public void checkChokeInterestStatus() {
+        if (!getPieceManager().isVerified()) {
+            return;
+        }
+        BitSet localHavePiece = pieceManager.getHaveAndIgnorePiece();
+        BitSet peerHavePiece = session.havePieces;
+        if (localHavePiece == null) {
+            return;
+        }
+        if (peerHavePiece == null) {
+            return;
+        }
         if (this.session.mySessionInfo.getIsChoked()
                 && pieceManager.getDownloadedPieces().get() > 0
                 && !this.needChoke()
@@ -459,12 +470,12 @@ public class Peer {
         }
 
         // 对方有没有的数据则发送 interested
-        if (!this.session.mySessionInfo.getIsInterested() && this.isInterested()) {
+        if (!this.session.mySessionInfo.getIsInterested() && this.isInterested(localHavePiece, peerHavePiece)) {
             write(new TorrentInterestedMessage(this));
             this.session.mySessionInfo.setIsInterested(true);
             this.emitEvent(new PeerStatusEvent(this, getTask()));
         }
-        if (this.session.mySessionInfo.getIsInterested() && !this.isInterested()) {
+        if (this.session.mySessionInfo.getIsInterested() && !this.isInterested(localHavePiece, peerHavePiece)) {
             write(new TorrentNotInterestedMessage(this));
             this.session.mySessionInfo.setIsInterested(false);
             this.emitEvent(new PeerStatusEvent(this, getTask()));
@@ -474,17 +485,9 @@ public class Peer {
     /**
      * 判断是否感兴趣 TODO 待确认
      */
-    private boolean isInterested() {
+    private boolean isInterested(BitSet localHavePiece, BitSet peerHavePiece) {
         // 1. 前置校验：空值/异常场景直接返回 false
         PieceManager pieceManager = this.getPieceManager();
-        BitSet localHavePiece = pieceManager.getHaveAndIgnorePiece();
-        BitSet peerHavePiece = session.havePieces;
-        if (localHavePiece == null) {
-            return true;
-        }
-        if (peerHavePiece == null) {
-            return false;
-        }
 
         // 2. 快速判断：本地已是种子（所有 Piece 都有）→ 不感兴趣
         int totalPieceCount = pieceManager.getMetadataInfo().getPieceCount();

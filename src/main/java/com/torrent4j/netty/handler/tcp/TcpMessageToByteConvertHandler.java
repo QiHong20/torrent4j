@@ -40,7 +40,6 @@ public class TcpMessageToByteConvertHandler extends ChannelDuplexHandler {
                 log.debug("发送握手消息:{}", ByteUtils.bytes2HexString(ByteUtils.copyByteBuf2Bytes(peerOutGoingHandshakeMessage.getBuf())));
                 super.write(ctx, peerOutGoingHandshakeMessage.getBuf(), promise);
             } else if (msg instanceof MseHandshakeMessage mseHandshakeMessage) {
-//                log.debug("发送mse握手消息:{}", ByteUtils.bytes2HexString(ByteUtils.copyByteBuf2Bytes(mseHandshakeMessage.getBuf())));
                 super.write(ctx, mseHandshakeMessage.getBuf(), promise);
             } else {
                 super.write(ctx, msg, promise);
