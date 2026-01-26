@@ -3,7 +3,6 @@ package com.torrent4j.model;
 import com.torrent4j.enums.ConnectionMode;
 import com.torrent4j.enums.ConnectionRole;
 import com.torrent4j.manager.PieceManager;
-import com.torrent4j.model.message.send.TorrentHaveMessage;
 import com.torrent4j.model.message.send.TorrentKeepAliveMessage;
 import com.torrent4j.model.message.send.TorrentMessage;
 import com.torrent4j.model.message.send.TorrentMetadataUtPexMessage;
@@ -242,15 +241,6 @@ public class PeerSession {
                         write(new TorrentMetadataUtPexMessage(peer, utPexNodeList));
                     }
                 }
-                if (!this.getMySessionInfo().getIsChoked()) {
-                    // 随机发送一个 have 消息
-                    Integer pieceIndex = pieceManager.getOneNotHavePieceIndex(peer);
-                    if (pieceIndex != null) {
-//                    log.debug("发送peer:{},have: {}", peer.getIpPort(), pieceIndex);
-                        write(new TorrentHaveMessage(peer, pieceIndex));
-                    }
-                }
-
 
                 //检测是否需要获取。
                 peer.requestMorePiece();
