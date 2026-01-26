@@ -273,6 +273,8 @@ public class PieceManager {
      */
     public void verifyFile() {
         try {
+            this.verified.set(false);
+
             MetadataInfo metadataInfo = getTask().getMetadataInfo();
             this.task.emitEvent(new TorrentCheckingEvent(this.task, 0D));
 
