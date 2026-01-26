@@ -76,6 +76,10 @@ public class PeerHandler {
     protected void onMetadataHandShakeMessage(byte[] data) {
         BEncodeElement decode = BEncodeParser.decode(data);
 //        log.debug("收到Metadata扩展握手消息: {}", decode);
+        if (peer.getMetadataExtendInfo() == null) {
+            log.warn("peer:{} 没有MetadataExtendInfo", peer.getIpPort());
+            return;
+        }
 
         // peer的metadata信息保存
         if (decode instanceof DictBEncodeElement dictBEncodeElement) {
