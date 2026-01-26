@@ -184,11 +184,11 @@ public class PieceManager {
         //查找本地resume文件，有则通过resume文件初始化,没有则检查文件初始化
         File file = new File(getSavePath(), metadataInfo.getName());
         File resumeFile = task.getResumeFile();
-//        if (file.exists() && resumeFile.exists()) {
-//            this.verifyFromResumeFile(resumeFile, metadataInfo);
-//        } else {
+        if (file.exists() && resumeFile.exists()) {
+            this.verifyFromResumeFile(resumeFile, metadataInfo);
+        } else {
             fileOperationSingleThreadPool.submit(this::verifyFile);
-//        }
+        }
 
 
     }
