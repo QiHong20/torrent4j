@@ -64,6 +64,8 @@ public class UtpOnePeersOneSeedTest {
                 log.info("种子检查完成:{}", checkedEvent.finishedFiles());
             } else if (event instanceof TorrentCheckingEvent checkingEvent) {
                 log.info("种子校验进度:{}", checkingEvent.getProgress());
+            } else if (event instanceof TorrentUploadSpeedEvent speedEvent) {
+                log.info("seed upload speed: {} KB/s", speedEvent.getSpeed() / 1024.0);
             }
         });
         seed.download(new File(TORRENT_PATH), new File(DOWNLOAD_DIR_BASE, "seed"));
@@ -93,9 +95,32 @@ public class UtpOnePeersOneSeedTest {
     @Test
     void testOnePeerOneSeed() throws InterruptedException {
         _seed();
+        // === 等待关键事件 ===
+        CountDownLatch handshakeLatch = new CountDownLatch(1); // 期望连上两个 seed
+        CountDownLatch download1Latch = new CountDownLatch(1);  // 期望有下载进度
+        AtomicInteger connectedPeers = new AtomicInteger(0);
         // === 启动 两个Peer 并连接一个 Seed ===
         peer = new TaskManager(peerPort, false);
         configure(peer);
+        peer.addListener(event -> {
+            if (event instanceof PeerHandshakeSuccessEvent peerHandshakeSuccessEvent) {
+                log.info("Connected to peer: {}", peerHandshakeSuccessEvent.getPeer().getIpPort());
+                connectedPeers.incrementAndGet();
+                handshakeLatch.countDown();
+            } else if (event instanceof TorrentCompletedEvent completedEvent) {
+                List<PeerInfo> peers = completedEvent.getPeers();
+                for (PeerInfo peerInfo : peers) {
+                    log.info("Completed download from peer: {},download:{},upload:{}", peerInfo.getIpPort(), peerInfo.getDownload(), peerInfo.getUpload());
+                }
+                download1Latch.countDown();
+            } else if (event instanceof TorrentDownloadSpeedEvent speedEvent) {
+                log.info("peer1 Download progress: {}%,speed  : {} KB/s", speedEvent.getDownloadPercent(), speedEvent.getSpeed() / 1024.0);
+
+
+            } else if (event instanceof TorrentUploadSpeedEvent speedEvent) {
+                log.info("peer1 upload speed: {} KB/s", speedEvent.getSpeed() / 1024.0);
+            }
+        });
         TorrentHandle peerTorrent1 = peer.download(new File(TORRENT_PATH), downloadDir);
         new Thread(() -> {
             //定时打印utpConnection发送数据的积压情况
@@ -118,44 +143,8 @@ public class UtpOnePeersOneSeedTest {
                 }
             }
         }).start();
-        //
 
         peerTorrent1.addAndConnectPeer("127.0.0.1", port1);
-
-        // === 等待关键事件 ===
-        CountDownLatch handshakeLatch = new CountDownLatch(1); // 期望连上两个 seed
-        CountDownLatch download1Latch = new CountDownLatch(1);  // 期望有下载进度
-        AtomicInteger connectedPeers = new AtomicInteger(0);
-
-
-        final long[] lastSpeedPrint = {0};
-        peer.addListener(event -> {
-            if (event instanceof PeerHandshakeSuccessEvent peerHandshakeSuccessEvent) {
-                log.info("Connected to peer: {}", peerHandshakeSuccessEvent.getPeer().getIpPort());
-                connectedPeers.incrementAndGet();
-                handshakeLatch.countDown();
-            } else if (event instanceof TorrentCompletedEvent completedEvent) {
-                List<PeerInfo> peers = completedEvent.getPeers();
-                for (PeerInfo peerInfo : peers) {
-                    log.info("Completed download from peer: {},download:{},upload:{}", peerInfo.getIpPort(), peerInfo.getDownload(), peerInfo.getUpload());
-                }
-                download1Latch.countDown();
-            } else if (event instanceof TorrentDownloadSpeedEvent speedEvent) {
-                //一秒打印一次
-                long now = System.currentTimeMillis();
-                if (now - lastSpeedPrint[0] >= 1000) {
-                    lastSpeedPrint[0] = now;
-                    if (speedEvent.getSpeed() > 0 && speedEvent.getDownloadPercent() > 0) {
-                        log.info("peer1 Download progress: {}%, " +
-                                        ": {} KB/s",
-                                speedEvent.getDownloadPercent(), speedEvent.getSpeed() / 1024.0);
-//                    progressLatch.countDown();
-                    }
-                }
-
-
-            }
-        });
 
 
         // 等待握手完成（最多 10 秒）
@@ -177,6 +166,7 @@ public class UtpOnePeersOneSeedTest {
         taskManager.getTaskManagerConfig().setEnableUtPex(false);
         taskManager.getTaskManagerConfig().setEnableLsd(false);
 //        taskManager.getTaskManagerConfig().getLogConfig().setEnableUtp(true);
+        taskManager.getTaskManagerConfig().getLogConfig().setEnablePeerMessage(false);
 
     }
 }

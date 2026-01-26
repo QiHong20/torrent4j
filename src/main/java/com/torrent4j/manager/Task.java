@@ -170,9 +170,21 @@ public class Task {
     public void emitDownloadData(long dataLength) {
         eventExecutor.submit(() -> {
             downloadSpeedCalculator.addRecord(dataLength);
+            log.info("port:{} emitDownloadData: speed: {}KB/s", taskManager.getPort(), downloadSpeedCalculator.getCurrentSpeed() / 1024);
         });
     }
 
+    /**
+     * 通知又上传了多少数据
+     *
+     * @param dataLength 数据长度
+     */
+    public void emitUploadData(long dataLength) {
+        eventExecutor.submit(() -> {
+            uploadSpeedCalculator.addRecord(dataLength);
+            log.info("port:{} emitUploadData: speed: {}KB/s", taskManager.getPort(), downloadSpeedCalculator.getCurrentSpeed() / 1024);
+        });
+    }
 
     public void scheduleNow() {
         taskUploadScheduler.scheduleNow();
@@ -186,16 +198,6 @@ public class Task {
         return uploadSpeedCalculator.getCurrentSpeed();
     }
 
-    /**
-     * 通知又上传了多少数据
-     *
-     * @param dataLength 数据长度
-     */
-    public void emitUploadData(long dataLength) {
-        eventExecutor.submit(() -> {
-            uploadSpeedCalculator.addRecord(dataLength);
-        });
-    }
 
     /**
      * 推送事件，一般由内部触发
