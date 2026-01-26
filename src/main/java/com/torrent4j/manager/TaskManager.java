@@ -626,15 +626,17 @@ public class TaskManager {
             NettyUtils.closeChannel(channel);
             return null;
         }
+        if (!task.isRunning()) {
+            log.warn("任务未在运行,infoHash:{}", fileInfoHash);
+            NettyUtils.closeChannel(channel);
+            return null;
+        }
         PendingPeer pendingPeer = getPendingPeer(ip, port);
         if (pendingPeer != null) {
             pendingPeer.setFileNodeId(decode.getInfoHashBytes());
             this.finishedPendingPeer(pendingPeer);
         }
-
-
         Peer peer;
-
         if (pendingPeer == null || pendingPeer.getRole() == ConnectionRole.SERVER) {
             // encryption相关逻辑,如果是加密握手，则先生成pendingPeer，并且返回握手消息
 

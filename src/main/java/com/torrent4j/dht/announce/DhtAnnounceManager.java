@@ -2,6 +2,7 @@ package com.torrent4j.dht.announce;
 
 import lombok.Getter;
 
+import java.util.Arrays;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
@@ -50,7 +51,7 @@ public class DhtAnnounceManager {
      * @param infoHash 种子的infoHash
      */
     public void clear(byte[] infoHash) {
-        lastAnnounceTime.keySet().removeIf(k -> java.util.Arrays.equals(k.getInfoHash(), infoHash));
+        lastAnnounceTime.keySet().removeIf(k -> Arrays.equals(k.getInfoHash(), infoHash));
     }
 
     /**
@@ -91,13 +92,13 @@ public class DhtAnnounceManager {
             if (o == null || getClass() != o.getClass()) return false;
             DhtAnnounce that = (DhtAnnounce) o;
             return port == that.port &&
-                    java.util.Arrays.equals(infoHash, that.infoHash) &&
+                    Arrays.equals(infoHash, that.infoHash) &&
                     ip.equals(that.ip);
         }
 
         @Override
         public int hashCode() {
-            int result = java.util.Arrays.hashCode(infoHash);
+            int result = Arrays.hashCode(infoHash);
             result = 31 * result + ip.hashCode();
             result = 31 * result + port;
             return result;

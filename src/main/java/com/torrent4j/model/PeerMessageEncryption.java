@@ -449,12 +449,13 @@ public class PeerMessageEncryption {
         }
         // 2. 验证 req1 哈希（HASH("req1" + S)）
         byte[] expectedReq1Hash = MsePeConstants.sha1(MsePeConstants.REQ1, SBytes);
-        if (!java.util.Arrays.equals(req1Hash, expectedReq1Hash)) {
+        if (!Arrays.equals(req1Hash, expectedReq1Hash)) {
             log.error("[mse]{}:{} req1 hash verify failed, expected:{},actual:{}", pendingPeer.getIp(),
                     pendingPeer.getPort(),
                     ByteUtils.bytes2HexString(expectedReq1Hash),
                     ByteUtils.bytes2HexString(req1Hash));
-            return null;
+            throw new MseVCVerifyException();
+//            return null;
         }
 
         // 3. 验证 SKEY（infoHash 一致性）
@@ -471,7 +472,7 @@ public class PeerMessageEncryption {
         this.SKEY = list.get(0);
 
 //        byte[] actualReq2Hash = MsePeConstants.sha1(MsePeConstants.REQ2, SKEY);
-//        if (!java.util.Arrays.equals(expectedReq2Hash, actualReq2Hash)) {
+//        if (!Arrays.equals(expectedReq2Hash, actualReq2Hash)) {
 //            log.error("[mse]SKEY (infoHash) verify failed");
 //            return;
 //        }
@@ -491,7 +492,7 @@ public class PeerMessageEncryption {
         // 6. 验证 VC（8 字节全 0）
         byte[] vc = new byte[8];
         decryptedBuf.readBytes(vc);
-        if (!java.util.Arrays.equals(vc, MsePeConstants.VC)) {
+        if (!Arrays.equals(vc, MsePeConstants.VC)) {
             log.error("[mse]VC verify failed");
             throw new MseVCVerifyException();
         }
@@ -521,7 +522,7 @@ public class PeerMessageEncryption {
             int iaLength = decryptedBuf.readShort();
 
             if (decryptedBuf.readableBytes() < iaLength) {
-                log.warn("[mse]异常情况，{},iaLength不足,iaLength:{},剩余字节数：{},infoHash:{}", pendingPeer.getIpPort(), iaLength, decryptedBuf.readableBytes(), pendingPeer.getFileNodeId() != null ? ByteUtils.bytes2HexString(pendingPeer.getFileNodeId()) : "");
+                log.debug("[mse]异常情况，{},iaLength不足,iaLength:{},剩余字节数：{},infoHash:{}", pendingPeer.getIpPort(), iaLength, decryptedBuf.readableBytes(), pendingPeer.getFileNodeId() != null ? ByteUtils.bytes2HexString(pendingPeer.getFileNodeId()) : "");
             } else {
                 ia = new byte[iaLength];
                 //TODO 该处会有字节不够的情况

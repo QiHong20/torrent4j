@@ -99,11 +99,6 @@ public class Peer {
 
 
     /**
-     * TOOD get_peers 会返回一个token 做种时需要
-     */
-    private String token;
-
-    /**
      * 外部传进来的一个pieceManager(每个任务一个块管理器
      */
     @Getter
@@ -537,8 +532,6 @@ public class Peer {
         this.session.setClosed(true);
         this.session = null;
         this.emitEvent(new PeerDisconnectedEvent(this, getTask()));
-
-
     }
 
     public boolean haveAll() {
