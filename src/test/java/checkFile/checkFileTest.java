@@ -67,16 +67,10 @@ public class checkFileTest {
         peer = new TaskManager(33333, false);
         configure(peer);
         TaskConfig taskConfig = new TaskConfig();
-//        taskConfig.setFilePriority(0, FilePriority.FOUR);
-//        taskConfig.setFilePriority(1, FilePriority.FOUR);
         taskConfig.setFilePriority(2, FilePriority.FOUR);
         taskConfig.setFilePriority(3, FilePriority.FOUR);
         taskConfig.setFilePriority(4, FilePriority.FOUR);
         taskConfig.setFilePriority(5, FilePriority.FOUR);
-//        taskConfig.setFilePriority(6, FilePriority.FOUR);
-//        taskConfig.setFilePriority(7, FilePriority.FOUR);
-//        taskConfig.setFilePriority(8, FilePriority.FOUR);
-//        taskConfig.setFilePriority(9, FilePriority.FOUR);
         taskConfig.setDefaultFilePriority(FilePriority.IGNORE);
         peer.addListener(event -> {
             if (event instanceof TorrentCompletedEvent completedEvent) {

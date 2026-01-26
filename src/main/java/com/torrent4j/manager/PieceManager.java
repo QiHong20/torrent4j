@@ -200,6 +200,7 @@ public class PieceManager {
      * @param metadataInfo metadataInfo
      */
     private void verifyFromResumeFile(File resumeFile, MetadataInfo metadataInfo) {
+        this.verified.set(false);
         try (FileInputStream fis = new FileInputStream(resumeFile); BufferedInputStream bis = new BufferedInputStream(fis)) {
             TorrentResumeData torrentResumeData = TorrentResumeData.fromData(bis);
             this.havePieces = new BitSet(metadataInfo.getPieceCount());
@@ -225,6 +226,10 @@ public class PieceManager {
                 pieces.put(pieceIndex, piece);
                 currentStart = currentEnd;
             }
+            pieces.values().stream()
+                    .filter(v -> v.getPriority() != PiecePriority.IGNORE)
+                    .filter(v -> this.havePieces.get(v.getIndex()))
+                    .forEach(Piece::setIsStore);
             this.initFileCompleted(metadataInfo);
 
             //校验完成

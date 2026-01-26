@@ -2,10 +2,7 @@ package ignoreFile;
 
 import com.torrent4j.enums.FilePriority;
 import com.torrent4j.manager.TaskManager;
-import com.torrent4j.manager.event.PeerHandshakeSuccessEvent;
-import com.torrent4j.manager.event.TorrentCompletedEvent;
-import com.torrent4j.manager.event.TorrentDownloadSpeedEvent;
-import com.torrent4j.manager.event.TorrentFileCompletedEvent;
+import com.torrent4j.manager.event.*;
 import com.torrent4j.model.PeerInfo;
 import com.torrent4j.model.TaskConfig;
 import com.torrent4j.model.TorrentHandle;
@@ -119,6 +116,8 @@ public class IgnoreFileTest {
                 log.info("task status :{}%", fileCompletedEvent.handle().progress() * 100);
                 fileCompleteLatch.countDown();
 
+            } else if (event instanceof TorrentCheckedEvent checkedEvent) {
+                log.info("torrent checked, finishedFileSize: {}", checkedEvent.handle().finishedFiles().size());
             }
         });
         TaskConfig taskConfig = new TaskConfig();

@@ -101,7 +101,6 @@ public class Task {
             Executors.newSingleThreadScheduledExecutor();
 
 
-
     public Task(TaskManager taskManager, String infoHash, File savePath, TaskConfig taskConfig) {
         this.taskManager = taskManager;
         this.metadataPieceManager = new MetadataPieceManager(this, infoHash, new File(savePath, infoHash + ".torrent"));
@@ -323,7 +322,7 @@ public class Task {
 
     /**
      * 停止每个 peer 连接（断开所有连接）<br>
-     *  同时resumeData
+     * 同时resumeData
      */
     public void stop() {
         pieceManager.saveResumeDataNow();
@@ -354,11 +353,13 @@ public class Task {
      * 恢复任务（恢复所有网络活动）
      */
     public void resume() {
+        if (this.state != TaskState.PAUSE) {
+            return;
+        }
         this.state = TaskState.RUNNING;
         taskPeersManager.resume();
         this.emitEvent(new TorrentResumedEvent(this));
         taskManager.getUdpServer().sendLsdMessage(infoHash);
-
     }
 
     public boolean isPaused() {
