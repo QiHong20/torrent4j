@@ -3,9 +3,7 @@ package com.torrent4j.manager;
 import com.torrent4j.dht.DhtManager;
 import com.torrent4j.enums.*;
 import com.torrent4j.exception.MseVCVerifyException;
-import com.torrent4j.manager.event.Event;
-import com.torrent4j.manager.event.TaskManagerListener;
-import com.torrent4j.manager.event.TorrentAddEvent;
+import com.torrent4j.manager.event.*;
 import com.torrent4j.model.*;
 import com.torrent4j.model.message.send.TorrentHandshakeMessage;
 import com.torrent4j.netty.handler.UdpTcpGlobalTrafficShapingHandler;
@@ -158,9 +156,9 @@ public class TaskManager {
                 if (task.getMetadataInfo() != null) {
                     long downloadSpeed = task.getDownloadSpeed();
                     long uploadSpeed = task.getUploadSpeed();
-                    log.info("port:{},task: {} downloadSpeed: {}KB/s uploadSpeed: {}KB/s", task.getTaskManager().getPort(), task.name(), downloadSpeed / 1024, uploadSpeed / 1024);
-//                    emitEvent(new TorrentDownloadSpeedEvent(task, downloadSpeed, task.getPieceManager().getDownloadedLength().get(), task.getMetadataInfo().getTotalLength()));
-//                    emitEvent(new TorrentUploadSpeedEvent(task, uploadSpeed, task.getPieceManager().getUploadedLength().get()));
+//                    log.info("port:{},task: {} downloadSpeed: {}KB/s uploadSpeed: {}KB/s", task.getTaskManager().getPort(), task.name(), downloadSpeed / 1024, uploadSpeed / 1024);
+                    emitEvent(new TorrentDownloadSpeedEvent(task, downloadSpeed, task.getPieceManager().getDownloadedLength().get(), task.getMetadataInfo().getTotalLength()));
+                    emitEvent(new TorrentUploadSpeedEvent(task, uploadSpeed, task.getPieceManager().getUploadedLength().get()));
                 }
             }
         }, 0, 1000, TimeUnit.MILLISECONDS);

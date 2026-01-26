@@ -170,7 +170,7 @@ public class Task {
     public void emitDownloadData(long dataLength) {
         eventExecutor.submit(() -> {
             downloadSpeedCalculator.addRecord(dataLength);
-            log.info("port:{} emitDownloadData: speed: {}KB/s", taskManager.getPort(), downloadSpeedCalculator.getCurrentSpeed() / 1024);
+//            log.info("port:{} emitDownloadData: speed: {}KB/s", taskManager.getPort(), downloadSpeedCalculator.getCurrentSpeed() / 1024);
         });
     }
 
@@ -182,7 +182,7 @@ public class Task {
     public void emitUploadData(long dataLength) {
         eventExecutor.submit(() -> {
             uploadSpeedCalculator.addRecord(dataLength);
-            log.info("port:{} emitUploadData: speed: {}KB/s", taskManager.getPort(), downloadSpeedCalculator.getCurrentSpeed() / 1024);
+//            log.info("port:{} emitUploadData: speed: {}KB/s", taskManager.getPort(), downloadSpeedCalculator.getCurrentSpeed() / 1024);
         });
     }
 
