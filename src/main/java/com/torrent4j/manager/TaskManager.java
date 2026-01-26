@@ -679,7 +679,11 @@ public class TaskManager {
         try {
 //        log.debug("准备重连: {}:{}", pendingPeer.getIp(), pendingPeer.getPort());
             //结束这次尝试，重新连接
-            ConnectionMode thisConnectionMode = pendingPeer.getConnectionAttempt().getMode();
+            ConnectionAttempt connectionAttempt = pendingPeer.getConnectionAttempt();
+            if (connectionAttempt == null) {
+                log.warn("异常情况：role is {}", pendingPeer.getRole());
+            }
+            ConnectionMode thisConnectionMode = connectionAttempt.getMode();
             boolean thisIsEncrypted = pendingPeer.getConnectionAttempt().isEncrypted();
             pendingPeer.finishThisAttempt();
             if (pendingPeer.getFileNodeId() == null) {

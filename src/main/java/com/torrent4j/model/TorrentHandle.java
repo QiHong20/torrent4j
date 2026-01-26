@@ -93,6 +93,10 @@ public class TorrentHandle {
         return task.getDownloadPercent();
     }
 
+    public List<AnnounceDhtNodeInfo> getAnnounceDhtNodeList() {
+        return task.getTaskManager().getDhtManager().getAnnounceDhtList(task.getInfoHashBytes()).stream().map(AnnounceDhtNodeInfo::new).toList();
+    }
+
     public Integer pieceCount() {
         if (task.getMetadataInfo() != null) {
             return task.getMetadataInfo().getPieceCount();

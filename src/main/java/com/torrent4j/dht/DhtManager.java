@@ -107,7 +107,11 @@ public class DhtManager {
 //        this(NodeId.random().id, taskManager);
 
         this(TorrentUtils.randomId(), taskManager);
+    }
 
+    public List<DhtAnnounceManager.AnnounceDht> getAnnounceDhtList(byte[] infoHash) {
+
+        return dhtAnnounceManager.getInfoHashAnnounceDhtList(infoHash);
     }
 
     public DhtManager(byte[] nodeId, TaskManager taskManager) {

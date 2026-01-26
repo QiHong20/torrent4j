@@ -1,8 +1,10 @@
 package com.torrent4j.dht.announce;
 
 import lombok.Getter;
+import lombok.Setter;
 
 import java.util.Arrays;
+import java.util.List;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
@@ -14,7 +16,7 @@ public class DhtAnnounceManager {
 
     // Key = infohash (20B) + target IP + port
     // Value = last announce timestamp (ms)
-    private final ConcurrentHashMap<DhtAnnounce, Long> lastAnnounceTime = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<AnnounceDht, Long> lastAnnounceTime = new ConcurrentHashMap<>();
 
     /**
      * 30分钟宣告一次
@@ -34,7 +36,7 @@ public class DhtAnnounceManager {
             throw new IllegalArgumentException("invalid target port");
         }
 
-        DhtAnnounce key = new DhtAnnounce(infoHash, targetIp, targetPort, false);
+        AnnounceDht key = new AnnounceDht(infoHash, targetIp, targetPort, false);
         long now = System.currentTimeMillis();
 
         Long last = lastAnnounceTime.get(key);
@@ -62,12 +64,19 @@ public class DhtAnnounceManager {
      * @param port
      */
     public void onAnnouncePeerResponse(byte[] infoHash, String ip, int port) {
-        DhtAnnounce key = new DhtAnnounce(infoHash, ip, port, true);
+        AnnounceDht key = new AnnounceDht(infoHash, ip, port, true);
         long now = System.currentTimeMillis();
+        key.setLastAnnounceTime(now);
         lastAnnounceTime.put(key, now);
     }
 
-    public static class DhtAnnounce {
+    public List<AnnounceDht> getInfoHashAnnounceDhtList(byte[] infoHash) {
+        return lastAnnounceTime.keySet().stream()
+                .filter(AnnounceDht::isSuccess)
+                .filter(v -> Arrays.equals(v.getInfoHash(), infoHash)).toList();
+    }
+
+    public static class AnnounceDht {
         @Getter
         private final byte[] infoHash;
         @Getter
@@ -78,7 +87,11 @@ public class DhtAnnounceManager {
         @Getter
         private final boolean isSuccess;
 
-        public DhtAnnounce(byte[] infoHashBytes, String ip, int port, boolean isSuccess) {
+        @Getter
+        @Setter
+        private long lastAnnounceTime;
+
+        public AnnounceDht(byte[] infoHashBytes, String ip, int port, boolean isSuccess) {
             this.infoHash = infoHashBytes;
             this.ip = ip;
             this.port = port;
@@ -90,7 +103,7 @@ public class DhtAnnounceManager {
         public boolean equals(Object o) {
             if (this == o) return true;
             if (o == null || getClass() != o.getClass()) return false;
-            DhtAnnounce that = (DhtAnnounce) o;
+            AnnounceDht that = (AnnounceDht) o;
             return port == that.port &&
                     Arrays.equals(infoHash, that.infoHash) &&
                     ip.equals(that.ip);
