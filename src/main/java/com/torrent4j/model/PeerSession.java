@@ -2,7 +2,6 @@ package com.torrent4j.model;
 
 import com.torrent4j.enums.ConnectionMode;
 import com.torrent4j.enums.ConnectionRole;
-import com.torrent4j.manager.PieceManager;
 import com.torrent4j.model.message.send.TorrentKeepAliveMessage;
 import com.torrent4j.model.message.send.TorrentMessage;
 import com.torrent4j.model.message.send.TorrentMetadataUtPexMessage;
@@ -19,6 +18,8 @@ import java.util.BitSet;
 import java.util.List;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.Collectors;
@@ -144,6 +145,9 @@ public class PeerSession {
     private final PeerMessageEncryption peerMessageEncryption;
 
 
+    private ScheduledFuture schedule;
+
+
     /**
      * 正在请求的分片
      */
@@ -161,7 +165,7 @@ public class PeerSession {
             connectionMode = ConnectionMode.UTP;
         }
         this.peerMessageEncryption = peerMessageEncryption;
-        startTimer();
+        this.startTimer();
     }
 
     public void updateActiveTime() {
@@ -191,65 +195,61 @@ public class PeerSession {
      * 设置定时任务
      */
     public void startTimer() {
-        new Thread(() -> {
-            while (true) {
-                try {
-                    Thread.sleep(15000);
-                } catch (InterruptedException e) {
-                    return;
-                }
+        this.schedule = peer.getTask().getScheduler().scheduleAtFixedRate(this::timer, 15, 15, TimeUnit.SECONDS);
+    }
 
-                if (!peer.getPieceManager().isVerified()) {
-                    continue;
-                }
+    public void stopTimer() {
+        this.schedule.cancel(true);
+    }
 
-                if (!isMetadataHandShakeDone()) {
-                    continue;
-                }
+    private void timer() {
+        if (!peer.getPieceManager().isVerified()) {
+            return;
+        }
 
-                if (!channel.isActive()) {
-                    log.debug("peer:{}连接已关闭", peer.getIpPort());
-                    return;
-                }
+        if (!isMetadataHandShakeDone()) {
+            this.stopTimer();
+            return;
+        }
 
-                if (isClosed.get()) {
-                    log.debug("peer:{}连接已关闭", peer.getIpPort());
-                    return;
-                }
+        if (!channel.isActive()) {
+            log.debug("peer:{}连接已关闭", peer.getIpPort());
+            this.stopTimer();
+            return;
+        }
 
-                //五分钟未响应，断开连接
-                if (System.currentTimeMillis() - lastActiveTime > 60 * 1000 * 5) {
-                    log.debug("peer:{}连接超时断开连接", peer.getIpPort());
-                    peer.closeConnection();
-                    return;
-                }
+        if (isClosed.get()) {
+            log.debug("peer:{}连接已关闭", peer.getIpPort());
+            this.stopTimer();
+            return;
+        }
 
-                if ((System.currentTimeMillis() - lastSendHeartBeatTime) > 60 * 1000) {
-                    lastSendHeartBeatTime = System.currentTimeMillis();
-                    write(new TorrentKeepAliveMessage(peer));
-                    log.debug("发送 peer:{}心跳", peer.getIpPort());
-                }
-                PieceManager pieceManager = peer.getPieceManager();
-                if (peer.getTask().getTaskManager().isEnableUtPex() && peer.isMetadataHandShakeDone() && peer.getMetadataExtendInfo().getUtPex() != null) {
-                    if ((System.currentTimeMillis() - lastSendUtPexTime) > 60 * 1000) {
-                        //一分钟发送一次 utPex消息
-                        lastSendUtPexTime = System.currentTimeMillis();
-                        // 发送utPex消息
-                        List<UtPexNode> utPexNodeList = peer.getTask().getTaskPeersManager().getUtPexNodeList();
-                        //排除自身
-                        utPexNodeList = utPexNodeList.stream().filter(utPexNode -> !NetUtils.equals(peer.getIpPort(), utPexNode.getIpPort())).collect(Collectors.toList());
-                        write(new TorrentMetadataUtPexMessage(peer, utPexNodeList));
-                    }
-                }
+        //五分钟未响应，断开连接
+        if (System.currentTimeMillis() - lastActiveTime > 60 * 1000 * 5) {
+            log.debug("peer:{}连接超时断开连接", peer.getIpPort());
+            peer.closeConnection();
+            this.stopTimer();
+        }
 
-                //检测是否需要获取。
-                peer.requestMorePiece();
-                peer.flush();
+        if ((System.currentTimeMillis() - lastSendHeartBeatTime) > 60 * 1000) {
+            lastSendHeartBeatTime = System.currentTimeMillis();
+            write(new TorrentKeepAliveMessage(peer));
+        }
+        if (peer.getTask().getTaskManager().isEnableUtPex() && peer.isMetadataHandShakeDone() && peer.getMetadataExtendInfo().getUtPex() != null) {
+            if ((System.currentTimeMillis() - lastSendUtPexTime) > 60 * 1000) {
+                //一分钟发送一次 utPex消息
+                lastSendUtPexTime = System.currentTimeMillis();
+                // 发送utPex消息
+                List<UtPexNode> utPexNodeList = peer.getTask().getTaskPeersManager().getUtPexNodeList();
+                //排除自身
+                utPexNodeList = utPexNodeList.stream().filter(utPexNode -> !NetUtils.equals(peer.getIpPort(), utPexNode.getIpPort())).collect(Collectors.toList());
+                write(new TorrentMetadataUtPexMessage(peer, utPexNodeList));
             }
+        }
 
-        }).start();
-
-
+        //检测是否需要获取。
+        peer.requestMorePiece();
+        peer.flush();
     }
 
     public synchronized void initHavePieces() {

@@ -218,6 +218,9 @@ public class UtpPacket {
 
         while (true) {
             if (currentExtensionType != 0) {
+                if (buffer.readableBytes() < 1) {
+                    break;
+                }
                 byte nextExtensionType = buffer.readByte();
                 int extensionLength = buffer.readByte() & 0xFF;
                 byte[] extensionData = new byte[extensionLength];

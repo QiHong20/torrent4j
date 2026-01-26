@@ -18,6 +18,7 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
@@ -93,6 +94,12 @@ public class Task {
                 return thread;
             }
     );
+
+
+    @Getter
+    private final ScheduledExecutorService scheduler =
+            Executors.newSingleThreadScheduledExecutor();
+
 
 
     public Task(TaskManager taskManager, String infoHash, File savePath, TaskConfig taskConfig) {
