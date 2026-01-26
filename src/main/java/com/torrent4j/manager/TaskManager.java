@@ -674,7 +674,9 @@ public class TaskManager {
      * 重连阶段
      */
     public void reConnectPeer(PendingPeer pendingPeer) {
-
+        if (pendingPeer.getRole() == ConnectionRole.SERVER) {
+            return;
+        }
 
         try {
 //        log.debug("准备重连: {}:{}", pendingPeer.getIp(), pendingPeer.getPort());
