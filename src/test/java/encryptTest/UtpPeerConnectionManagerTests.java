@@ -41,11 +41,9 @@ public class UtpPeerConnectionManagerTests {
         TaskManager taskManager = new TaskManager(port, false);
 //        taskManager.uploadRateLimit(1024 * 1024);
         taskManager.setConnectionMode(ConnectionMode.UTP);
-        taskManager.setServerEncryptionMode(ServerEncryptionMode.WHATEVER);
+        taskManager.setServerEncryptionMode(ServerEncryptionMode.ENCRYPTION_ONLY);
         TorrentHandle torrentHandle = taskManager.download(new File("D://111.torrent"), new File("D://testDownloadSelf122201"));
-//        torrentHandle.addAndConnectPeer("127.0.0.1", 33333);
         torrentHandle.addAndConnectPeer("127.0.0.1", port + 1);
-//        torrentHandle.addAndConnectPeer("192.168.3.32", 12560);
 
         Thread.sleep(500000);
     }
@@ -59,7 +57,9 @@ public class UtpPeerConnectionManagerTests {
         TaskManager taskManager = new TaskManager(port + 1, false);
         taskManager.uploadRateLimit(1024 * 1024);
 //        taskManager.setEncryptionMode(EncryptionMode.PLAINTEXT_ENCRYPTION);
-        TorrentHandle torrentHandle = taskManager.download(new File("D://111.torrent"), new File("D://testDownload"));
+        taskManager.setConnectionMode(ConnectionMode.UTP);
+        taskManager.setServerEncryptionMode(ServerEncryptionMode.ENCRYPTION_ONLY);
+        TorrentHandle torrentHandle = taskManager.download(new File("D://testTorrent.torrent"), new File("D://torrent4j/seed"));
         Thread.sleep(500000);
     }
 

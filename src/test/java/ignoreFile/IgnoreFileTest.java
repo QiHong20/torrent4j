@@ -54,19 +54,10 @@ public class IgnoreFileTest {
         AtomicInteger connectedPeers = new AtomicInteger(0);
 
         CountDownLatch torrentCompleteLatch = new CountDownLatch(1);
-        seed = new TaskManager(port1, false);
-        configure(seed);
-        seed.addListener(event -> {
-            if (event instanceof PeerHandshakeSuccessEvent peerHandshakeSuccessEvent) {
-                log.info("Connected to peer: {}", peerHandshakeSuccessEvent.getPeer().getIpPort());
-                connectedPeers.incrementAndGet();
-                handshakeLatch.countDown();
-            }
-        });
-        seed.download(new File(TORRENT_PATH), new File(DOWNLOAD_DIR_BASE, "seed"));
+        _seed(port1, connectedPeers, handshakeLatch);
 
 
-        TorrentHandle peerTorrent = peer(torrentCompleteLatch, fileCompleteLatch);
+        TorrentHandle peerTorrent = this.peer(torrentCompleteLatch, fileCompleteLatch);
 
         peerTorrent.addAndConnectPeer("127.0.0.1", port1);
 
@@ -85,6 +76,27 @@ public class IgnoreFileTest {
     }
 
     @Test
+    public void seed() throws InterruptedException {
+        _seed(5001, null, null);
+        Thread.sleep(500000L);
+    }
+
+    private void _seed(int port1, AtomicInteger connectedPeers, CountDownLatch handshakeLatch) {
+        seed = new TaskManager(port1, false);
+        configure(seed);
+        seed.addListener(event -> {
+            if (event instanceof PeerHandshakeSuccessEvent peerHandshakeSuccessEvent) {
+                log.info("Connected to peer: {}", peerHandshakeSuccessEvent.getPeer().getIpPort());
+                connectedPeers.incrementAndGet();
+                handshakeLatch.countDown();
+            } else if (event instanceof TorrentCheckedEvent event1) {
+                log.info("Torrent checked: {}", event1.finishedFiles());
+            }
+        });
+        seed.download(new File(TORRENT_PATH), new File(DOWNLOAD_DIR_BASE, "seed"));
+    }
+
+    @Test
     public void peer() throws InterruptedException {
         CountDownLatch fileCompleteLatch = new CountDownLatch(5);  // 期望有下载进度
 
@@ -95,7 +107,7 @@ public class IgnoreFileTest {
 
     private TorrentHandle peer(CountDownLatch torrentCompleteLatch, CountDownLatch fileCompleteLatch) {
         // === 启动 两个Peer 并连接一个 Seed ===
-        peer = new TaskManager(33333, false);
+        peer = new TaskManager(33334, false);
         configure(peer);
         peer.addListener(event -> {
             if (event instanceof TorrentCompletedEvent completedEvent) {
@@ -118,22 +130,23 @@ public class IgnoreFileTest {
 
             } else if (event instanceof TorrentCheckedEvent checkedEvent) {
                 log.info("torrent checked, finishedFileSize: {}", checkedEvent.handle().finishedFiles().size());
+            } else if (event instanceof TorrentCompletedEvent completedEvent) {
+                log.info("torrent completed: {}", completedEvent.handle().finishedFiles().size());
             }
         });
         TaskConfig taskConfig = new TaskConfig();
 //        taskConfig.setFilePriority(0, FilePriority.FOUR);
 //        taskConfig.setFilePriority(1, FilePriority.FOUR);
         taskConfig.setFilePriority(2, FilePriority.FOUR);
-        taskConfig.setFilePriority(3, FilePriority.FOUR);
-        taskConfig.setFilePriority(4, FilePriority.FOUR);
-        taskConfig.setFilePriority(5, FilePriority.FOUR);
+//        taskConfig.setFilePriority(3, FilePriority.FOUR);
+//        taskConfig.setFilePriority(4, FilePriority.FOUR);
+//        taskConfig.setFilePriority(5, FilePriority.FOUR);
 //        taskConfig.setFilePriority(6, FilePriority.FOUR);
 //        taskConfig.setFilePriority(7, FilePriority.FOUR);
 //        taskConfig.setFilePriority(8, FilePriority.FOUR);
 //        taskConfig.setFilePriority(9, FilePriority.FOUR);
         taskConfig.setDefaultFilePriority(FilePriority.IGNORE);
-        TorrentHandle peerTorrent = peer.download(new File(TORRENT_PATH), downloadDir, taskConfig);
-        return peerTorrent;
+        return peer.download(new File(TORRENT_PATH), downloadDir, taskConfig);
     }
 
     private void configure(TaskManager taskManager) {

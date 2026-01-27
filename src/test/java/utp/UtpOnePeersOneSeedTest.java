@@ -31,7 +31,7 @@ public class UtpOnePeersOneSeedTest {
     private TaskManager peer;
     private File downloadDir;
     // === 启动两个 Seed (uTP 模式) ===
-    private static final int port1 = 30004;
+    private static final int port1 = 30005;
 
     private static final int peerPort = 40002;
 
@@ -162,7 +162,7 @@ public class UtpOnePeersOneSeedTest {
 
     private void configure(TaskManager taskManager) {
         taskManager.setConnectionMode(ConnectionMode.UTP);
-        taskManager.uploadRateLimit(200 * 1024);
+//        taskManager.uploadRateLimit(200 * 1024);
         taskManager.getTaskManagerConfig().setEnableUtPex(false);
         taskManager.getTaskManagerConfig().setEnableLsd(false);
 //        taskManager.getTaskManagerConfig().getLogConfig().setEnableUtp(true);
