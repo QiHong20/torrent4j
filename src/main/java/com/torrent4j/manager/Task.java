@@ -344,6 +344,8 @@ public class Task {
         if (this.state == TaskState.PAUSE) {
             return;
         }
+        pieceManager.saveResumeDataNow();
+
         this.state = TaskState.PAUSE;
         taskPeersManager.pause();
         this.emitEvent(new TorrentPausedEvent(this));
