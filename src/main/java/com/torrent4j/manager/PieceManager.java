@@ -112,6 +112,11 @@ public class PieceManager {
     @Getter
     private final Task task;
 
+    /**
+     * 上次保存资源的时间
+     */
+    private final AtomicLong lastResumeTime = new AtomicLong(0);
+
     protected PieceManager(Task task, String infoHash, File savePathFile) {
         this.infoHashBytes = ByteUtils.hex2Bytes(infoHash);
         this.savePath = savePathFile;
@@ -840,10 +845,15 @@ public class PieceManager {
      * 保存断点数据
      */
     public void saveResumeData() {
+        // 10s 内没有保存过断点数据，才保存
+        if (lastResumeTime.get() + 30_000 > System.currentTimeMillis()) {
+            return;
+        }
         fileOperationSingleThreadPool.submit(this::saveResumeDataNow);
     }
 
     public void saveResumeDataNow() {
+        lastResumeTime.set(System.currentTimeMillis());
         TorrentResumeData torrentResumeData = new TorrentResumeData();
         torrentResumeData.setInfoHash(getInfoHashBytes());
         torrentResumeData.setTotalDownload(task.getDownload());
