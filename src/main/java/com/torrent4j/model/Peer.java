@@ -381,8 +381,8 @@ public class Peer {
         }
         //如果对面下载进度100%，则choke对方
         if (this.getSession().havePieces.cardinality() == this.getTask().getMetadataInfo().getPieceCount()) {
-            log.debug("检测到下载完成节点:{} choked", getIpPort());
-            return ChokeCondition.CHOKED_FINISHED;
+            log.debug("检测到下载完成节点:{} unchoked", getIpPort());
+            return ChokeCondition.UNCHOKED;
         }
         //如果互相interested,切对方分享比低于0.1，则choke对方（分享率过低，吸血节点）
         if (this.getSession().mySessionInfo.getIsInterested()

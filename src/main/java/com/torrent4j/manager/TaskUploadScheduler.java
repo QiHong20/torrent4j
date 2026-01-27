@@ -68,11 +68,14 @@ public class TaskUploadScheduler {
             int id = random.nextInt();
 
 
-            List<Peer> activeUnChokedPeers = new ArrayList<>(task.getTaskPeersManager().getActivePeers()
+            List<Peer> activeUnChokedPeers = new ArrayList<>(task.getTaskPeersManager()
+                    .getActivePeers()
                     .stream()
                     //TODO 考虑并发时的npe问题
                     .filter(v -> !v.getMyPeerSessionInfo().getIsChoked())
                     .filter(v -> v.getPendingRequestCount() > 0)
+                    .filter(v -> !v.haveAll())
+                    .filter(v -> v.getSession().havePieces.cardinality() != task.getMetadataInfo().getPieceCount())
                     .toList());
 
             activeUnChokedPeers.sort((a, b) -> {

@@ -8,10 +8,7 @@ public enum ChokeCondition {
      * 不阻塞
      */
     UNCHOKED(0),
-    /**
-     * 阻塞(对方已下载完成
-     */
-    CHOKED_FINISHED(1),
+
     /**
      * 阻塞（未准备好）
      */
