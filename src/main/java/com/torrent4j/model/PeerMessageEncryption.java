@@ -8,6 +8,7 @@ import com.torrent4j.manager.TaskManager;
 import com.torrent4j.utils.BigIntegers;
 import com.torrent4j.utils.ByteUtils;
 import com.torrent4j.utils.PeerMessageEncode;
+import com.torrent4j.utils.TorrentUtils;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
 import io.netty.channel.Channel;
@@ -438,8 +439,22 @@ public class PeerMessageEncryption {
             }
             return null;
         }
+        data.markReaderIndex();
         byte[] req1Hash = new byte[20];
         data.readBytes(req1Hash);
+        if (TorrentUtils.isPlainHandshake(req1Hash)) {
+            log.warn("onPacket3 出现明文握手,{},role is {}", pendingPeer.getIpPort(), pendingPeer.getRole());
+            if (data.readableBytes() < 48) {
+                data.resetReaderIndex();
+                return null;
+            } else {
+                byte[] restByte = new byte[48];
+                data.readBytes(restByte);
+                return ByteUtils.concat(req1Hash, restByte);
+            }
+        }
+
+
         byte[] req2XorReq3 = new byte[20];
         data.readBytes(req2XorReq3);
 

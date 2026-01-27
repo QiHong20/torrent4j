@@ -71,7 +71,7 @@ public class UtpBtFrameMessageDispatcher {
 //        log.info("转发给peer处理的真实数据,{}", ByteUtils.bytes2HexString(data));
                 this._dispatcherData();
             } catch (Exception e) {
-                log.error("dispatcher error", e);
+                log.error("dispatcher error, peer:{}", peer != null ? peer.getIpPort() : "", e);
                 release();
                 throw e;
             }

@@ -6,15 +6,15 @@ import com.torrent4j.model.Peer;
 /**
  *
  */
-public class PeerStatusEvent extends TorrentPeerEvent {
+public class TorrentPeerStatusEvent extends TorrentPeerEvent {
 
 
-    public PeerStatusEvent(Peer peer, Task task) {
+    public TorrentPeerStatusEvent(Peer peer, Task task) {
         super(task, peer);
     }
 
     @Override
     public TorrentEventType getEventType() {
-        return TorrentEventType.PEER_DISCONNECTED;
+        return TorrentEventType.PEER_STATUS;
     }
 }

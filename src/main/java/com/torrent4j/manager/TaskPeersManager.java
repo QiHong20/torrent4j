@@ -1,7 +1,7 @@
 package com.torrent4j.manager;
 
 import com.torrent4j.enums.PeerMessageTypeEnum;
-import com.torrent4j.manager.event.PeerStatusEvent;
+import com.torrent4j.manager.event.TorrentPeerStatusEvent;
 import com.torrent4j.model.InteractionLogItem;
 import com.torrent4j.model.Peer;
 import com.torrent4j.model.PendingPeer;
@@ -103,7 +103,7 @@ public class TaskPeersManager {
             peer.setLastSampleDownloaded(peer.getDownloaded().get());
             peer.setLastSampleUploaded(peer.getUploaded().get());
 
-            task.emitEvent(new PeerStatusEvent(peer, task));
+            task.emitEvent(new TorrentPeerStatusEvent(peer, task));
         }
     }
 

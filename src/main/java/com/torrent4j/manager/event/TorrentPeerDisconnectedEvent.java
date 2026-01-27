@@ -6,10 +6,10 @@ import com.torrent4j.model.Peer;
 /**
  * Peer断开连接事件（与Peer的连接中断时触发）
  */
-public class PeerDisconnectedEvent extends TorrentPeerEvent {
+public class TorrentPeerDisconnectedEvent extends TorrentPeerEvent {
 
 
-    public PeerDisconnectedEvent(Peer peer, Task task) {
+    public TorrentPeerDisconnectedEvent(Peer peer, Task task) {
         super(task, peer);
     }
 

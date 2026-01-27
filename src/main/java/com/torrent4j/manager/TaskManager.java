@@ -516,6 +516,7 @@ public class TaskManager {
 //                                log.error("已经完成了");
                                 //donothing 比特彗星会进入该分支
                             } else {
+                                //该分支会收到正常握手，13426974546f7272656e742070726f746f636f6c...
                                 byte[] handshakeBytes = pendingPeer.getPeerMessageEncryption().onPacket3(channel, buf, this.getTaskInfoHashList(), pendingPeer, getDhtManager().getNodeId());
                                 if (handshakeBytes != null && handshakeBytes.length >= 68) {
                                     return onHandshakeMessage(channel, ip, port, Unpooled.wrappedBuffer(handshakeBytes));

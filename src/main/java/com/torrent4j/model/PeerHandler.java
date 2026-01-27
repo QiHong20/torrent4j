@@ -6,7 +6,7 @@ import com.torrent4j.enums.PeerSource;
 import com.torrent4j.manager.TaskManager;
 import com.torrent4j.manager.event.BlockRequestedByPeerEvent;
 import com.torrent4j.manager.event.PeerMetadataHandshakeSuccessEvent;
-import com.torrent4j.manager.event.PeerStatusEvent;
+import com.torrent4j.manager.event.TorrentPeerStatusEvent;
 import com.torrent4j.model.message.send.*;
 import com.torrent4j.utils.BEncodeParser;
 import com.torrent4j.utils.PeerMessageDecode;
@@ -181,14 +181,14 @@ public class PeerHandler {
         peer.getPeerSessionInfo().setIsChoked(true);
         // 清除当前peer正在请求的
 //        peer.clearPieceBlockRequest();
-        peer.emitEvent(new PeerStatusEvent(peer, peer.getTask()));
+        peer.emitEvent(new TorrentPeerStatusEvent(peer, peer.getTask()));
     }
 
     public void onUnchokeMessage() {
 //        log.debug("收到peer:{} Unchoke消息, 节点非阻塞", peer.getIpPort());
 
         peer.getPeerSessionInfo().setIsChoked(false);
-        peer.emitEvent(new PeerStatusEvent(peer, peer.getTask()));
+        peer.emitEvent(new TorrentPeerStatusEvent(peer, peer.getTask()));
         //尝试请求更多的 piece
         peer.requestMorePiece();
         this.flush();
@@ -197,14 +197,14 @@ public class PeerHandler {
     public void onInterestedMessage() {
 //        log.debug("收到peer:{} Interested消息", peer.getIpPort());
         peer.getPeerSessionInfo().setIsInterested(true);
-        peer.emitEvent(new PeerStatusEvent(peer, peer.getTask()));
+        peer.emitEvent(new TorrentPeerStatusEvent(peer, peer.getTask()));
         peer.sendInitMessage();
     }
 
     public void onNotInterestedMessage() {
 //        log.debug("收到peer:{} NotInterested消息", peer.getIpPort());
         peer.getPeerSessionInfo().setIsInterested(false);
-        peer.emitEvent(new PeerStatusEvent(peer, peer.getTask()));
+        peer.emitEvent(new TorrentPeerStatusEvent(peer, peer.getTask()));
     }
 
 

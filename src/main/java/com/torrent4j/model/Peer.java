@@ -1,9 +1,6 @@
 package com.torrent4j.model;
 
-import com.torrent4j.enums.ConnectionMode;
-import com.torrent4j.enums.ConnectionRole;
-import com.torrent4j.enums.PeerMessageTypeEnum;
-import com.torrent4j.enums.PeerSource;
+import com.torrent4j.enums.*;
 import com.torrent4j.manager.MetadataPieceManager;
 import com.torrent4j.manager.PieceManager;
 import com.torrent4j.manager.Task;
@@ -364,23 +361,38 @@ public class Peer {
         return session.peerExtendedSupportInfo.getSupportFastExtension();
     }
 
-    public boolean needChoke() {
-        //如果对方当前session的uploadad > 一个piece 且 对方仍然没有下载任何piece
+    /**
+     * 是否需要choke
+     */
+    private ChokeCondition chokeCondition() {
         if (session == null) {
-            return true;
+            return ChokeCondition.CHOKED_NOT_READY;
         }
         //如果任务暂停 则choke
         if (getTask().isPaused() || getTask().isStopped()) {
-            return true;
+            return ChokeCondition.CHOKED_NOT_READY;
         }
 
+        //如果对方当前session的uploadad > 一个piece 且 对方仍然没有下载任何piece,则choke对方（吸血节点）
         if ((this.getUploaded().get() > this.getTask().getMetadataInfo().getPieceLength() * 2L)
-                && this.getSession().havePieces.cardinality() <= 0
-        ) {
-            log.debug("检测到吸血节点:{} choked", getIpPort());
-            return true;
+                && this.getSession().havePieces.cardinality() <= 0) {
+            log.debug("检测到吸血节点(上传速度大于2个piece,且未下载任何piece):{} choked", getIpPort());
+            return ChokeCondition.CHOKED_LEECH1;
         }
-        return false;
+        //如果对面下载进度100%，则choke对方
+        if (this.getSession().havePieces.cardinality() == this.getTask().getMetadataInfo().getPieceCount()) {
+            log.debug("检测到下载完成节点:{} choked", getIpPort());
+            return ChokeCondition.CHOKED_FINISHED;
+        }
+        //如果互相interested,切对方分享比低于0.1，则choke对方（分享率过低，吸血节点）
+        if (this.getSession().mySessionInfo.getIsInterested()
+                && this.getSession().peerSessionInfo.getIsInterested()
+                && this.getPeerShareRatio() < 0.1) {
+            log.debug("检测到吸血节点(分享率低于0.1):{} choked", getIpPort());
+            return ChokeCondition.CHOKED_LEECH2;
+        }
+
+        return ChokeCondition.UNCHOKED;
     }
 
 
@@ -436,7 +448,7 @@ public class Peer {
     }
 
     /**
-     * 检测choke 状态
+     * 检测choke 状态P
      */
     public void checkChokeInterestStatus() {
         if (!getPieceManager().isVerified()) {
@@ -450,30 +462,35 @@ public class Peer {
         if (peerHavePiece == null) {
             return;
         }
+        ChokeCondition chokeCondition = this.chokeCondition();
+        this.session.mySessionInfo.setChokeCondition(chokeCondition);
         if (this.session.mySessionInfo.getIsChoked()
                 && pieceManager.getDownloadedPieces().get() > 0
-                && !this.needChoke()
+                && chokeCondition == ChokeCondition.UNCHOKED
         ) {
             write(new TorrentUnchokeMessage(this));
             this.session.mySessionInfo.setIsChoked(false);
-            this.emitEvent(new PeerStatusEvent(this, getTask()));
+            this.emitEvent(new TorrentPeerStatusEvent(this, getTask()));
         }
-        if (!this.session.mySessionInfo.getIsChoked() && this.needChoke()) {
+        if (!this.session.mySessionInfo.getIsChoked()
+                && chokeCondition != ChokeCondition.UNCHOKED) {
             write(new TorrentChokeMessage(this));
             this.session.mySessionInfo.setIsChoked(true);
-            this.emitEvent(new PeerStatusEvent(this, getTask()));
+            this.emitEvent(new TorrentPeerStatusEvent(this, getTask()));
         }
 
         // 对方有没有的数据则发送 interested
-        if (!this.session.mySessionInfo.getIsInterested() && this.isInterested(localHavePiece, peerHavePiece)) {
+        if (!this.session.mySessionInfo.getIsInterested()
+                && this.isInterested(localHavePiece, peerHavePiece)) {
             write(new TorrentInterestedMessage(this));
             this.session.mySessionInfo.setIsInterested(true);
-            this.emitEvent(new PeerStatusEvent(this, getTask()));
+            this.emitEvent(new TorrentPeerStatusEvent(this, getTask()));
         }
-        if (this.session.mySessionInfo.getIsInterested() && !this.isInterested(localHavePiece, peerHavePiece)) {
+        if (this.session.mySessionInfo.getIsInterested()
+                && !this.isInterested(localHavePiece, peerHavePiece)) {
             write(new TorrentNotInterestedMessage(this));
             this.session.mySessionInfo.setIsInterested(false);
-            this.emitEvent(new PeerStatusEvent(this, getTask()));
+            this.emitEvent(new TorrentPeerStatusEvent(this, getTask()));
         }
     }
 
@@ -531,7 +548,7 @@ public class Peer {
         pieceManager.onPeerDisconnect(this);
         this.session.setClosed(true);
         this.session = null;
-        this.emitEvent(new PeerDisconnectedEvent(this, getTask()));
+        this.emitEvent(new TorrentPeerDisconnectedEvent(this, getTask()));
     }
 
     public boolean haveAll() {

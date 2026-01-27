@@ -782,15 +782,10 @@ public class PieceManager {
         try {
             byte[] bytes = pieceCache.get(pieceIndex);
             byte[] blockData = Arrays.copyOfRange(bytes, blockOffset, blockOffset + blockLength);
-            if (task.getTaskManager().printPeerMessageLog()) {
-                log.debug("发送分片块至peer:{}: pieceIndex: {}, blockIndex: {}, blockLength: {}", peer.getIpPort(), pieceIndex, blockOffset / (16 * 1024), blockLength);
-            }
             peer.writeAndFlush(new TorrentPieceMessage(peer, pieceIndex, blockOffset, blockData));
             peer.addUploaded(blockData.length);
             this.uploadedLength.addAndGet(blockLength);
-
             getTask().emitUploadData(blockLength);
-
         } catch (Exception e) {
             Piece piece = peer.getTask().getPieceManager().getPiece(pieceIndex);
             log.error("torrent:{},{}获取piece:{},{}失败:", getMetadataInfo().getName(), peer.getIpPort(), pieceIndex, piece.isStore(), e);

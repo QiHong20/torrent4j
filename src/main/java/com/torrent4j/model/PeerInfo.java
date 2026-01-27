@@ -1,5 +1,6 @@
 package com.torrent4j.model;
 
+import com.torrent4j.enums.ChokeCondition;
 import com.torrent4j.enums.ConnectionMode;
 import com.torrent4j.enums.ConnectionRole;
 import com.torrent4j.enums.PeerSource;
@@ -84,7 +85,6 @@ public class PeerInfo {
     private int requestingPieceCount;
 
 
-
     enum PeerInfoState {
         CONNECTING,
         CONNECTED,
@@ -102,6 +102,9 @@ public class PeerInfo {
          * 是否感兴趣
          */
         private Boolean isInterested = false;
+
+        private ChokeCondition chokeCondition;
+
     }
 
 
@@ -121,9 +124,13 @@ public class PeerInfo {
         this.mySessionStatus = new PeerInfoSessionStatus();
         this.mySessionStatus.setIsChoked(peer.getMyPeerSessionInfo() != null ? peer.getMyPeerSessionInfo().getIsChoked() : false);
         this.mySessionStatus.setIsInterested(peer.getMyPeerSessionInfo() != null ? peer.getMyPeerSessionInfo().getIsInterested() : false);
+        this.mySessionStatus.setChokeCondition(peer.getMyPeerSessionInfo() != null ? peer.getMyPeerSessionInfo().getChokeCondition() : null);
+
         this.peerSessionStatus = new PeerInfoSessionStatus();
         this.peerSessionStatus.setIsChoked(peer.getPeerSessionInfo() != null ? peer.getPeerSessionInfo().getIsChoked() : false);
         this.peerSessionStatus.setIsInterested(peer.getPeerSessionInfo() != null ? peer.getPeerSessionInfo().getIsInterested() : false);
+        this.peerSessionStatus.setChokeCondition(peer.getPeerSessionInfo() != null ? peer.getPeerSessionInfo().getChokeCondition() : null);
+        
         // 状态
         this.state = peer.isConnecting() ? PeerInfoState.CONNECTED : PeerInfoState.DISCONNECTED;
         this.role = peer.getRole();

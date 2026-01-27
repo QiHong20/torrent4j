@@ -2,6 +2,7 @@ package com.torrent4j.model.message.send;
 
 import com.torrent4j.enums.PeerMessageTypeEnum;
 import com.torrent4j.model.Peer;
+import com.torrent4j.utils.ByteUtils;
 import com.torrent4j.utils.PeerMessageEncode;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
@@ -18,6 +19,11 @@ public class TorrentHandshakeMessage extends TorrentMessage {
     public TorrentHandshakeMessage(Peer peer, byte[] peerId) {
         super(peer, PeerMessageTypeEnum.HandShake);
         this.peerId = peerId;
+    }
+
+    public static void main(String[] args) {
+        byte[] bytes = "BitTorrent protocol".getBytes(StandardCharsets.US_ASCII);
+        System.out.println(ByteUtils.bytes2HexString(bytes));
     }
 
     @Override
