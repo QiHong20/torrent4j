@@ -534,7 +534,7 @@ public class PieceManager {
                 });
         getTask().getTaskManager().flushPieceOnce();
         saveResumeData();
-        if (Objects.equals(havePieces.cardinality(), getMetadataInfo().getPieceCount())) {
+        if (Objects.equals(getHaveAndIgnorePiece().cardinality(), getMetadataInfo().getPieceCount())) {
             task.emitEvent(new TorrentCompletedEvent(task));
         }
     }
