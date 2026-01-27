@@ -13,7 +13,7 @@ public enum ChokeCondition {
      */
     CHOKED_FINISHED(1),
     /**
-     * 阻塞（对方未准备好）
+     * 阻塞（未准备好）
      */
     CHOKED_NOT_READY(2),
 

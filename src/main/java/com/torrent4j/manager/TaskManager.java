@@ -527,7 +527,6 @@ public class TaskManager {
 
                         }
                     } catch (MseVCVerifyException e) {
-
                         //TODO 确认这个分支是否有问题
                         this.reConnectPeer(pendingPeer);
                         throw e;

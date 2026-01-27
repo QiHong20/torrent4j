@@ -387,6 +387,7 @@ public class Peer {
         //如果互相interested,切对方分享比低于0.1，则choke对方（分享率过低，吸血节点）
         if (this.getSession().mySessionInfo.getIsInterested()
                 && this.getSession().peerSessionInfo.getIsInterested()
+                && (this.getSession().getDownloaded().get() > 1024 * 1024 || this.getSession().getUploaded().get() > 1024 * 1024)
                 && this.getPeerShareRatio() < 0.1) {
             log.debug("检测到吸血节点(分享率低于0.1):{} choked", getIpPort());
             return ChokeCondition.CHOKED_LEECH2;

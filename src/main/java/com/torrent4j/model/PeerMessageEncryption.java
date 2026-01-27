@@ -581,10 +581,8 @@ public class PeerMessageEncryption {
             // 2. 验证 VC（8 字节全 0）
             byte[] vc = Arrays.copyOfRange(decryptedData, 0, 8);
             if (!Arrays.equals(vc, MsePeConstants.VC)) {
-//                log.error("[mse]VC 验证失败 vc is {}:{}:{}", ByteUtils.bytes2HexString(vc), pendingPeer.getIp(), pendingPeer.getPort());
-//            throw new MseVCVerifyException();
-                data.resetReaderIndex();
-                data.readByte();
+                log.error("VC 验证失败:{}:{}", pendingPeer.getIp(), pendingPeer.getPort());
+                throw new MseVCVerifyException();
             } else {
 //                log.debug("[mse]vc验证成功");
                 break;

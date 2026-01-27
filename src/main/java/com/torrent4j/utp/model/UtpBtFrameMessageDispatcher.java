@@ -1,5 +1,6 @@
 package com.torrent4j.utp.model;
 
+import com.torrent4j.exception.MseVCVerifyException;
 import com.torrent4j.manager.TaskManager;
 import com.torrent4j.model.Peer;
 import com.torrent4j.model.message.receive.TorrentReceiveKeepAliveMessage;
@@ -70,10 +71,12 @@ public class UtpBtFrameMessageDispatcher {
                 cache.writeBytes(data);
 //        log.info("转发给peer处理的真实数据,{}", ByteUtils.bytes2HexString(data));
                 this._dispatcherData();
+            } catch (MseVCVerifyException e) {
+//                log.error("MseVCVerifyException, peer:{}", peer != null ? peer.getIpPort() : "", e);
+                release();
             } catch (Exception e) {
                 log.error("dispatcher error, peer:{}", peer != null ? peer.getIpPort() : "", e);
                 release();
-                throw e;
             }
 
         });
