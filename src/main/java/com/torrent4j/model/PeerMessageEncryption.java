@@ -567,6 +567,8 @@ public class PeerMessageEncryption {
         byte[] encryptedData = new byte[8 + 4 + 2];
         byte[] decryptedData;
         Rc4Cipher temp;
+        byte[] copyData = ByteUtils.copyByteBuf2Bytes(data);
+
         while (true) {
             temp = inboundCipher.copy();
             data.markReaderIndex();
@@ -581,7 +583,7 @@ public class PeerMessageEncryption {
             // 2. 验证 VC（8 字节全 0）
             byte[] vc = Arrays.copyOfRange(decryptedData, 0, 8);
             if (!Arrays.equals(vc, MsePeConstants.VC)) {
-                log.error("VC 验证失败:{}:{}", pendingPeer.getIp(), pendingPeer.getPort());
+                log.error("VC 验证失败:{}:{},data is {}", pendingPeer.getIp(), pendingPeer.getPort(), ByteUtils.bytes2HexString(copyData));
                 throw new MseVCVerifyException();
             } else {
 //                log.debug("[mse]vc验证成功");

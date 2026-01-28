@@ -350,7 +350,7 @@ public class PeerSession {
     }
 
     public PendingPieceRequest takePendingRequest() {
-        return null;
+        return this.pendingRequestQueue.poll();
     }
 
     public int getPendingRequestCount() {

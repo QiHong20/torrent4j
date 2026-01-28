@@ -4,8 +4,12 @@ import com.torrent4j.manager.Task;
 
 public class TorrentCompletedEvent extends TorrentEvent {
 
-    public TorrentCompletedEvent(Task task) {
+
+    private final String message;
+
+    public TorrentCompletedEvent(Task task, String message) {
         super(task);
+        this.message = message;
     }
 
     @Override

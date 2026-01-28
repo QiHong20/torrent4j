@@ -196,8 +196,28 @@ public class PieceManager {
         //查找本地resume文件，有则通过resume文件初始化,没有则检查文件初始化
         File file = new File(getSavePath(), metadataInfo.getName());
         File resumeFile = task.getResumeFile();
+        //单文件
         if (file.exists() && resumeFile.exists()) {
-            this.verifyFromResumeFile(resumeFile, metadataInfo);
+            //单文件
+            if (metadataInfo.getFiles().size() == 1) {
+                this.verifyFromResumeFile(resumeFile, metadataInfo);
+            }
+            //多文件
+            else {
+                for (TorrentFile metadataInfoFile : metadataInfo.getFiles()) {
+                    if (metadataInfoFile.getPriority() == FilePriority.IGNORE) {
+                        continue;
+                    }
+                    File fullPath = metadataInfoFile.getFullPath(getSavePath(), metadataInfo.getName());
+                    if (!fullPath.exists()) {
+                        fileOperationSingleThreadPool.submit(this::verifyFile);
+                        return;
+                    }
+                }
+                this.verifyFromResumeFile(resumeFile, metadataInfo);
+            }
+
+
         } else {
             fileOperationSingleThreadPool.submit(this::verifyFile);
         }
@@ -245,6 +265,12 @@ public class PieceManager {
 
             this.task.emitEvent(new TorrentCheckedEvent(this.task));
             this.task.getTaskPeersManager().batchOperation(Peer::sendInitMessage);
+            //判断是否完成下载，下载完成则发送完成消息
+            if (this.torrentIsCompleted()) {
+                task.emitEvent(new TorrentCompletedEvent(task, "verify file from resume file"));
+            }
+
+
         } catch (IOException e) {
             log.error("resume file error", e);
             throw new RuntimeException(e);
@@ -265,7 +291,7 @@ public class PieceManager {
 
 
             FileVerifyResult fileVerifyResult = TorrentVerifyUtils.verifyFile(
-                    this.getSavePath(),
+                    this,
                     pieces,
                     metadataInfo,
                     this::getPieceCache,
@@ -274,6 +300,7 @@ public class PieceManager {
             );
             this.havePieces = fileVerifyResult.getHavePieces();
             this.downloadedPieces = new AtomicInteger(this.havePieces.cardinality());
+            this.checkPiecesFlush();
             this.onlyLog(metadataInfo, fileVerifyResult);
 
             this.initPieces();
@@ -287,6 +314,10 @@ public class PieceManager {
             this.verified.set(true);
             this.task.emitEvent(new TorrentCheckedEvent(this.task));
             this.task.getTaskPeersManager().batchOperation(Peer::sendInitMessage);
+            //判断是否完成下载，下载完成则发送完成消息
+            if (this.torrentIsCompleted()) {
+                task.emitEvent(new TorrentCompletedEvent(task, "verify file"));
+            }
         } catch (Exception e) {
             log.error("文件校验异常", e);
             throw new RuntimeException(e);
@@ -547,9 +578,15 @@ public class PieceManager {
                 });
         getTask().getTaskManager().flushPieceOnce();
         saveResumeData();
-        if (Objects.equals(getHaveAndIgnorePiece().cardinality(), getMetadataInfo().getPieceCount())) {
-            task.emitEvent(new TorrentCompletedEvent(task));
+        if (this.torrentIsCompleted()) {
+            task.emitEvent(new TorrentCompletedEvent(task, "flushing"));
+
         }
+
+    }
+
+    private boolean torrentIsCompleted() {
+        return Objects.equals(getHaveAndIgnorePiece().cardinality(), getMetadataInfo().getPieceCount());
     }
 
     /**
@@ -943,5 +980,15 @@ public class PieceManager {
      */
     public int getNeedDownloadPieceCount() {
         return Math.toIntExact(pieces.values().stream().filter(v -> v.getPriority() != PiecePriority.IGNORE).count());
+    }
+
+    public void pushPieceToWaitWritten(Integer pieceIndex) {
+        try {
+            Piece piece = pieces.get(pieceIndex);
+            piece.setIsDownloadDone();
+            this.waitFlushPieces.put(piece);
+        } catch (Exception e) {
+            log.error("pushPieceToWaitWritten error: {}", e.getMessage(), e);
+        }
     }
 }

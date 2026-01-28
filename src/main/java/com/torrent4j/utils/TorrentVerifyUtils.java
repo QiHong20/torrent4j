@@ -1,6 +1,7 @@
 package com.torrent4j.utils;
 
 import com.torrent4j.enums.PiecePriority;
+import com.torrent4j.manager.PieceManager;
 import com.torrent4j.model.*;
 import lombok.extern.slf4j.Slf4j;
 
@@ -24,12 +25,14 @@ public class TorrentVerifyUtils {
         void notifyVerifyPiece(Integer pieceIndex);
     }
 
-    public static FileVerifyResult verifyFile(File savePath,
+    public static FileVerifyResult verifyFile(
+            PieceManager pieceManager,
                                               Map<Integer, Piece> pieceMap,
                                               MetadataInfo metadataInfo,
                                               Function<Integer, byte[]> getPieceCache,
                                               VerifyNotifier verifyNotifier,
                                               VerifyPieceNotifier verifyPieceNotifier) {
+        File savePath = pieceManager.getSavePath();
         try {
             int pieceLength = metadataInfo.getPieceLength();
 //            int threadSize = pieceLength / 1024 / 20;
@@ -52,7 +55,7 @@ public class TorrentVerifyUtils {
                 if (i == 0) {
                     //单一生产者
                     executorService.submit(() -> {
-                        produceVerUnit(savePath, pieceMap, metadataInfo, pieceLength, waitVerifyPiece, getPieceCache);
+                        produceVerUnit(savePath, pieceMap, metadataInfo, pieceLength, waitVerifyPiece, getPieceCache, pieceManager);
                     });
                 } else {
                     //多消费者
@@ -131,7 +134,8 @@ public class TorrentVerifyUtils {
                                        Map<Integer, Piece> pieceMap,
                                        MetadataInfo metadataInfo,
                                        int pieceLength,
-                                       LinkedBlockingQueue<VerifyUnit> waitVerifyPiece, Function<Integer, byte[]> getPieceCache) {
+                                       LinkedBlockingQueue<VerifyUnit> waitVerifyPiece,
+                                       Function<Integer, byte[]> getPieceCache, PieceManager pieceManager) {
         Map<Integer, RandomAccessFile> fileMap = new HashMap<>();
         try {
             Set<Integer> notExistFile = new HashSet<>();
@@ -186,14 +190,16 @@ public class TorrentVerifyUtils {
 //                    log.debug("push 第{}/{}个校验单元,当前积累：{}个", pieceIndex, metadataInfo.getPieceCount(), waitVerifyPiece.size());
                 } else {
                     byte[] data = getPieceCache.apply(pieceIndex);
+
                     if (data != null) {
                         waitVerifyPiece.put(new VerifyUnit(data, pieceIndex));
+                        piece.setData(data);
+                        pieceManager.pushPieceToWaitWritten(pieceIndex);
                     }
                 }
             }
 
             //获取缓存中的数据
-
 
             VerifyUnit verifyUnit = new VerifyUnit();
             verifyUnit.setPieceIndex(-1);

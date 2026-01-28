@@ -34,6 +34,9 @@ public class Piece {
 
     private Map<Integer, byte[]> blockDataMap;
 
+    @Setter
+    private byte[] data;
+
     /**
      * 是否已经存储
      */
@@ -147,6 +150,7 @@ public class Piece {
     public synchronized void setIsStore() {
         this.isStore.set(true);
         this.blockDataMap = null;
+        this.data = null;
         for (Integer fileIndex : belongsFileIndexArr) {
             this.writtenThisFile(fileIndex);
         }
@@ -321,6 +325,9 @@ public class Piece {
     }
 
     public byte[] getData() {
+        if (data != null) {
+            return data;
+        }
         try {
             ByteArrayOutputStream baos = new ByteArrayOutputStream();
             for (int i = 0; i < this.blockAmount; i++) {
@@ -330,7 +337,9 @@ public class Piece {
                 }
                 baos.write(blockData);
             }
-            return baos.toByteArray();
+            data = baos.toByteArray();
+            blockDataMap = null;
+            return data;
         } catch (Exception e) {
             log.error("error is", e);
             throw new RuntimeException(e);
