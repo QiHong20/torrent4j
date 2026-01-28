@@ -17,7 +17,6 @@ public class TcpPeerConnectionManagerTests {
 
     /**
      * 从一个peer,通过magnet下载全部（metadataInfo 、file piece
-     * TODO metadata 从高版本transmission 和qbittorrent中获取有问题，先测试torrent文件
      */
     @Test
     public void downloadAllFromOnePeerAndMagnetLink() throws InterruptedException {
