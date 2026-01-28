@@ -258,6 +258,7 @@ public class PeerHandler {
         }
         peer.getPieceManager().onBlockReceived(peer, pieceIndex, offset / (16 * 1024), blockData);
         peer.onReceivedPieceBlock(pieceIndex, offset / (16 * 1024), blockData.length);
+        // 增加下载量（节点统计
         this.peer.addDownloaded(blockData.length);
 
         peer.requestMorePiece();

@@ -48,9 +48,6 @@ public class TorrentResumeData {
     @Setter
     private List<PeerInfo> activePeers;
 
-    @Getter
-    @Setter
-    private long totalDownload;
 
     @Getter
     @Setter
@@ -64,7 +61,6 @@ public class TorrentResumeData {
         try {
             Map<String, Object> data = Maps.newHashMap();
             data.put("info_hash", infoHash);
-            data.put("total_download", totalDownload);
             data.put("total_upload", totalUpload);
             data.put("completed_pieces", completedPieces);
             // 下载中的piece 存储方式 pieceIndex:blockIndex:blockLength
@@ -182,7 +178,6 @@ public class TorrentResumeData {
             index += blockLength;
         }
         resumeData.downloadingPieces = downloadingPieces;
-        resumeData.totalDownload = BEncodeParser.getLong(map, "total_download");
         resumeData.totalUpload = BEncodeParser.getLong(map, "total_upload");
         return resumeData;
     }

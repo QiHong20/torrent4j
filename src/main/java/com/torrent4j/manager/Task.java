@@ -77,6 +77,8 @@ public class Task {
 
     //TODO 失效情况
     private AtomicBoolean isValid = new AtomicBoolean(true);
+
+
     /**
      * 单线程池 用于查找peer
      */
@@ -262,9 +264,12 @@ public class Task {
         if (this.pieceManager.getHavePieces() == null) {
             return 0.0d;
         }
+        if (this.getPieceManager().getNeedDownloadLength() <= 0) {
+            return 0.0d;
+        }
 
-
-        return this.pieceManager.getHavePieces().cardinality() / (double) this.pieceManager.getNeedDownloadPieceCount();
+        return (double) this.getDownload() / this.getPieceManager().getNeedDownloadLength();
+//        return this.pieceManager.getHavePieces().cardinality() / (double) this.pieceManager.getNeedDownloadPieceCount();
     }
 
 
