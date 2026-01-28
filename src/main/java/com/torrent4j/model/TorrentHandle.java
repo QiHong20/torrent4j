@@ -65,9 +65,6 @@ public class TorrentHandle {
         return task.havePiece(pieceIndex);
     }
 
-    public boolean isValid() {
-        return task.isValid();
-    }
 
     /**
      * 暂停任务（停止所有网络活动，但保持状态）

@@ -16,7 +16,6 @@ import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * piece对象
- * TODO 防止piece下载中途没资源，导致内存占着， 后面加上缓存byte至本地，添加pause和resume方法，用于暂停和恢复
  */
 @Slf4j
 public class Piece {

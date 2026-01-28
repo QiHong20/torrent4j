@@ -9,6 +9,12 @@ public class TorrentReceiveSuggestMessage extends TorrentReceiveMessage {
     @Getter
     private final int pieceIndex;
 
+    @Override
+    public String getChineseDesc() {
+        return String.format("%s[%d]", type.getChineseDesc(), pieceIndex);
+
+    }
+
     public TorrentReceiveSuggestMessage(Peer peer, byte[] payload) {
         super(peer, PeerMessageTypeEnum.SUGGEST, payload);
 

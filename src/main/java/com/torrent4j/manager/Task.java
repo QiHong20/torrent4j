@@ -19,7 +19,6 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
-import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * 任务实体
@@ -75,8 +74,6 @@ public class Task {
     @Getter
     private ConnectionMode connectionMode = ConnectionMode.UTP_TCP;
 
-    //TODO 失效情况
-    private AtomicBoolean isValid = new AtomicBoolean(true);
 
 
     /**
@@ -277,7 +274,9 @@ public class Task {
      * 当前是否允许连接 （判断是否是暂停状态等
      */
     public boolean canConnect() {
-        //TODO
+        if (this.state == TaskState.STOP) {
+            return false;
+        }
         return true;
     }
 
@@ -307,9 +306,6 @@ public class Task {
     }
 
 
-    public boolean isValid() {
-        return isValid.get();
-    }
 
     public void piecePriority(int pieceIndex, PiecePriority priority) {
         pieceManager.piecePriority(pieceIndex, priority);

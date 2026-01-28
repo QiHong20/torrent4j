@@ -347,29 +347,18 @@ public class TaskManager {
         return new TorrentHandle(task);
     }
 
-    /**
-     * 从本地文件中恢复任务
-     *
-     * @param resumeFilePath 恢复文件路径
-     */
-    public TorrentHandle resumeTask(String resumeFilePath) {
-        //TODO
-        return null;
-    }
-
 
     public Task getTask(String infoHash) {
         return this.tasks.get(infoHash.toLowerCase());
     }
 
-    public Task getRunningTask(String infoHash) {
-        //TODO
-        return this.tasks.get(infoHash.toLowerCase());
+    public Task getTask(byte[] infoHash) {
+        return tasks.get(ByteUtils.bytes2HexString(infoHash).toLowerCase());
     }
 
+
     public List<Task> getRunningTasks() {
-        //TODO 过滤出正在运行的任务
-        return this.tasks.values().stream().toList();
+        return this.tasks.values().stream().filter(Task::isRunning).toList();
     }
 
     public MetadataInfo getMetadataInfo(File torrentFile) {
@@ -620,7 +609,7 @@ public class TaskManager {
         }
 
         //查找 task
-        Task task = getRunningTask(ByteUtils.bytes2HexString(decode.getInfoHashBytes()));
+        Task task = getTask(decode.getInfoHashBytes());
         if (task == null) {
             log.warn("未找到任务,infoHash:{}", fileInfoHash);
             NettyUtils.closeChannel(channel);
@@ -868,10 +857,6 @@ public class TaskManager {
         trackerManager.shutdown();
         tcpServer.shutdown();
         udpServer.shutdown();
-    }
-
-    public Task getTask(byte[] infoHash) {
-        return tasks.get(ByteUtils.bytes2HexString(infoHash));
     }
 
 

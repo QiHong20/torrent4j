@@ -310,7 +310,6 @@ public class PeerHandler {
         log.debug("收到peer:{} 拒绝请求 | pieceIndex={}, blockIndex={}, length={}", peer.getIpPort(), pieceIndex, blockIndex, length);
         peer.getPieceManager().onPeerBlockReject(peer, pieceIndex, blockIndex);
         peer.onRejectPieceBlock(pieceIndex, blockIndex);
-        //TODO
     }
 
 
