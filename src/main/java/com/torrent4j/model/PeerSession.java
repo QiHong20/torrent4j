@@ -350,10 +350,14 @@ public class PeerSession {
     }
 
     public PendingPieceRequest takePendingRequest() {
-        return this.pendingRequestQueue.poll();
+        return null;
     }
 
     public int getPendingRequestCount() {
         return this.pendingRequestQueue.size();
+    }
+
+    public void removePendingBlockRequest(int pieceIndex, int blockOffset) {
+        this.pendingRequestQueue.removeIf(pendingPieceRequest -> pendingPieceRequest.getPieceIndex() == pieceIndex && pendingPieceRequest.getBlockOffset() == blockOffset);
     }
 }

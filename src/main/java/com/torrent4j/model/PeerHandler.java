@@ -14,8 +14,6 @@ import com.torrent4j.utils.bencode.BEncodeElement;
 import com.torrent4j.utils.bencode.DictBEncodeElement;
 import lombok.extern.slf4j.Slf4j;
 
-import java.nio.ByteBuffer;
-import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.List;
@@ -266,18 +264,10 @@ public class PeerHandler {
     }
 
 
-    public void onCancelMessage(byte[] payload) {
-//        log.debug("收到peer:{} cancel消息", peer.getIpPort());
-        ByteBuffer buffer = ByteBuffer.wrap(payload)
-                .order(ByteOrder.BIG_ENDIAN);
-        int pieceIndex = buffer.getInt();  // 读取 4 字节 → pieceIndex
-
-        this.onCancel(pieceIndex);
-    }
-
-    public void onCancel(int pieceIndex) {
+    public void onCancel(int pieceIndex, int blockOffset) {
         log.debug("收到peer:{} cancel消息", peer.getIpPort());
-        //TODO 取消上传队列中的piece
+        //取消上传队列中的piece
+        getSession().removePendingBlockRequest(pieceIndex, blockOffset);
     }
 
 

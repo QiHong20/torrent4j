@@ -496,7 +496,7 @@ public class Peer {
     }
 
     /**
-     * 判断是否感兴趣 TODO 待确认
+     * 判断是否感兴趣
      */
     private boolean isInterested(BitSet localHavePiece, BitSet peerHavePiece) {
         // 1. 前置校验：空值/异常场景直接返回 false
@@ -813,7 +813,7 @@ public class Peer {
                 case PIECE ->
                         peerHandler.onPiece(((TorrentReceivePieceMessage) torrentReceiveMessage).getPieceIndex(), ((TorrentReceivePieceMessage) torrentReceiveMessage).getBlockOffset(), ((TorrentReceivePieceMessage) torrentReceiveMessage).getBlockData());
                 case CANCEL ->
-                        peerHandler.onCancel(((TorrentReceiveCancelMessage) torrentReceiveMessage).getPieceIndex());
+                        peerHandler.onCancel(((TorrentReceiveCancelMessage) torrentReceiveMessage).getPieceIndex(), ((TorrentReceiveCancelMessage) torrentReceiveMessage).getBlockOffset());
                 //Peers supporting the DHT set the last bit of the 8-byte reserved flags exchanged in the BitTorrent protocol handshake. Peer receiving a handshake indicating the remote peer supports the DHT should send a PORT message. It begins with byte 0x09 and has a two byte payload containing the UDP port of the DHT node in network byte order. Peers that receive this message should attempt to ping the node on the received port and IP address of the remote peer. If a response to the ping is recieved, the node should attempt to insert the new contact information into their routing table according to the usual rules.
                 //https://www.bittorrent.org/beps/bep_0005.html#bittorrent-protocol-extension
                 case PORT -> peerHandler.onDhtPort(((TorrentReceivePortMessage) torrentReceiveMessage).getPort());
