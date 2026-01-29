@@ -352,6 +352,12 @@ public class PeerMessageEncryption {
         ByteBuf packet2 = buildPublicKeyPacket(Ya, pad);
         MseHandshakeMessage msg = new MseHandshakeMessage(packet2, peerId, pendingPeer);
         channel.writeAndFlush(msg);
+
+//        ///////////////////////////////////////模拟分两次发送pad的情况/////////////////////////////////////////////////////////////
+//        byte[] pad2 = MsePeConstants.generatePadData();
+//        MseHandshakeMessage msgPad = new MseHandshakeMessage(Unpooled.wrappedBuffer(pad2), peerId, pendingPeer);
+//        channel.writeAndFlush(msgPad);
+//        /// ////////////////////////////////////////////////////////////////////////////////////////////////////
         // 6. 更新状态
         state = MseHandshakeState.PUBLIC_KEY_EXCHANGED;
     }
@@ -407,6 +413,7 @@ public class PeerMessageEncryption {
             // 8. 读取并丢弃 Packet 2 中的填充数据（仅同步通道，无实际意义）
             int padLength = dataLen - 96;
             if (padLength > 0) {
+                pendingPeer.getConnectionAttempt().setAttemptPacket2Bytes(padLength);
 //                log.debug("[mse]Packet 2 pad data: {}", s);
                 data.skipBytes(padLength);
 //                log.debug("[mse]Discarded Packet 2 pad data (length: {})", padLength);
@@ -565,11 +572,15 @@ public class PeerMessageEncryption {
         byte[] encryptedData = new byte[8 + 4 + 2];
         byte[] decryptedData;
         Rc4Cipher temp;
-        byte[] copyData = ByteUtils.copyByteBuf2Bytes(data);
-        boolean isVerifySuccess = false;
         while (true) {
             temp = inboundCipher.copy();
             data.markReaderIndex();
+            //添加一个终止条件，最多尝试10次
+            if (pendingPeer.getConnectionAttempt().getAttemptPacket2Bytes() > 512) {
+                log.error("[mse]异常情况，{},packet4 解密失败,pad大小：{},infoHash:{}", pendingPeer.getIpPort(), pendingPeer.getConnectionAttempt().getAttemptPacket2Bytes(), pendingPeer.getFileNodeId() != null ? ByteUtils.bytes2HexString(pendingPeer.getFileNodeId()) : "");
+                throw new MseVCVerifyException();
+            }
+
             if (data.readableBytes() < 14) {
                 return;
             }
@@ -581,17 +592,16 @@ public class PeerMessageEncryption {
             // 2. 验证 VC（8 字节全 0）
             byte[] vc = Arrays.copyOfRange(decryptedData, 0, 8);
             if (!Arrays.equals(vc, MsePeConstants.VC)) {
-                continue;
-
+                //往后读一位
+                data.resetReaderIndex();
+                data.readByte();
+                pendingPeer.getConnectionAttempt().setAttemptPacket2Bytes(pendingPeer.getConnectionAttempt().getAttemptPacket2Bytes() + 1);
             } else {
-//                log.debug("[mse]vc验证成功");
-                isVerifySuccess = true;
+                if (taskManager.printMseLog()) {
+                    log.debug("[mse]vc验证成功,pad大小:{}", pendingPeer.getConnectionAttempt().getAttemptPacket2Bytes());
+                }
                 break;
             }
-        }
-        if (!isVerifySuccess) {
-            log.error("[mse]VC verify failed");
-            throw new MseVCVerifyException();
         }
         data.markReaderIndex();
         ByteBuf decryptedBuf = Unpooled.wrappedBuffer(Arrays.copyOfRange(decryptedData, 8, 14));

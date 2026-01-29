@@ -43,6 +43,7 @@ public class PendingPeer {
     private byte utPexFlag;
 
 
+
     /**
      * 当前的连接模式
      */
@@ -112,6 +113,7 @@ public class PendingPeer {
             return false;
         } else {
             this.connectionAttempt = nextConnectionAttempt;
+
             if (this.connectionAttempt.isEncrypted()) {
                 this.initEncryption(taskManager);
             }
