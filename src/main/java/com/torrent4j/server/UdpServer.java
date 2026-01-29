@@ -91,7 +91,9 @@ public class UdpServer {
 
             // 绑定端口并启动监听
             channel = bootstrap.bind().sync().channel();
-            log.debug("LSD单通道启动成功（发送+监听），绑定端口：" + LsdConstants.LSD_MULTICAST_PORT);
+            if (taskManager.printLsdLog()) {
+                log.debug("LSD单通道启动成功（发送+监听），绑定端口：" + LsdConstants.LSD_MULTICAST_PORT);
+            }
             // 启动定时广播任务
             scheduler.scheduleAtFixedRate(this::sendLsdMessage, 0, LsdConstants.ANNOUNCE_INTERVAL, TimeUnit.MILLISECONDS);
 

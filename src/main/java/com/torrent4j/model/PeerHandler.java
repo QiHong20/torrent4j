@@ -232,7 +232,9 @@ public class PeerHandler {
         //判断是否请求过这个pieceBlock,请求过则返回reject
         peer.checkChokeInterestStatus();
         if (peer.getSession().getMySessionInfo().getIsChoked()) {
-            return;
+            if (getSession().getPendingRequestCount() > 12) {
+                return;
+            }
         }
 
         //检测是否需要choke对方
