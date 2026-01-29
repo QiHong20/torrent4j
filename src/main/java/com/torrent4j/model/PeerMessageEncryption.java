@@ -3,6 +3,7 @@ package com.torrent4j.model;
 import com.torrent4j.encryption.MsePeConstants;
 import com.torrent4j.encryption.Rc4Cipher;
 import com.torrent4j.enums.MseHandshakeState;
+import com.torrent4j.exception.MsePacket3VerifyException;
 import com.torrent4j.exception.MseVCVerifyException;
 import com.torrent4j.manager.TaskManager;
 import com.torrent4j.utils.BigIntegers;
@@ -118,12 +119,23 @@ public class PeerMessageEncryption {
         //=========================== 2. 发送 Packet 1（公钥 + 随机填充）
         byte[] pad = MsePeConstants.generatePadData();
         ByteBuf packet1 = this.buildPublicKeyPacket(Ya, pad);
+//        ByteBuf packet1 = this.buildPublicKeyPacket(Ya, new byte[0]);
         if (taskManager.printMseLog()) {
-            log.debug("[mse] role:{},发送{}  packet1 消息 ", pendingPeer.getRole(), pendingPeer.getIpPort());
+            log.debug("[mse] role:{},发送{}  packet1 消息 ,length:{}", pendingPeer.getRole(), pendingPeer.getIpPort(), packet1.readableBytes());
         }
         MseHandshakeMessage msg = new MseHandshakeMessage(packet1, peerId, pendingPeer);
         channel.writeAndFlush(msg);
+
+
+        /// ////////////////////////////////////模拟packet1 pad 分两次发送////////////////////////////////////////////////////////
+//
+//        byte[] pad2 = MsePeConstants.generatePadData();
+//        log.info("发送第二个packet1 pad ,length:{}",  pad2.length);
+//        MseHandshakeMessage msgPad = new MseHandshakeMessage(Unpooled.wrappedBuffer(pad2), peerId, pendingPeer);
+//        channel.writeAndFlush(msgPad);
+        /// ////////////////////////////////////////////////////////////////////////////////////////////
         state = MseHandshakeState.WAITING_FOR_PUBLIC_KEY;
+
     }
 
     /**
@@ -141,7 +153,7 @@ public class PeerMessageEncryption {
      * <a href="https://jwodder.github.io/kbits/posts/bt-encrypt/">参考资料</a>
      *
      */
-    private void sendClientPacket3(Channel channel, PendingPeer pendingPeer, byte[] peerId) {
+    private void sendPacket3(Channel channel, PendingPeer pendingPeer, byte[] peerId) {
 
         // 前置校验：确保共享密钥已初始化（双重防护）
         if (this.SBytes == null || this.SBytes.length != 96) {
@@ -274,8 +286,7 @@ public class PeerMessageEncryption {
             channel.writeAndFlush(mseHandshakeMessagePacket3);
 
             if (taskManager.printMseLog()) {
-
-                log.debug("[mse]Client 发送 MSE/PE Packet 3");
+                log.debug("[mse]{} 发送 MSE/PE Packet 3 to {},length: {}", pendingPeer.getRole(), pendingPeer.getIpPort(), packet3.readableBytes());
             }
             // ==================== 5. 释放缓冲区（避免内存泄漏）====================
             verifySegment.release();
@@ -328,7 +339,7 @@ public class PeerMessageEncryption {
             return;
         }
         if (taskManager.printMseLog()) {
-            log.debug("[mse]服务端收到Packet1, length is {}", dataLen);
+            log.debug("[mse]role:{} 收到Packet1, length is {}", pendingPeer.getRole(), dataLen);
         }
         // 2. 提取 Client 公钥（前 96 字节）
         byte[] clientPublicKey = new byte[96];
@@ -341,38 +352,35 @@ public class PeerMessageEncryption {
 //        this.sharedSecretBytes = MsePeConstants.toFixedLengthBytes(S, 96);
         this.SBytes = BigIntegers.encodeUnsigned(S, 96);
         if (taskManager.printMseLog()) {
-            log.debug("[mse]服务端生成共享密钥：{}", ByteUtils.bytes2HexString(SBytes));
+            log.debug("[mse] role:{} 生成共享密钥：,剩余{}字节", pendingPeer.getRole(), data.readableBytes());
         }
 
-        byte[] padding = new byte[data.readableBytes()];
-        data.readBytes(padding);
+//        byte[] padding = new byte[data.readableBytes()];
+//        data.readBytes(padding);
 
         // 5. 发送 Packet 2（Server 公钥 + 随机填充）
         byte[] pad = MsePeConstants.generatePadData();
         ByteBuf packet2 = buildPublicKeyPacket(Ya, pad);
         MseHandshakeMessage msg = new MseHandshakeMessage(packet2, peerId, pendingPeer);
         channel.writeAndFlush(msg);
+        // 6. 更新状态
+        state = MseHandshakeState.PUBLIC_KEY_EXCHANGED;
+        if (taskManager.printMseLog()) {
+            log.debug("[mse] role:{} 发送Packet2, length is {}", pendingPeer.getRole(), packet2.readableBytes());
+        }
 
-//        ///////////////////////////////////////模拟分两次发送pad的情况/////////////////////////////////////////////////////////////
+//        ///////////////////////////////////////模拟分两次发送packet2 pad的情况/////////////////////////////////////////////////////////////
 //        byte[] pad2 = MsePeConstants.generatePadData();
 //        MseHandshakeMessage msgPad = new MseHandshakeMessage(Unpooled.wrappedBuffer(pad2), peerId, pendingPeer);
 //        channel.writeAndFlush(msgPad);
 //        /// ////////////////////////////////////////////////////////////////////////////////////////////////////
-        // 6. 更新状态
-        state = MseHandshakeState.PUBLIC_KEY_EXCHANGED;
+
     }
 
     /**
      * 收到packet2 （公钥
      */
     public void onPacket2(Channel channel, ByteBuf data, PendingPeer pendingPeer, byte[] peerId) {
-
-        // 1. 校验数据可读性（避免空数据）
-        if (!data.isReadable()) {
-            log.error("[mse]Client received empty Packet 2");
-            return;
-        }
-
         int dataLen = data.readableBytes();
         if (taskManager.printMseLog()) {
             log.debug("[mse]Client 处理 Packet 2 {}( length: {})", pendingPeer.getIpPort(), dataLen);
@@ -420,7 +428,7 @@ public class PeerMessageEncryption {
             }
 
             // 9. 发送 Packet 3（触发加密器初始化 + 加密协商）
-            this.sendClientPacket3(channel, pendingPeer, peerId);
+            this.sendPacket3(channel, pendingPeer, peerId);
             if (taskManager.printMseLog()) {
                 log.debug("[mse]Client on Packet 2 发送 Packet 3 {} ", pendingPeer.getIpPort());
             }
@@ -437,45 +445,58 @@ public class PeerMessageEncryption {
      * Server 处理 Client 发送的 Packet 3（加密协商与验证）
      */
     public byte[] onPacket3(Channel channel, ByteBuf data, List<byte[]> infoHashList, PendingPeer pendingPeer, byte[] peerId) {
-        // 1. 提取验证段（前 40 字节）
-        if (data.readableBytes() < 40) {
-            if (taskManager.printMseLog()) {
-                log.debug("[mse]Packet 3 too short (missing verify segment)");
-            }
-            return null;
+        if (taskManager.printMseLog()) {
+            log.debug("[mse]服务端收到Packet3, length is {}", data.readableBytes());
         }
-        data.markReaderIndex();
-        byte[] req1Hash = new byte[20];
-        data.readBytes(req1Hash);
-        if (TorrentUtils.isPlainHandshake(req1Hash)) {
-            log.warn("onPacket3 出现明文握手,{},role is {}", pendingPeer.getIpPort(), pendingPeer.getRole());
-            if (data.readableBytes() < 48) {
-                data.resetReaderIndex();
+        // 2. 验证 req1 哈希（HASH("req1" + S)）
+        byte[] expectedReq1Hash = MsePeConstants.sha1(MsePeConstants.REQ1, SBytes);
+        byte[] receiveReq1Hash = new byte[20];
+        byte[] total = ByteUtils.copyByteBuf2Bytes(data);
+        while (true) {
+            if (pendingPeer.getAttemptPacket1Bytes() > 512) {
+                log.error("[mse]服务端收到：{}，Packet3 填充数据超过了512字节,mse 握手失败,剩余数据数量:{}", pendingPeer.getIpPort(), data.readableBytes());
+                log.error("总数据:{}", ByteUtils.bytes2HexString(total));
+                log.error("剩余数据:{}", ByteUtils.bytes2HexString(ByteUtils.copyByteBuf2Bytes(data)));
+                log.error("expectedReq1Hash:{}", ByteUtils.bytes2HexString(expectedReq1Hash));
+
+                throw new MsePacket3VerifyException("Packet 3 填充数据超过了512字节,mse 握手失败");
+            }
+            // 1. 提取验证段（前 40 字节）
+            if (data.readableBytes() < 40) {
+                if (taskManager.printMseLog()) {
+                    log.debug("[mse]{} role is {}, Packet 3 too short (missing verify segment)", pendingPeer.getIpPort(), pendingPeer.getRole());
+                }
                 return null;
+            }
+            data.markReaderIndex();
+
+            data.readBytes(receiveReq1Hash);
+            //明文握手则直接返回走明文握手逻辑
+            if (TorrentUtils.isPlainHandshake(receiveReq1Hash)) {
+                log.warn("onPacket3 出现明文握手,{},role is {}", pendingPeer.getIpPort(), pendingPeer.getRole());
+                if (data.readableBytes() < 48) {
+                    data.resetReaderIndex();
+                    return null;
+                } else {
+                    byte[] restByte = new byte[48];
+                    data.readBytes(restByte);
+                    return ByteUtils.concat(receiveReq1Hash, restByte);
+                }
+            }
+            if (Arrays.equals(receiveReq1Hash, expectedReq1Hash)) {
+                break;
             } else {
-                byte[] restByte = new byte[48];
-                data.readBytes(restByte);
-                return ByteUtils.concat(req1Hash, restByte);
+                data.resetReaderIndex();
+                data.skipBytes(1);
+                pendingPeer.setAttemptPacket1Bytes(pendingPeer.getAttemptPacket1Bytes() + 1);
             }
         }
-
-
         byte[] req2XorReq3 = new byte[20];
         data.readBytes(req2XorReq3);
 
         if (taskManager.printMseLog()) {
-            log.debug("[mse]收到req1Hash (HASH(\"req1\" + S)):{}", ByteUtils.bytes2HexString(req1Hash));
+            log.debug("[mse]收到req1Hash (HASH(\"req1\" + S)):{}", ByteUtils.bytes2HexString(receiveReq1Hash));
             log.debug("[mse]收到req2Hash XOR req3Hash:{}", ByteUtils.bytes2HexString(req2XorReq3));
-        }
-        // 2. 验证 req1 哈希（HASH("req1" + S)）
-        byte[] expectedReq1Hash = MsePeConstants.sha1(MsePeConstants.REQ1, SBytes);
-        if (!Arrays.equals(req1Hash, expectedReq1Hash)) {
-            log.error("[mse]{}:{} req1 hash verify failed, expected:{},actual:{}", pendingPeer.getIp(),
-                    pendingPeer.getPort(),
-                    ByteUtils.bytes2HexString(expectedReq1Hash),
-                    ByteUtils.bytes2HexString(req1Hash));
-            throw new MseVCVerifyException();
-//            return null;
         }
 
         // 3. 验证 SKEY（infoHash 一致性）
@@ -485,17 +506,10 @@ public class PeerMessageEncryption {
         List<byte[]> list = infoHashList.stream().filter(v -> Arrays.equals(expectedReq2Hash, MsePeConstants.sha1(MsePeConstants.REQ2, v))).toList();
         if (list.isEmpty()) {
             log.debug("未找到匹配的Infohash:{}", ByteUtils.bytes2HexString(expectedReq2Hash));
-//            log.error("[mse]SKEY (infoHash) verify failed");
             return null;
         }
         pendingPeer.setFileNodeId(list.get(0));
         this.SKEY = list.get(0);
-
-//        byte[] actualReq2Hash = MsePeConstants.sha1(MsePeConstants.REQ2, SKEY);
-//        if (!Arrays.equals(expectedReq2Hash, actualReq2Hash)) {
-//            log.error("[mse]SKEY (infoHash) verify failed");
-//            return;
-//        }
 
         // 4. 初始化 RC4 加密器（Server 与 Client 反向）
         byte[] inboundKey = MsePeConstants.deriveRc4Key(true, SBytes, SKEY); // 接收 Client 数据的密钥
@@ -551,7 +565,7 @@ public class PeerMessageEncryption {
         } else {
             log.warn("[mse]异常情况，{},未找到ia,剩余字节数：{},infoHash:{}", pendingPeer.getIpPort(), decryptedBuf.readableBytes(), pendingPeer.getFileNodeId() != null ? ByteUtils.bytes2HexString(pendingPeer.getFileNodeId()) : "");
         }
-
+        decryptedBuf.release();
 
         // 10. 发送 Packet 4（Server 响应）
         sendServerPacket4(channel, pendingPeer, peerId);

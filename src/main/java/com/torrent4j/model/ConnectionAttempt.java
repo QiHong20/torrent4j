@@ -20,6 +20,7 @@ public class ConnectionAttempt {
     @Getter
     private int attemptPacket2Bytes = 0;
 
+
     ConnectionAttempt(ConnectionMode mode, boolean encrypted) {
         this.mode = mode;
         this.encrypted = encrypted;

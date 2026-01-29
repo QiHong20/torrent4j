@@ -582,7 +582,7 @@ public class PieceManager {
         saveResumeData();
         if (this.torrentIsCompleted()) {
             task.emitEvent(new TorrentCompletedEvent(task, "flushing"));
-
+            this.saveResumeDataNow();
         }
 
     }

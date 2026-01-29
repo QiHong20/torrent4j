@@ -50,6 +50,12 @@ public class PendingPeer {
     @Getter
     private ConnectionAttempt connectionAttempt;
 
+    /**
+     * 【mse】server 接收packet3 时，前面的packet1 的pad数量是随机的，该字段用于记录pad的数量大小
+     */
+    @Setter
+    @Getter
+    private int attemptPacket1Bytes = 0;
 
 
     @Getter

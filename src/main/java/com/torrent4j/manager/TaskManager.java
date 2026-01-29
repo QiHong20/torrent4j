@@ -488,7 +488,12 @@ public class TaskManager {
                 //服务端才会进入该分支
                 case INIT -> {
                     //发送公钥
-                    pendingPeer.getPeerMessageEncryption().onPacket1(channel, buf, pendingPeer, getDhtManager().getNodeId());
+                    if (pendingPeer.getRole() == ConnectionRole.SERVER) {
+                        pendingPeer.getPeerMessageEncryption().onPacket1(channel, buf, pendingPeer, getDhtManager().getNodeId());
+
+                    } else {
+                        return null;
+                    }
                     return null;
                 }
 
