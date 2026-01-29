@@ -21,6 +21,7 @@ import org.apache.commons.codec.binary.Hex;
 import java.math.BigInteger;
 import java.util.Arrays;
 import java.util.List;
+import java.util.concurrent.ScheduledFuture;
 
 /**
  * 节点消息加解密对象
@@ -79,6 +80,13 @@ public class PeerMessageEncryption {
     @Setter
     private int restPaddingLength = 0;
 
+    @Getter
+    private ByteBuf tempBuf = Unpooled.buffer();
+
+
+    @Getter
+    @Setter
+    private ScheduledFuture scheduledFuture;
 
     /**
      * 全文
