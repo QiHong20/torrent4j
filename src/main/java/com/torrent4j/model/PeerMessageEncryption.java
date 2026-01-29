@@ -23,6 +23,7 @@ import java.util.List;
 
 /**
  * 节点消息加解密对象
+ * <a href="https://jwodder.github.io/kbits/posts/bt-encrypt/">参考资料</a>
  */
 @Slf4j
 public class PeerMessageEncryption {
@@ -118,9 +119,8 @@ public class PeerMessageEncryption {
         byte[] pad = MsePeConstants.generatePadData();
         ByteBuf packet1 = this.buildPublicKeyPacket(Ya, pad);
         if (taskManager.printMseLog()) {
-            log.debug("[mse]发送{} client packet1 消息 ", pendingPeer.getIpPort());
+            log.debug("[mse] role:{},发送{}  packet1 消息 ", pendingPeer.getRole(), pendingPeer.getIpPort());
         }
-//        log.info("发送{}:{} cilent packet1 消息 :{}", pendingPeer.getIp(), pendingPeer.getPort(), ByteUtils.bytes2HexString(ByteUtils.copyByteBuf2Bytes(packet1)));
         MseHandshakeMessage msg = new MseHandshakeMessage(packet1, peerId, pendingPeer);
         channel.writeAndFlush(msg);
         state = MseHandshakeState.WAITING_FOR_PUBLIC_KEY;
@@ -372,9 +372,7 @@ public class PeerMessageEncryption {
             log.debug("[mse]Client 处理 Packet 2 {}( length: {})", pendingPeer.getIpPort(), dataLen);
         }
         if (dataLen > 96 + MsePeConstants.MAX_PAD_LENGTH) {
-            log.error("[mse]错误的packet2 长度，超过了最大值{}", 96 + MsePeConstants.MAX_PAD_LENGTH);
-            //消耗所有的 data防止死循环
-            data.readBytes(new byte[data.readableBytes()]);
+            log.warn("[mse]异常的packet2 长度，超过了最大值{}", 96 + MsePeConstants.MAX_PAD_LENGTH);
         }
         // 2. 校验 Packet 2 长度（协议要求：96 字节公钥 + 0~512 字节填充 → 总长度 96~608）
         if (dataLen < 96) {
@@ -568,7 +566,7 @@ public class PeerMessageEncryption {
         byte[] decryptedData;
         Rc4Cipher temp;
         byte[] copyData = ByteUtils.copyByteBuf2Bytes(data);
-
+        boolean isVerifySuccess = false;
         while (true) {
             temp = inboundCipher.copy();
             data.markReaderIndex();
@@ -583,12 +581,17 @@ public class PeerMessageEncryption {
             // 2. 验证 VC（8 字节全 0）
             byte[] vc = Arrays.copyOfRange(decryptedData, 0, 8);
             if (!Arrays.equals(vc, MsePeConstants.VC)) {
-                log.error("VC 验证失败:{}:{},data is {}", pendingPeer.getIp(), pendingPeer.getPort(), ByteUtils.bytes2HexString(copyData));
-                throw new MseVCVerifyException();
+                continue;
+
             } else {
 //                log.debug("[mse]vc验证成功");
+                isVerifySuccess = true;
                 break;
             }
+        }
+        if (!isVerifySuccess) {
+            log.error("[mse]VC verify failed");
+            throw new MseVCVerifyException();
         }
         data.markReaderIndex();
         ByteBuf decryptedBuf = Unpooled.wrappedBuffer(Arrays.copyOfRange(decryptedData, 8, 14));

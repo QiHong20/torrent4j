@@ -1,6 +1,7 @@
 package utp;
 
 import com.torrent4j.enums.ConnectionMode;
+import com.torrent4j.enums.ServerEncryptionMode;
 import com.torrent4j.manager.TaskManager;
 import com.torrent4j.manager.event.*;
 import com.torrent4j.model.PeerInfo;
@@ -16,7 +17,6 @@ import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
-import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -61,12 +61,12 @@ public class UtpOnePeersOneSeedTest {
         configure(seed);
         seed.addListener(event -> {
             if (event instanceof TorrentCheckedEvent checkedEvent) {
-                log.info("种子检查完成:{}", checkedEvent.finishedFiles());
+                log.info("seed 种子检查完成:{}", checkedEvent.finishedFiles());
             } else if (event instanceof TorrentCheckingEvent checkingEvent) {
-                log.info("种子校验进度:{}", checkingEvent.getProgress());
-            } else if (event instanceof TorrentUploadSpeedEvent speedEvent) {
+                log.info("seed 种子校验进度:{}", checkingEvent.getProgress());
+            } /*else if (event instanceof TorrentUploadSpeedEvent speedEvent) {
                 log.info("seed upload speed: {} KB/s", speedEvent.getSpeed() / 1024.0);
-            }
+            }*/
         });
         seed.download(new File(TORRENT_PATH), new File(DOWNLOAD_DIR_BASE, "seed"));
 
@@ -115,34 +115,30 @@ public class UtpOnePeersOneSeedTest {
                 download1Latch.countDown();
             } else if (event instanceof TorrentDownloadSpeedEvent speedEvent) {
                 log.info("peer1 Download progress: {}%,speed  : {} KB/s", speedEvent.getDownloadPercent(), speedEvent.getSpeed() / 1024.0);
-
-
-            } else if (event instanceof TorrentUploadSpeedEvent speedEvent) {
-                log.info("peer1 upload speed: {} KB/s", speedEvent.getSpeed() / 1024.0);
             }
         });
         TorrentHandle peerTorrent1 = peer.download(new File(TORRENT_PATH), downloadDir);
-        new Thread(() -> {
-            //定时打印utpConnection发送数据的积压情况
-            while (true) {
-                try {
-                    Thread.sleep(1000);
-                } catch (InterruptedException e) {
-                    throw new RuntimeException(e);
-                }
-                UtpConnection utpConnection = peer.getUdpServer().getUtpConnectionManager().getUtpConnection("127.0.0.1", port1);
-                if (utpConnection != null) {
-                    log.info("utpConnection发送数据的队列大小:{}", utpConnection.getCacheSendCount());
-                    log.info("utpConnection发送数据的积压情况:{}", utpConnection.getCacheSendUnSendCount());
-                    log.info("utpConnection接收数据的积压情况:{}", utpConnection.getCacheReceiveCount());
-                    log.info("utpConnection数据处理器的积压情况:{}", utpConnection.getDispatcherConditionBytes());
-                    log.info("当前内部block缓存：{}KB", peerTorrent1.getTask().getPieceManager().getMemoryBlockCacheBytes() / 1024);
-                    log.info("当前下载pieces {}:[{}]", peerTorrent1.getTask().getPieceManager().getDownloadingPieces().size(), peerTorrent1.getTask().getPieceManager().getDownloadingPieces().stream().map(v -> String.format("%d:%.2f%%", v, peerTorrent1.getTask().getPieceManager().getDownloadingPercent(v) * 100)).collect(Collectors.joining(",")));
-                    log.info("当前下载完成的pieces {}:[{}]", peerTorrent1.getTask().getPieceManager().getDownloadDonePieces().size(), peerTorrent1.getTask().getPieceManager().getDownloadDonePieces());
-
-                }
-            }
-        }).start();
+//        new Thread(() -> {
+//            //定时打印utpConnection发送数据的积压情况
+//            while (true) {
+//                try {
+//                    Thread.sleep(1000);
+//                } catch (InterruptedException e) {
+//                    throw new RuntimeException(e);
+//                }
+//                UtpConnection utpConnection = peer.getUdpServer().getUtpConnectionManager().getUtpConnection("127.0.0.1", port1);
+//                if (utpConnection != null) {
+//                    log.info("utpConnection发送数据的队列大小:{}", utpConnection.getCacheSendCount());
+//                    log.info("utpConnection发送数据的积压情况:{}", utpConnection.getCacheSendUnSendCount());
+//                    log.info("utpConnection接收数据的积压情况:{}", utpConnection.getCacheReceiveCount());
+//                    log.info("utpConnection数据处理器的积压情况:{}", utpConnection.getDispatcherConditionBytes());
+//                    log.info("当前内部block缓存：{}KB", peerTorrent1.getTask().getPieceManager().getMemoryBlockCacheBytes() / 1024);
+//                    log.info("当前下载pieces {}:[{}]", peerTorrent1.getTask().getPieceManager().getDownloadingPieces().size(), peerTorrent1.getTask().getPieceManager().getDownloadingPieces().stream().map(v -> String.format("%d:%.2f%%", v, peerTorrent1.getTask().getPieceManager().getDownloadingPercent(v) * 100)).collect(Collectors.joining(",")));
+//                    log.info("当前下载完成的pieces {}:[{}]", peerTorrent1.getTask().getPieceManager().getDownloadDonePieces().size(), peerTorrent1.getTask().getPieceManager().getDownloadDonePieces());
+//
+//                }
+//            }
+//        }).start();
 
         peerTorrent1.addAndConnectPeer("127.0.0.1", port1);
 
@@ -160,13 +156,46 @@ public class UtpOnePeersOneSeedTest {
 
     }
 
+
+    @Test
+    void onlyPeer() throws InterruptedException {
+        // === 等待关键事件 ===
+        CountDownLatch handshakeLatch = new CountDownLatch(1); // 期望连上两个 seed
+        CountDownLatch download1Latch = new CountDownLatch(1);  // 期望有下载进度
+        AtomicInteger connectedPeers = new AtomicInteger(0);
+        // === 启动 两个Peer 并连接一个 Seed ===
+        peer = new TaskManager(peerPort, false);
+        configure(peer);
+        peer.addListener(event -> {
+            if (event instanceof PeerHandshakeSuccessEvent peerHandshakeSuccessEvent) {
+                log.info("Connected to peer: {}", peerHandshakeSuccessEvent.getPeer().getIpPort());
+                connectedPeers.incrementAndGet();
+                handshakeLatch.countDown();
+            } else if (event instanceof TorrentCompletedEvent completedEvent) {
+                List<PeerInfo> peers = completedEvent.getPeers();
+                for (PeerInfo peerInfo : peers) {
+                    log.info("Completed download from peer: {},download:{},upload:{}", peerInfo.getIpPort(), peerInfo.getDownload(), peerInfo.getUpload());
+                }
+                download1Latch.countDown();
+            }
+        });
+        TorrentHandle peerTorrent1 = peer.download(new File(TORRENT_PATH), downloadDir);
+
+        peerTorrent1.addAndConnectPeer("127.0.0.1", port1);
+
+
+        Thread.sleep(5000000L);
+    }
+
     private void configure(TaskManager taskManager) {
         taskManager.setConnectionMode(ConnectionMode.UTP);
+        taskManager.setServerEncryptionMode(ServerEncryptionMode.ENCRYPTION_ONLY);
 //        taskManager.uploadRateLimit(200 * 1024);
         taskManager.getTaskManagerConfig().setEnableUtPex(false);
         taskManager.getTaskManagerConfig().setEnableLsd(false);
 //        taskManager.getTaskManagerConfig().getLogConfig().setEnableUtp(true);
-        taskManager.getTaskManagerConfig().getLogConfig().setEnablePeerMessage(false);
+        taskManager.getTaskManagerConfig().getLogConfig().setEnableMse(true);
+        taskManager.getTaskManagerConfig().getLogConfig().setEnablePeerMessage(true);
 
     }
 }

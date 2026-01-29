@@ -162,7 +162,7 @@ public class TaskPeersManager {
             peer.incrementFailedCount();
             return;
         }
-        log.debug("准备连接{},连接模式：{}，是否加密:{}", pendingPeer.getIpPort(), pendingPeer.getConnectionAttempt().getMode(), pendingPeer.getConnectionAttempt().isEncrypted());
+        log.debug("准备连接{},来源:{},连接模式：{}，是否加密:{}", pendingPeer.getIpPort(), pendingPeer.getSource(), pendingPeer.getConnectionAttempt().getMode(), pendingPeer.getConnectionAttempt().isEncrypted());
         if (task.getTaskManager().getTaskManagerConfig().isEnableSavePeerInteractionLog()) {
             peer.addInteractionLog(new InteractionLogItem(
                     PeerMessageTypeEnum.CONNECT,
