@@ -259,15 +259,17 @@ public class PieceManager {
 
             //校验完成
             this.verified.set(true);
-            for (PeerInfo activePeer : torrentResumeData.getActivePeers()) {
-                task.connectToPeer(new PendingPeer(ConnectionRole.CLIENT, PeerSource.LOCAL_CACHE, metadataInfo.getInfoHash(), activePeer.getIp(), activePeer.getPort()));
-            }
+
 
             this.task.emitEvent(new TorrentCheckedEvent(this.task));
             this.task.getTaskPeersManager().batchOperation(Peer::sendInitMessage);
             //判断是否完成下载，下载完成则发送完成消息
             if (this.torrentIsCompleted()) {
                 task.emitEvent(new TorrentCompletedEvent(task, "verify file from resume file"));
+            } else {
+                for (PeerInfo activePeer : torrentResumeData.getActivePeers()) {
+                    task.connectToPeer(new PendingPeer(ConnectionRole.CLIENT, PeerSource.LOCAL_CACHE, metadataInfo.getInfoHash(), activePeer.getIp(), activePeer.getPort()));
+                }
             }
 
 
@@ -619,9 +621,6 @@ public class PieceManager {
         Piece piece = pieces.get(pieceIndex);
 
         synchronized (piece) {
-            if (task.getTaskManager().printPeerMessageLog()) {
-                log.debug("收到{}的分片数据 {}:{}  大小: {},第{}/{}块,{}%", peer.getIpPort(), pieceIndex, blockIndex, data.length, blockIndex, getMetadataInfo().getPieceLength() / (16 * 1024) - 1, piece.getCompletedRate() * 100);
-            }
             //重复获取的数据，直接退出，丢弃数据
             if (piece.isComplete()) {
                 return;
