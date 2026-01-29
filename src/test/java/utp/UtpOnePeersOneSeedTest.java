@@ -177,6 +177,8 @@ public class UtpOnePeersOneSeedTest {
                     log.info("Completed download from peer: {},download:{},upload:{}", peerInfo.getIpPort(), peerInfo.getDownload(), peerInfo.getUpload());
                 }
                 download1Latch.countDown();
+            } else if (event instanceof TorrentCheckedEvent checkedEvent) {
+                log.info("TorrentCheckedEvent,{}:{}", checkedEvent.handle().progress(), checkedEvent.finishedFiles());
             }
         });
         TorrentHandle peerTorrent1 = peer.download(new File(TORRENT_PATH), downloadDir);

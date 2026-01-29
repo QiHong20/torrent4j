@@ -1,5 +1,6 @@
 package com.torrent4j.utils;
 
+import com.torrent4j.enums.FilePriority;
 import com.torrent4j.enums.PiecePriority;
 import com.torrent4j.model.*;
 import lombok.extern.slf4j.Slf4j;
@@ -164,12 +165,11 @@ public class TorrentVerifyUtils {
 
                     if (notExistFile.contains(torrentFile.getIndex())) {
                         //尝试从cachePieceData中读取
-                        if (cachePieceData != null) {
+                        if (cachePieceData != null && torrentFile.getPriority() == FilePriority.IGNORE) {
                             //写入缓存数据
                             //TODO 写入该piece在该文件中的部分数据
                             writeCacheData(pieceStartOfTorrent, fileBeginOfTorrent, pieceEndOfTorrent, bos, cachePieceData, fileEndOfTorrent);
-
-
+                            continue;
                         } else {
                             isFail = true;
                             break;
@@ -179,9 +179,10 @@ public class TorrentVerifyUtils {
                     if (!fullPath.exists()) {
                         notExistFile.add(torrentFile.getIndex());
                         //尝试从cachePieceData中读取
-                        if (cachePieceData != null) {
+                        if (cachePieceData != null && torrentFile.getPriority() == FilePriority.IGNORE) {
                             //写入缓存数据
                             writeCacheData(pieceStartOfTorrent, fileBeginOfTorrent, pieceEndOfTorrent, bos, cachePieceData, fileEndOfTorrent);
+                            continue;
                         } else {
                             isFail = true;
                             break;
@@ -238,19 +239,27 @@ public class TorrentVerifyUtils {
 
     private static void writeCacheData(long pieceStartOfTorrent, long fileBeginOfTorrent, long pieceEndOfTorrent, ByteArrayOutputStream bos, byte[] cachePieceData, long fileEndOfTorrent) {
         if (pieceStartOfTorrent >= fileBeginOfTorrent) {
-            int len = Math.toIntExact(fileEndOfTorrent >= pieceEndOfTorrent ? cachePieceData.length : fileEndOfTorrent - pieceStartOfTorrent + 1);
+            int len = Math.toIntExact(fileEndOfTorrent >= pieceEndOfTorrent ? cachePieceData.length : fileEndOfTorrent - pieceStartOfTorrent);
             //写入该分片在该文件中的部分数据
-            bos.write(cachePieceData, 0, len);
+            try {
+                bos.write(cachePieceData, 0, len);
+            } catch (Exception e) {
+                log.error("error is ", e);
+            }
         } else {
             //该分片在该文件中的开始位置
             int start = (int) (fileBeginOfTorrent - pieceStartOfTorrent);
             //该分片在该文件中的结束位置
             int len = Math.toIntExact(pieceEndOfTorrent > fileEndOfTorrent ?
-                    (cachePieceData.length - (fileBeginOfTorrent - pieceStartOfTorrent + 1) - (pieceEndOfTorrent - fileEndOfTorrent + 1))
+                    (cachePieceData.length - (fileBeginOfTorrent - pieceStartOfTorrent) - (pieceEndOfTorrent - fileEndOfTorrent))
                     :
-                    (pieceEndOfTorrent - fileBeginOfTorrent + 1));
+                    (pieceEndOfTorrent - fileBeginOfTorrent));
             //写入该分片在该文件中的部分数据
-            bos.write(cachePieceData, start, len);
+            try {
+                bos.write(cachePieceData, start, len);
+            } catch (Exception e) {
+                log.error("error is ", e);
+            }
         }
     }
 
