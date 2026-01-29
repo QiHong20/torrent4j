@@ -864,6 +864,26 @@ public class TaskManager {
         udpServer.shutdown();
     }
 
+    /**
+     * 是否需要宣告（stop或者仅获取magent metadata时不需要
+     *
+     * @param infoHash 任务的infoHash
+     * @return 是否需要宣告
+     */
+    public boolean needAnnounce(byte[] infoHash) {
+        Task task = getTask(infoHash);
+        if (task == null) {
+            return false;
+        }
+        if (task.isStopped()) {
+            return false;
+        }
+        if (task.getTaskConfig().isOnlyFetchMagnet()) {
+            return false;
+        }
+        return true;
+    }
+
 
 //    public void removeTorrent(TorrentHandle handle);
 //    public void pause(TorrentHandle handle);

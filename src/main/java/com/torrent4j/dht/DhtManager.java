@@ -536,7 +536,7 @@ public class DhtManager {
         byte[] infoHashBytes = BEncodeParser.getBytes(a, "info_hash");
         // 宣告
         // 获取dht宣告列表。检测宣告间隔，是否可以进行宣告
-        if (this.canAnnounce(infoHashBytes, sender.getAddress().getHostAddress(), sender.getPort())) {
+        if (taskManager.needAnnounce(infoHashBytes) && this.canAnnounce(infoHashBytes, sender.getAddress().getHostAddress(), sender.getPort())) {
             this.announcePeer(sender, infoHashBytes, taskManager.getPort(), token);
         }
 
