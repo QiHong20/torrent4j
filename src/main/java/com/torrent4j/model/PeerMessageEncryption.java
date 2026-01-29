@@ -125,16 +125,32 @@ public class PeerMessageEncryption {
         }
         MseHandshakeMessage msg = new MseHandshakeMessage(packet1, peerId, pendingPeer);
         channel.writeAndFlush(msg);
-
+        state = MseHandshakeState.WAITING_FOR_PUBLIC_KEY;
 
         /// ////////////////////////////////////模拟packet1 pad 分两次发送////////////////////////////////////////////////////////
+//        try {
+//            Thread.sleep(500);
+//        } catch (InterruptedException e) {
+//            throw new RuntimeException(e);
+//        }
 //
 //        byte[] pad2 = MsePeConstants.generatePadData();
-//        log.info("发送第二个packet1 pad ,length:{}",  pad2.length);
+//        log.info("发送第二个packet1 pad ,length:{}", pad2.length);
 //        MseHandshakeMessage msgPad = new MseHandshakeMessage(Unpooled.wrappedBuffer(pad2), peerId, pendingPeer);
 //        channel.writeAndFlush(msgPad);
+//
+//        try {
+//            Thread.sleep(500);
+//        } catch (InterruptedException e) {
+//            throw new RuntimeException(e);
+//        }
+//
+//        byte[] pad3 = MsePeConstants.generatePadData();
+//        log.info("发送第3个packet1 pad ,length:{}", pad2.length);
+//        MseHandshakeMessage msgPad3 = new MseHandshakeMessage(Unpooled.wrappedBuffer(pad3), peerId, pendingPeer);
+//        channel.writeAndFlush(msgPad3);
         /// ////////////////////////////////////////////////////////////////////////////////////////////
-        state = MseHandshakeState.WAITING_FOR_PUBLIC_KEY;
+
 
     }
 

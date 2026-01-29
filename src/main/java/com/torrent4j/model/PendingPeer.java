@@ -7,6 +7,8 @@ import com.torrent4j.enums.PeerSource;
 import com.torrent4j.manager.TaskManager;
 import com.torrent4j.utils.ByteUtils;
 import com.torrent4j.utils.NetUtils;
+import io.netty.buffer.ByteBuf;
+import io.netty.buffer.Unpooled;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
@@ -69,6 +71,17 @@ public class PendingPeer {
      */
     @Getter
     private final PeerSource source;
+
+    @Getter
+    private ByteBuf tempBuf = Unpooled.buffer();
+
+    public void setTempBuf(ByteBuf byteBuf) {
+        getTempBuf().writeBytes(byteBuf);
+    }
+
+    public void clearTempBuf() {
+        getTempBuf().clear();
+    }
 
 
     /**
@@ -202,5 +215,6 @@ public class PendingPeer {
     public String getIpPort() {
         return NetUtils.convertIpPort(getIp(), getPort());
     }
+
 
 }
