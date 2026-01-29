@@ -166,14 +166,15 @@ public class MetadataPieceManager {
 
                 MetadataInfo metadataInfo = MetadataInfo.getMetadataInfo(bytes);
                 task.setMetadataInfo(metadataInfo);
-                if (task.getTaskConfig() != null) {
-                    metadataInfo.setDefaultFilePriority(task.getTaskConfig().getDefaultFilePriority());
-                    metadataInfo.setFilePriorities(task.getTaskConfig().getFilePriorities());
+                metadataInfo.setDefaultFilePriority(task.getTaskConfig().getDefaultFilePriority());
+                metadataInfo.setFilePriorities(task.getTaskConfig().getFilePriorities());
+                if (!task.getTaskConfig().isOnlyFetchMagnet()) {
+                    peer.getPieceManager().init();
                 }
-                peer.getPieceManager().init();
                 //缓存 metadata至缓存目录
                 task.getTaskManager().cacheMetadataFile(metadataInfo);
                 task.emitEvent(new TorrentMetadataReceivedEvent(task, MetadataInfo.getMetadataInfo(bytes)));
+
             } else {
                 log.error("Metadata data 校验失败");
                 //TODO 判断是否丢弃重新获取

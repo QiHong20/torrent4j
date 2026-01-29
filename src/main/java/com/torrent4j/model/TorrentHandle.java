@@ -143,11 +143,15 @@ public class TorrentHandle {
      */
     public void cancel() {
         task.stop();
-        //删除resume文件
-        File resumeDataFile = task.getResumeFile();
-        if (resumeDataFile.exists()) {
-            resumeDataFile.delete();
+        if (!task.getTaskConfig().isOnlyFetchMagnet()) {
+            //删除resume文件
+            File resumeDataFile = task.getResumeFile();
+            if (resumeDataFile.exists()) {
+                resumeDataFile.delete();
+            }
         }
+        task.getTaskManager().removeTask(task);
+
     }
 
     /**

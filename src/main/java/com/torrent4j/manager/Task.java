@@ -335,6 +335,9 @@ public class Task {
             }
         }
         this.emitEvent(new TorrentStoppedEvent(this));
+
+        foundPeerExecutor.shutdown();
+        queryPeerExecutor.shutdown();
     }
 
 
@@ -391,7 +394,7 @@ public class Task {
     }
 
     public File getResumeFile() {
-        String resumeFileName = infoHash + "_" + DigestUtils.md5Hex(pieceManager.getSavePath().getPath());
+        String resumeFileName = infoHash + "_" + DigestUtils.md5Hex(pieceManager.getSavePath() != null ? pieceManager.getSavePath().getPath() : "");
         return new File(taskManager.getTaskManagerConfig().getTaskCachePath(), resumeFileName + ".resume");
     }
 

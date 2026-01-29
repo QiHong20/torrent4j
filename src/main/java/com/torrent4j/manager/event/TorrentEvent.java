@@ -15,6 +15,7 @@ public abstract class TorrentEvent extends Event {
 
     private final Task task;
 
+
     public TorrentEvent(Task task) {
         this.task = task;
     }
@@ -65,6 +66,9 @@ public abstract class TorrentEvent extends Event {
         return task.getTaskPeersManager().getActivePeers().stream().map(PeerInfo::new).toList();
     }
 
+    public byte[] getInfoHash() {
+        return task.getInfoHashBytes();
+    }
     public List<Integer> finishedFiles() {
         return task.getMetadataInfo().getFiles()
                 .stream()

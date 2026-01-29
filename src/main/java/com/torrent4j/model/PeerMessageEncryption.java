@@ -568,14 +568,13 @@ public class PeerMessageEncryption {
         // 1. 解密 Packet 4（使用 Client 入站加密器）
 //        byte[] encryptedData = new byte[data.readableBytes()];
         //RC4(VC + crypto_select + len(PadD) + PadD) 8+4+2+n
-
         byte[] encryptedData = new byte[8 + 4 + 2];
         byte[] decryptedData;
         Rc4Cipher temp;
         while (true) {
             temp = inboundCipher.copy();
             data.markReaderIndex();
-            //添加一个终止条件，最多尝试10次
+            //添加一个终止条件，pad 最多512字节
             if (pendingPeer.getConnectionAttempt().getAttemptPacket2Bytes() > 512) {
                 log.error("[mse]异常情况，{},packet4 解密失败,pad大小：{},infoHash:{}", pendingPeer.getIpPort(), pendingPeer.getConnectionAttempt().getAttemptPacket2Bytes(), pendingPeer.getFileNodeId() != null ? ByteUtils.bytes2HexString(pendingPeer.getFileNodeId()) : "");
                 throw new MseVCVerifyException();

@@ -2,8 +2,6 @@ package com.torrent4j.model;
 
 import com.torrent4j.enums.FilePriority;
 import lombok.Data;
-import lombok.Getter;
-import lombok.Setter;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -15,6 +13,10 @@ public class TaskConfig {
      */
     private Map<Integer, FilePriority> filePriorities = new HashMap<>();
 
+    /**
+     * 是否只获取磁力链接信息
+     */
+    private boolean onlyFetchMagnet = false;
 
     private FilePriority defaultFilePriority=FilePriority.TWO;
 

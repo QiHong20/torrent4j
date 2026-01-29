@@ -206,6 +206,12 @@ public class TaskManager {
      * @param event 事件
      */
     public void emitEvent(Event event) {
+        if (event instanceof TorrentEvent torrentEvent) {
+            Task task = getTask(torrentEvent.getInfoHash());
+            if (task.getTaskConfig().isOnlyFetchMagnet()) {
+                return;
+            }
+        }
         eventExecutor.submit(() -> {
             for (TaskManagerListener listener : listeners) {
                 listener.onEvent(event);
@@ -283,7 +289,6 @@ public class TaskManager {
         if (existTorrentCache(infoHash)) {
             MetadataInfo metadataInfo = getTorrentCache(infoHash);
             task = new Task(this, metadataInfo, savePath, taskConfig);
-
         } else {
             task = new Task(this, infoHash, savePath, taskConfig);
         }
@@ -380,26 +385,26 @@ public class TaskManager {
         }
 
         try {
-            TorrentHandle torrentHandle = this.download(url, null);
-
+            TaskConfig taskConfig = new TaskConfig();
+            taskConfig.setOnlyFetchMagnet(true);
+            TorrentHandle torrentHandle = this.download(url, null, taskConfig);
             long startTime = System.currentTimeMillis();
-
-
             while (true) {
                 if (System.currentTimeMillis() - startTime > timeout * 1000L) {
-                    torrentHandle.removeTask();
-                    torrentHandle.stop();
+                    torrentHandle.cancel();
                     return null;
                 }
                 if (torrentHandle.getMetadataInfo() != null) {
+                    torrentHandle.cancel();
                     return torrentHandle.getMetadataInfo();
                 } else {
                     Thread.sleep(100);
-
                 }
+
             }
         } catch (Exception e) {
             log.error("fetchMagnet error is ", e);
+
             return null;
         }
 
