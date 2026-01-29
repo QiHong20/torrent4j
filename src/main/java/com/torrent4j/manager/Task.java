@@ -469,4 +469,8 @@ public class Task {
                 .mapToLong(TorrentFile::getWrittenBytes)
                 .sum();
     }
+
+    public boolean isVerifying() {
+        return !pieceManager.isVerified();
+    }
 }

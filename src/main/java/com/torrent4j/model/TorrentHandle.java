@@ -3,6 +3,7 @@ package com.torrent4j.model;
 import com.torrent4j.enums.ConnectionRole;
 import com.torrent4j.enums.PeerSource;
 import com.torrent4j.enums.PiecePriority;
+import com.torrent4j.enums.TorrentStatus;
 import com.torrent4j.manager.Task;
 import com.torrent4j.utils.ByteUtils;
 import com.torrent4j.utils.NetUtils;
@@ -65,6 +66,20 @@ public class TorrentHandle {
         return task.havePiece(pieceIndex);
     }
 
+    public TorrentStatus getStatus() {
+        if (task.isVerifying()) {
+            return TorrentStatus.CHECKING_FILES;
+        } else if (task.isRunning()) {
+            return TorrentStatus.DOWNLOADING;
+        } else if (task.isStopped()) {
+            return TorrentStatus.STOPPED;
+        } else if (progress() >= 1.0 && !task.isRunning()) {
+            return TorrentStatus.FINISHED;
+        } else if (task.isPaused()) {
+            return TorrentStatus.PAUSED;
+        }
+        throw new RuntimeException("unknown torrent status");
+    }
 
     /**
      * 暂停任务（停止所有网络活动，但保持状态）
