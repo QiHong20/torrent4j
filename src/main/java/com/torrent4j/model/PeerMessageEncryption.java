@@ -117,7 +117,8 @@ public class PeerMessageEncryption {
     public void sendPacket1(Channel channel, PendingPeer pendingPeer, byte[] peerId) {
         //The client sends packet 1: Ya encoded as a 96-byte (768-bit) big-endian integer, followed by a string of random bytes with a randomly-chosen length from 0 to 512.
         //=========================== 2. 发送 Packet 1（公钥 + 随机填充）
-        byte[] pad = MsePeConstants.generatePadData();
+//        byte[] pad = MsePeConstants.generatePadData();
+        byte[] pad = MsePeConstants.generatePadData(200);
         ByteBuf packet1 = this.buildPublicKeyPacket(Ya, pad);
 //        ByteBuf packet1 = this.buildPublicKeyPacket(Ya, new byte[0]);
         if (taskManager.printMseLog()) {
@@ -134,7 +135,7 @@ public class PeerMessageEncryption {
 //            throw new RuntimeException(e);
 //        }
 //
-//        byte[] pad2 = MsePeConstants.generatePadData();
+//        byte[] pad2 = MsePeConstants.generatePadData(100);
 //        log.info("发送第二个packet1 pad ,length:{}", pad2.length);
 //        MseHandshakeMessage msgPad = new MseHandshakeMessage(Unpooled.wrappedBuffer(pad2), peerId, pendingPeer);
 //        channel.writeAndFlush(msgPad);
@@ -145,7 +146,7 @@ public class PeerMessageEncryption {
 //            throw new RuntimeException(e);
 //        }
 //
-//        byte[] pad3 = MsePeConstants.generatePadData();
+//        byte[] pad3 = MsePeConstants.generatePadData(100);
 //        log.info("发送第3个packet1 pad ,length:{}", pad2.length);
 //        MseHandshakeMessage msgPad3 = new MseHandshakeMessage(Unpooled.wrappedBuffer(pad3), peerId, pendingPeer);
 //        channel.writeAndFlush(msgPad3);

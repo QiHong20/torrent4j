@@ -10,10 +10,12 @@ public class VerifyUnit {
      */
     private Integer pieceIndex;
 
+
     public VerifyUnit(byte[] data, Integer pieceIndex) {
         this.data = data;
         this.pieceIndex = pieceIndex;
     }
+
 
     public VerifyUnit() {
     }

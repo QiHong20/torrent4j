@@ -191,7 +191,7 @@ public class PieceManager {
             return;
         }
         this.requestedPieces = new BitSet(metadataInfo.getPieceCount());
-        //检测文件piece是否存在
+        //检测文件分片是否存在
 
         //查找本地resume文件，有则通过resume文件初始化,没有则检查文件初始化
         File file = new File(getSavePath(), metadataInfo.getName());
@@ -293,7 +293,7 @@ public class PieceManager {
 
 
             FileVerifyResult fileVerifyResult = TorrentVerifyUtils.verifyFile(
-                    this,
+                    this.getSavePath(),
                     pieces,
                     metadataInfo,
                     this::getPieceCache,
@@ -302,7 +302,8 @@ public class PieceManager {
             );
             this.havePieces = fileVerifyResult.getHavePieces();
             this.downloadedPieces = new AtomicInteger(this.havePieces.cardinality());
-            this.checkPiecesFlush();
+
+
             this.onlyLog(metadataInfo, fileVerifyResult);
 
             this.initPieces();
@@ -711,6 +712,9 @@ public class PieceManager {
         if (peer.getRestPieceBlockRequestCount() <= 0) {
             return bufList;
         }
+        if (getHaveAndIgnorePiece().cardinality() == getMetadataInfo().getPieceCount()) {
+            return bufList;
+        }
 
         //下载首先是选择正在下载中的并且当前peer存在的
         //没有则获取新的piece下载（通过挑选算法
@@ -782,17 +786,17 @@ public class PieceManager {
      * @param peer 节点
      */
     private Piece findNewPiece(Peer peer) {
-        //获取没有正在下载的piece
+        //获取没有正在下载的分片
         List<Piece> list = new ArrayList<>(pieces.values().stream()
                 //未在下载中
                 .filter(v -> !v.isDownloading())
                 //未完成
                 .filter(v -> !v.isComplete())
-                //当前peer能够下载该peer
+                //当前peer能够下载该分片
                 .filter(v -> peer.canRequestPiece(v.getIndex()))
                 .toList());
 
-        //按照piece稀有程度
+        //按照分片稀有程度
         list.sort(Comparator.comparingInt(a -> a.getPeersHaveAmount().intValue()));
         //通过优先级（逆序）和稀有程度排序（正序
         list.sort((a, b) -> {

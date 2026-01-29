@@ -103,4 +103,10 @@ public class MsePeConstants {
         SECURE_RANDOM.nextBytes(pad);
         return pad;
     }
+
+    public static byte[] generatePadData(int length) {
+        byte[] pad = new byte[length];
+        SECURE_RANDOM.nextBytes(pad);
+        return pad;
+    }
 }

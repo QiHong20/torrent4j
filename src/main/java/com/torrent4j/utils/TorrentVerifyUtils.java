@@ -1,7 +1,6 @@
 package com.torrent4j.utils;
 
 import com.torrent4j.enums.PiecePriority;
-import com.torrent4j.manager.PieceManager;
 import com.torrent4j.model.*;
 import lombok.extern.slf4j.Slf4j;
 
@@ -26,13 +25,12 @@ public class TorrentVerifyUtils {
     }
 
     public static FileVerifyResult verifyFile(
-            PieceManager pieceManager,
-                                              Map<Integer, Piece> pieceMap,
-                                              MetadataInfo metadataInfo,
-                                              Function<Integer, byte[]> getPieceCache,
-                                              VerifyNotifier verifyNotifier,
-                                              VerifyPieceNotifier verifyPieceNotifier) {
-        File savePath = pieceManager.getSavePath();
+            File savePath,
+            Map<Integer, Piece> pieceMap,
+            MetadataInfo metadataInfo,
+            Function<Integer, byte[]> getPieceCache,
+            VerifyNotifier verifyNotifier,
+            VerifyPieceNotifier verifyPieceNotifier) {
         try {
             int pieceLength = metadataInfo.getPieceLength();
 //            int threadSize = pieceLength / 1024 / 20;
@@ -55,7 +53,7 @@ public class TorrentVerifyUtils {
                 if (i == 0) {
                     //单一生产者
                     executorService.submit(() -> {
-                        produceVerUnit(savePath, pieceMap, metadataInfo, pieceLength, waitVerifyPiece, getPieceCache, pieceManager);
+                        produceVerUnit(savePath, pieceMap, metadataInfo, pieceLength, waitVerifyPiece, getPieceCache);
                     });
                 } else {
                     //多消费者
@@ -65,6 +63,7 @@ public class TorrentVerifyUtils {
 
                 }
             }
+
 
             log.debug("等待校验文件完成:{}", metadataInfo.getName());
             //等待
@@ -83,6 +82,7 @@ public class TorrentVerifyUtils {
             }
 
             result.setHavePieces(havePieces);
+
             return result;
         } catch (Exception e) {
             log.error("error is ", e);
@@ -135,7 +135,7 @@ public class TorrentVerifyUtils {
                                        MetadataInfo metadataInfo,
                                        int pieceLength,
                                        LinkedBlockingQueue<VerifyUnit> waitVerifyPiece,
-                                       Function<Integer, byte[]> getPieceCache, PieceManager pieceManager) {
+                                       Function<Integer, byte[]> getPieceCache) {
         Map<Integer, RandomAccessFile> fileMap = new HashMap<>();
         try {
             Set<Integer> notExistFile = new HashSet<>();
@@ -143,6 +143,7 @@ public class TorrentVerifyUtils {
 
             for (int pieceIndex = 0; pieceIndex < metadataInfo.getPieceCount(); pieceIndex++) {
                 Piece piece = pieceMap.get(pieceIndex);
+                byte[] cachePieceData = getPieceCache.apply(pieceIndex);
                 if (piece.getPriority() == PiecePriority.IGNORE) {
                     continue;
                 }
@@ -157,15 +158,36 @@ public class TorrentVerifyUtils {
                 ByteArrayOutputStream bos = new ByteArrayOutputStream(metadataInfo.getPieceLength());
                 boolean isFail = false;
                 for (TorrentFile torrentFile : list) {
+                    long fileBeginOfTorrent = torrentFile.getBeginOfTorrent();
+                    long fileEndOfTorrent = torrentFile.getEndOfTorrent();
+
+
                     if (notExistFile.contains(torrentFile.getIndex())) {
-                        isFail = true;
-                        break;
+                        //尝试从cachePieceData中读取
+                        if (cachePieceData != null) {
+                            //写入缓存数据
+                            //TODO 写入该piece在该文件中的部分数据
+                            writeCacheData(pieceStartOfTorrent, fileBeginOfTorrent, pieceEndOfTorrent, bos, cachePieceData, fileEndOfTorrent);
+
+
+                        } else {
+                            isFail = true;
+                            break;
+                        }
                     }
                     File fullPath = torrentFile.getFullPath(savePath, metadataInfo.getName());
                     if (!fullPath.exists()) {
                         notExistFile.add(torrentFile.getIndex());
-                        isFail = true;
-                        break;
+                        //尝试从cachePieceData中读取
+                        if (cachePieceData != null) {
+                            //写入缓存数据
+                            writeCacheData(pieceStartOfTorrent, fileBeginOfTorrent, pieceEndOfTorrent, bos, cachePieceData, fileEndOfTorrent);
+                        } else {
+                            isFail = true;
+                            break;
+                        }
+
+
                     }
                     RandomAccessFile randomAccessFile = fileMap.computeIfAbsent(torrentFile.getIndex(), k -> {
                         try {
@@ -175,8 +197,7 @@ public class TorrentVerifyUtils {
                             throw new RuntimeException(e);
                         }
                     });
-                    long fileBeginOfTorrent = torrentFile.getBeginOfTorrent();
-                    long fileEndOfTorrent = torrentFile.getEndOfTorrent();
+
                     long seek = Math.max(pieceStartOfTorrent - fileBeginOfTorrent, 0);
                     randomAccessFile.seek(seek);
                     byte[] data = new byte[pieceLength - bos.size()];
@@ -188,14 +209,6 @@ public class TorrentVerifyUtils {
                 if (!isFail) {
                     waitVerifyPiece.put(new VerifyUnit(bos.toByteArray(), pieceIndex));
 //                    log.debug("push 第{}/{}个校验单元,当前积累：{}个", pieceIndex, metadataInfo.getPieceCount(), waitVerifyPiece.size());
-                } else {
-                    byte[] data = getPieceCache.apply(pieceIndex);
-
-                    if (data != null) {
-                        waitVerifyPiece.put(new VerifyUnit(data, pieceIndex));
-                        piece.setData(data);
-                        pieceManager.pushPieceToWaitWritten(pieceIndex);
-                    }
                 }
             }
 
@@ -220,6 +233,24 @@ public class TorrentVerifyUtils {
                 }
 
             });
+        }
+    }
+
+    private static void writeCacheData(long pieceStartOfTorrent, long fileBeginOfTorrent, long pieceEndOfTorrent, ByteArrayOutputStream bos, byte[] cachePieceData, long fileEndOfTorrent) {
+        if (pieceStartOfTorrent >= fileBeginOfTorrent) {
+            int len = Math.toIntExact(fileEndOfTorrent >= pieceEndOfTorrent ? cachePieceData.length : fileEndOfTorrent - pieceStartOfTorrent + 1);
+            //写入该分片在该文件中的部分数据
+            bos.write(cachePieceData, 0, len);
+        } else {
+            //该分片在该文件中的开始位置
+            int start = (int) (fileBeginOfTorrent - pieceStartOfTorrent);
+            //该分片在该文件中的结束位置
+            int len = Math.toIntExact(pieceEndOfTorrent > fileEndOfTorrent ?
+                    (cachePieceData.length - (fileBeginOfTorrent - pieceStartOfTorrent + 1) - (pieceEndOfTorrent - fileEndOfTorrent + 1))
+                    :
+                    (pieceEndOfTorrent - fileBeginOfTorrent + 1));
+            //写入该分片在该文件中的部分数据
+            bos.write(cachePieceData, start, len);
         }
     }
 

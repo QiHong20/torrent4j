@@ -10,6 +10,7 @@ public class FileVerifyResult {
      * 已有的分片
      */
     private BitSet havePieces;
+
     /**
      * 请求的分片
      */

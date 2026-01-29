@@ -18,6 +18,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ScheduledFuture;
 
 /**
  * 待连接待确认的peer（peer的初始状态
@@ -74,6 +75,12 @@ public class PendingPeer {
 
     @Getter
     private ByteBuf tempBuf = Unpooled.buffer();
+
+    @Getter
+    @Setter
+    private ScheduledFuture scheduledFuture;
+
+
 
     public void setTempBuf(ByteBuf byteBuf) {
         getTempBuf().writeBytes(byteBuf);

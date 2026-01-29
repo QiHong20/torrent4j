@@ -18,7 +18,6 @@ import io.netty.buffer.Unpooled;
 import io.netty.channel.Channel;
 import io.netty.channel.MultiThreadIoEventLoopGroup;
 import io.netty.channel.nio.NioIoHandler;
-import io.netty.util.AttributeKey;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
@@ -502,9 +501,13 @@ public class TaskManager {
                         finalPendingPeer.setTempBuf(Unpooled.copiedBuffer(buf));
                         // 清空原 buf（避免后续重复处理）
                         buf.skipBytes(buf.readableBytes());
+                        if (finalPendingPeer.getScheduledFuture() != null) {
+                            finalPendingPeer.getScheduledFuture().cancel(false);
+                        }
+
                         // 启动延迟任务（500ms 足够收完 Packet 2）
                         // 等待2秒收到所有消息
-                        ScheduledFuture future = channel.eventLoop().schedule(() -> {
+                        ScheduledFuture<?> schedule = scheduler.schedule(() -> {
                             try {
                                 finalPendingPeer.getPeerMessageEncryption().onPacket1(channel, finalPendingPeer.getTempBuf(), finalPendingPeer, getDhtManager().getNodeId());
                             } catch (Exception e) {
@@ -514,11 +517,7 @@ public class TaskManager {
                                 finalPendingPeer.clearTempBuf();
                             }
                         }, 5000, TimeUnit.MILLISECONDS);
-
-                        // 绑定到 channel attr，防止重复触发
-                        channel.attr(AttributeKey.valueOf(pendingPeer.getIpPort() + "MSE_DELAYED_TASK_KEY")).set(future);
-
-
+                        finalPendingPeer.setScheduledFuture(schedule);
 
 
                     } else {
