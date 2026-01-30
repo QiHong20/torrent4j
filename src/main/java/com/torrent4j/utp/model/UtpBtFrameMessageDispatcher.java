@@ -64,25 +64,27 @@ public class UtpBtFrameMessageDispatcher {
             return;
         }
         messageReceive.submit(() -> {
-            try {
-                if (isRelease) {
-                    return;
-                }
-                cache.writeBytes(data);
+            synchronized (cache) {
+                try {
+                    if (isRelease) {
+                        return;
+                    }
+                    cache.writeBytes(data);
 //        log.info("转发给peer处理的真实数据,{}", ByteUtils.bytes2HexString(data));
-                this._dispatcherData();
-            } catch (MseVCVerifyException e) {
+                    this._dispatcherData();
+                } catch (MseVCVerifyException e) {
 //                log.error("MseVCVerifyException, peer:{}", peer != null ? peer.getIpPort() : "", e);
-                release();
-            } catch (Exception e) {
-                log.error("dispatcher error, peer:{}", peer != null ? peer.getIpPort() : "", e);
-                release();
+                    release();
+                } catch (Exception e) {
+                    log.error("dispatcher error, peer:{}", peer != null ? peer.getIpPort() : "", e);
+                    release();
+                }
             }
 
         });
     }
 
-    private synchronized void _dispatcherData() {
+    private void _dispatcherData() {
         if (utpConnection.isFinished()) {
             return;
         }
@@ -149,13 +151,17 @@ public class UtpBtFrameMessageDispatcher {
         }
     }
 
-    public synchronized void release() {
-        if (isRelease) {
-            return;
+    public void release() {
+        synchronized (cache) {
+            if (isRelease) {
+                return;
+            }
+            this.isRelease = true;
+
+            this.cache.release();
+
+            this.messageReceive.shutdown();
         }
-        this.isRelease = true;
-        this.cache.release();
-        this.messageReceive.shutdown();
     }
 
     /**
