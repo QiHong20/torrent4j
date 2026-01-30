@@ -66,6 +66,20 @@ public class TaskManagerConfig {
     @Setter
     private boolean enableSavePeerInteractionLog = false;
 
+    /**
+     * 最大上传限速
+     */
+    @Getter
+    @Setter
+    private long maxUploadLimit = -1;
+
+    /**
+     * 最大下载限速
+     */
+    @Getter
+    @Setter
+    private long maxDownloadLimit = -1;
+
     @Data
     public static class LogConfig {
         /**

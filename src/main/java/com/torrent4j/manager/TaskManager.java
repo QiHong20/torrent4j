@@ -78,17 +78,7 @@ public class TaskManager {
     @Getter
     private final UdpTcpGlobalTrafficShapingHandler globalTrafficShapingHandler;
 
-    /**
-     * 最大上传限速
-     */
-    @Getter
-    private long maxUploadLimit = -1;
 
-    /**
-     * 最大下载限速
-     */
-    @Getter
-    private long maxDownloadLimit = -1;
 
     private final TaskManagerConfig taskManagerConfig;
 
@@ -240,7 +230,7 @@ public class TaskManager {
      * @param bytes 上传限速单位字节
      */
     public void uploadRateLimit(long bytes) {
-        this.maxUploadLimit = bytes;
+        this.taskManagerConfig.setMaxUploadLimit(bytes);
         this.globalTrafficShapingHandler.setWriteLimit(bytes);
         tasks.values().forEach(v -> v.setUploadLimit(bytes));
     }
@@ -251,7 +241,7 @@ public class TaskManager {
      * @param bytes 下载限速单位字节
      */
     public void downloadRateLimit(long bytes) {
-        this.maxDownloadLimit = bytes;
+        this.taskManagerConfig.setMaxDownloadLimit(bytes);
         this.globalTrafficShapingHandler.setReadLimit(bytes);
     }
 
@@ -967,6 +957,10 @@ public class TaskManager {
             dhtManager.stop();
         }
         taskManagerConfig.setEnableDht(enableDht);
+    }
+
+    public long getMaxUploadLimit() {
+        return taskManagerConfig.getMaxUploadLimit();
     }
 
 

@@ -175,10 +175,10 @@ public class DhtManager {
      */
     public void start() {
         if (running) {
-            log.warn("DHT 节点已启动，无需重复调用");
+//            log.warn("DHT 节点已启动，无需重复调用");
             return;
         }
-
+        running = true;
         // 步骤 1：加载本地路由表（核心优化1：加载后必须验证活性）
         List<DhtNode> localDhtNode = this.loadLocalDhtNode();
         localDhtNode.forEach(node -> {
@@ -192,7 +192,6 @@ public class DhtManager {
                 this.startFindNode(getNodeId());
             });
         }
-        running = true;
     }
 
     private List<DhtNode> loadLocalDhtNode() {
