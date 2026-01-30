@@ -54,11 +54,7 @@ public class MsePeConstants {
         for (byte[] input : inputs) {
             buf.writeBytes(input);
         }
-//        byte[] result = DigestUtils.sha1(buf.array());
-
-
-        byte[] result = DigestUtils.sha1(ByteUtils.byteBuf2Bytes(buf));
-        return result;
+        return DigestUtils.sha1(ByteUtils.byteBuf2Bytes(buf));
     }
 
     /**

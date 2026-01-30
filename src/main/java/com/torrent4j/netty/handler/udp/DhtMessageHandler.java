@@ -40,6 +40,11 @@ public class DhtMessageHandler extends SimpleChannelInboundHandler<DhtReceivedMe
 
     @Override
     protected void channelRead0(ChannelHandlerContext ctx, DhtReceivedMessage dhtReceivedMessage) {
+        if (!taskManager.isEnableDht()) {
+            return;
+        }
+
+
         InetSocketAddress sender = dhtReceivedMessage.getSender();
         BEncodeElement packet = dhtReceivedMessage.getData();
 

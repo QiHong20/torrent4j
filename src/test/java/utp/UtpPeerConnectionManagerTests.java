@@ -5,6 +5,7 @@ import com.torrent4j.manager.TaskManager;
 import com.torrent4j.manager.event.PeerHandshakeSuccessEvent;
 import com.torrent4j.manager.event.TorrentDownloadSpeedEvent;
 import com.torrent4j.manager.event.TorrentUploadSpeedEvent;
+import com.torrent4j.model.TaskManagerConfig;
 import com.torrent4j.model.TorrentHandle;
 import lombok.extern.slf4j.Slf4j;
 import org.junit.jupiter.api.Test;
@@ -22,7 +23,7 @@ public class UtpPeerConnectionManagerTests {
      */
     @Test
     public void downloadAllFromOnePeerAndMagnetLink() throws InterruptedException {
-        TaskManager taskManager = new TaskManager(port, false);
+        TaskManager taskManager = new TaskManager(port, TaskManagerConfig.defaultConfig().setEnableDht(false));
         taskManager.uploadRateLimit(1024 * 1024);
         taskManager.setConnectionMode(ConnectionMode.UTP);
 //        taskManager.setConnectionMode(ConnectionMode.TCP);
@@ -43,7 +44,7 @@ public class UtpPeerConnectionManagerTests {
      */
     @Test
     public void downloadAllFromOnePeerAndTorrentFile() throws InterruptedException {
-        TaskManager taskManager = new TaskManager(port - 1, false);
+        TaskManager taskManager = new TaskManager(port - 1, TaskManagerConfig.defaultConfig().setEnableDht(false));
 //        taskManager.setReadLimit(100 * 1024);
         taskManager.setConnectionMode(ConnectionMode.UTP);
 //        taskManager.setEncryptionMode(EncryptionMode.NOT_ENCRYPTION);
@@ -70,7 +71,7 @@ public class UtpPeerConnectionManagerTests {
      */
     @Test
     public void seed() throws InterruptedException {
-        TaskManager taskManager = new TaskManager(port + 1, false);
+        TaskManager taskManager = new TaskManager(port + 1, TaskManagerConfig.defaultConfig().setEnableDht(false));
         taskManager.uploadRateLimit(100 * 1024);
         TorrentHandle torrentHandle = taskManager.download(new File("D://111.torrent"), new File("D://testDownload"));
         Thread.sleep(500000);

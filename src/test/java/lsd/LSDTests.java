@@ -1,6 +1,7 @@
 package lsd;
 
 import com.torrent4j.manager.TaskManager;
+import com.torrent4j.model.TaskManagerConfig;
 import org.junit.jupiter.api.Test;
 
 import java.io.File;
@@ -8,7 +9,7 @@ import java.io.File;
 public class LSDTests {
     @Test
     public void download() throws InterruptedException {
-        TaskManager taskManager = new TaskManager(33333, false);
+        TaskManager taskManager = new TaskManager(33333, TaskManagerConfig.defaultConfig().setEnableDht(false));
         taskManager.getTaskManagerConfig().getLogConfig().setEnableLsd(true);
 //        taskManager.getTaskManagerConfig().getLogConfig().setEnableUtp(true);
 

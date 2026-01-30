@@ -3,9 +3,11 @@ package com.torrent4j.model;
 import lombok.Data;
 import lombok.Getter;
 import lombok.Setter;
+import lombok.experimental.Accessors;
 
 import java.io.File;
 
+@Accessors(chain = true)
 public class TaskManagerConfig {
     /**
      * DHT路由表缓存文件
@@ -50,6 +52,13 @@ public class TaskManagerConfig {
     @Getter
     @Setter
     private boolean enableTracker = true;
+
+    /**
+     * 是否启用DHT功能
+     */
+    @Getter
+    @Setter
+    private boolean enableDht = true;
     /**
      * 是否保存peer交互记录（用于调试）
      */

@@ -6,6 +6,7 @@ import com.torrent4j.manager.event.PeerHandshakeSuccessEvent;
 import com.torrent4j.manager.event.TorrentCompletedEvent;
 import com.torrent4j.manager.event.TorrentDownloadSpeedEvent;
 import com.torrent4j.model.PeerInfo;
+import com.torrent4j.model.TaskManagerConfig;
 import com.torrent4j.model.TorrentHandle;
 import lombok.extern.slf4j.Slf4j;
 import org.junit.jupiter.api.AfterEach;
@@ -56,7 +57,7 @@ public class UtpMultiPeersOneSeedTest {
         AtomicInteger connectedPeers = new AtomicInteger(0);
 
 
-        seed = new TaskManager(port1, false);
+        seed = new TaskManager(port1, TaskManagerConfig.defaultConfig().setEnableDht(false));
         configure(seed);
         seed.download(new File(TORRENT_PATH), new File(DOWNLOAD_DIR_BASE, "seed"));
         seed.addListener(event -> {
@@ -69,7 +70,7 @@ public class UtpMultiPeersOneSeedTest {
 
 
         for (int i = 0; i < peerAmount; i++) {
-            TaskManager peer = new TaskManager(33333 + i, false);
+            TaskManager peer = new TaskManager(33333 + i, TaskManagerConfig.defaultConfig().setEnableDht(false));
             configure(peer);
             peerList.add(peer);
 

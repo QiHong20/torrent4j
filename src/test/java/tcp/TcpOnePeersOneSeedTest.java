@@ -6,6 +6,7 @@ import com.torrent4j.manager.event.PeerHandshakeSuccessEvent;
 import com.torrent4j.manager.event.TorrentCompletedEvent;
 import com.torrent4j.manager.event.TorrentDownloadSpeedEvent;
 import com.torrent4j.model.PeerInfo;
+import com.torrent4j.model.TaskManagerConfig;
 import com.torrent4j.model.TorrentHandle;
 import lombok.extern.slf4j.Slf4j;
 import org.junit.jupiter.api.AfterEach;
@@ -51,7 +52,7 @@ public class TcpOnePeersOneSeedTest {
 
     @Test
     public void seed() throws InterruptedException {
-        seed = new TaskManager(port1, false);
+        seed = new TaskManager(port1, TaskManagerConfig.defaultConfig().setEnableDht(false));
         configure(seed);
         seed.download(new File(TORRENT_PATH), new File(DOWNLOAD_DIR_BASE, "seed"));
 
@@ -74,7 +75,7 @@ public class TcpOnePeersOneSeedTest {
     void testOnePeerOneSeed() throws InterruptedException {
 
         // === 启动 两个Peer 并连接一个 Seed ===
-        peer = new TaskManager(peerPort, false);
+        peer = new TaskManager(peerPort, TaskManagerConfig.defaultConfig().setEnableDht(false));
         configure(peer);
         TorrentHandle peerTorrent1 = peer.download(new File(TORRENT_PATH), downloadDir);
 

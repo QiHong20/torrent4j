@@ -5,6 +5,7 @@ import com.torrent4j.enums.ServerEncryptionMode;
 import com.torrent4j.manager.TaskManager;
 import com.torrent4j.manager.event.*;
 import com.torrent4j.model.PeerInfo;
+import com.torrent4j.model.TaskManagerConfig;
 import com.torrent4j.model.TorrentHandle;
 import com.torrent4j.utp.model.UtpConnection;
 import lombok.extern.slf4j.Slf4j;
@@ -57,7 +58,7 @@ public class UtpOnePeersOneSeedTest {
 
     public void _seed() throws InterruptedException {
 
-        seed = new TaskManager(port1, false);
+        seed = new TaskManager(port1, TaskManagerConfig.defaultConfig().setEnableDht(false));
         configure(seed);
         seed.addListener(event -> {
             if (event instanceof TorrentCheckedEvent checkedEvent) {
@@ -100,7 +101,7 @@ public class UtpOnePeersOneSeedTest {
         CountDownLatch download1Latch = new CountDownLatch(1);  // 期望有下载进度
         AtomicInteger connectedPeers = new AtomicInteger(0);
         // === 启动 两个Peer 并连接一个 Seed ===
-        peer = new TaskManager(peerPort, false);
+        peer = new TaskManager(peerPort, TaskManagerConfig.defaultConfig().setEnableDht(false));
         configure(peer);
         peer.addListener(event -> {
             if (event instanceof PeerHandshakeSuccessEvent peerHandshakeSuccessEvent) {
@@ -164,7 +165,7 @@ public class UtpOnePeersOneSeedTest {
         CountDownLatch download1Latch = new CountDownLatch(1);  // 期望有下载进度
         AtomicInteger connectedPeers = new AtomicInteger(0);
         // === 启动 两个Peer 并连接一个 Seed ===
-        peer = new TaskManager(peerPort, false);
+        peer = new TaskManager(peerPort, TaskManagerConfig.defaultConfig().setEnableDht(false));
         configure(peer);
         peer.addListener(event -> {
             if (event instanceof PeerHandshakeSuccessEvent peerHandshakeSuccessEvent) {

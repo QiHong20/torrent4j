@@ -4,6 +4,7 @@ import com.torrent4j.manager.TaskManager;
 import com.torrent4j.manager.event.PeerHandshakeSuccessEvent;
 import com.torrent4j.manager.event.TorrentDownloadSpeedEvent;
 import com.torrent4j.manager.event.TorrentUploadSpeedEvent;
+import com.torrent4j.model.TaskManagerConfig;
 import com.torrent4j.model.TorrentHandle;
 import lombok.extern.slf4j.Slf4j;
 import org.junit.jupiter.api.Test;
@@ -35,7 +36,7 @@ public class UtpTests {
 
     @Test
     public void startWithTorrent() throws InterruptedException {
-        TaskManager taskManager = new TaskManager(33333, false);
+        TaskManager taskManager = new TaskManager(33333, TaskManagerConfig.defaultConfig().setEnableDht(false));
         taskManager.uploadRateLimit(1024 * 1024);
         TorrentHandle torrentHandle = taskManager.download(new File("D://111.torrent"), new File("D://torrent4j"));
         taskManager.addListener(torrentEventData -> {

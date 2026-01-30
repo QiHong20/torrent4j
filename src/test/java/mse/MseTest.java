@@ -8,6 +8,7 @@ import com.torrent4j.manager.event.TorrentCheckedEvent;
 import com.torrent4j.manager.event.TorrentCompletedEvent;
 import com.torrent4j.manager.event.TorrentDownloadSpeedEvent;
 import com.torrent4j.model.PeerInfo;
+import com.torrent4j.model.TaskManagerConfig;
 import com.torrent4j.model.TorrentHandle;
 import com.torrent4j.utp.model.UtpConnection;
 import lombok.extern.slf4j.Slf4j;
@@ -60,7 +61,7 @@ public class MseTest {
 
     public void _seed() throws InterruptedException {
 
-        seed = new TaskManager(port1, false);
+        seed = new TaskManager(port1, TaskManagerConfig.defaultConfig().setEnableDht(false));
         configure(seed);
         seed.getTaskManagerConfig().getLogConfig().setEnableMse(true);
 
@@ -97,7 +98,7 @@ public class MseTest {
     void testOnePeerOneSeed() throws InterruptedException {
         _seed();
         // === 启动 两个Peer 并连接一个 Seed ===
-        peer = new TaskManager(peerPort, false);
+        peer = new TaskManager(peerPort, TaskManagerConfig.defaultConfig().setEnableDht(false));
         configure(peer);
         TorrentHandle peerTorrent1 = peer.download(new File(TORRENT_PATH), downloadDir);
         //

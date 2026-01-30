@@ -4,6 +4,7 @@ import com.torrent4j.enums.ConnectionMode;
 import com.torrent4j.manager.TaskManager;
 import com.torrent4j.manager.event.*;
 import com.torrent4j.model.PeerInfo;
+import com.torrent4j.model.TaskManagerConfig;
 import com.torrent4j.model.TorrentHandle;
 import lombok.extern.slf4j.Slf4j;
 import org.junit.jupiter.api.AfterEach;
@@ -52,7 +53,7 @@ public class StopTest {
     @Test
     public void peer() throws InterruptedException {
         // === 启动 Peer 并连接两个 Seed ===
-        peer = new TaskManager(33333, false);
+        peer = new TaskManager(33333, TaskManagerConfig.defaultConfig().setEnableDht(false));
         peer.setConnectionMode(ConnectionMode.UTP);
 
 
@@ -118,7 +119,7 @@ public class StopTest {
 
     @Test
     public void seed() {
-        seed = new TaskManager(seedPort, false);
+        seed = new TaskManager(seedPort, TaskManagerConfig.defaultConfig().setEnableDht(false));
         configureSeed(seed);
         seed.download(new File(TORRENT_PATH), new File(DOWNLOAD_DIR_BASE, "seed"));
     }

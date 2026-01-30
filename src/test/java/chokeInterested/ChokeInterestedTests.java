@@ -6,6 +6,7 @@ import com.torrent4j.manager.event.PeerHandshakeSuccessEvent;
 import com.torrent4j.manager.event.TorrentCompletedEvent;
 import com.torrent4j.manager.event.TorrentDownloadSpeedEvent;
 import com.torrent4j.model.PeerInfo;
+import com.torrent4j.model.TaskManagerConfig;
 import com.torrent4j.model.TorrentHandle;
 import lombok.extern.slf4j.Slf4j;
 import org.junit.jupiter.api.AfterEach;
@@ -53,17 +54,17 @@ public class ChokeInterestedTests {
         // === 启动两个 Seed (uTP 模式) ===
         int port1 = 30000;
 
-        seed = new TaskManager(port1, false);
+        seed = new TaskManager(port1, TaskManagerConfig.defaultConfig().setEnableDht(false));
         configureSeed(seed);
         seed.download(new File(TORRENT_PATH), new File(DOWNLOAD_DIR_BASE, "seed"));
 
 
         // === 启动 Peer 并连接两个 Seed ===
-        peer = new TaskManager(33333, false);
+        peer = new TaskManager(33333, TaskManagerConfig.defaultConfig().setEnableDht(false));
         configureSeed(peer);
         peer.setConnectionMode(ConnectionMode.UTP);
 
-        peerWait = new TaskManager(33334, false);
+        peerWait = new TaskManager(33334, TaskManagerConfig.defaultConfig().setEnableDht(false));
         configureSeed(peerWait);
         peerWait.setConnectionMode(ConnectionMode.UTP);
 

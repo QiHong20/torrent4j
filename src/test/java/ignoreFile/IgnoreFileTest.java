@@ -5,6 +5,7 @@ import com.torrent4j.manager.TaskManager;
 import com.torrent4j.manager.event.*;
 import com.torrent4j.model.PeerInfo;
 import com.torrent4j.model.TaskConfig;
+import com.torrent4j.model.TaskManagerConfig;
 import com.torrent4j.model.TorrentHandle;
 import lombok.extern.slf4j.Slf4j;
 import org.junit.jupiter.api.AfterEach;
@@ -82,7 +83,7 @@ public class IgnoreFileTest {
     }
 
     private void _seed(int port1, AtomicInteger connectedPeers, CountDownLatch handshakeLatch) {
-        seed = new TaskManager(port1, false);
+        seed = new TaskManager(port1, TaskManagerConfig.defaultConfig().setEnableDht(false));
         configure(seed);
         seed.addListener(event -> {
             if (event instanceof PeerHandshakeSuccessEvent peerHandshakeSuccessEvent) {
@@ -107,7 +108,7 @@ public class IgnoreFileTest {
 
     private TorrentHandle peer(CountDownLatch torrentCompleteLatch, CountDownLatch fileCompleteLatch) {
         // === 启动 两个Peer 并连接一个 Seed ===
-        peer = new TaskManager(33334, false);
+        peer = new TaskManager(33334, TaskManagerConfig.defaultConfig().setEnableDht(false));
         configure(peer);
         peer.addListener(event -> {
             if (event instanceof TorrentCompletedEvent completedEvent) {

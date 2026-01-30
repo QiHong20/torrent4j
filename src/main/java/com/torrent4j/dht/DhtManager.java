@@ -116,7 +116,6 @@ public class DhtManager {
 
     public DhtManager(byte[] nodeId, TaskManager taskManager) {
         this.taskManager = taskManager;
-        ;
         this.localId = new NodeId(nodeId);
         this.routingTable = new RoutingTable<>(localId, 20);
 
@@ -193,9 +192,7 @@ public class DhtManager {
                 this.startFindNode(getNodeId());
             });
         }
-
         running = true;
-
     }
 
     private List<DhtNode> loadLocalDhtNode() {

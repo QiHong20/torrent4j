@@ -5,6 +5,7 @@ import com.torrent4j.manager.event.PeerHandshakeSuccessEvent;
 import com.torrent4j.manager.event.TorrentCompletedEvent;
 import com.torrent4j.manager.event.TorrentDownloadSpeedEvent;
 import com.torrent4j.model.PeerInfo;
+import com.torrent4j.model.TaskManagerConfig;
 import com.torrent4j.model.TorrentHandle;
 import lombok.extern.slf4j.Slf4j;
 import org.junit.jupiter.api.AfterEach;
@@ -63,14 +64,14 @@ public class UtPexTest {
         int download1Port = 33333;
         int download2Port = 33334;
 
-        seed1 = new TaskManager(seedPort, false);
+        seed1 = new TaskManager(seedPort, TaskManagerConfig.defaultConfig().setEnableDht(false));
         configureSeed(seed1);
         seed1.download(new File(TORRENT_PATH), new File(DOWNLOAD_DIR_BASE, "seed"));
 
 
         // === 启动 Peer 并连接两个 Seed ===
-        peer1 = new TaskManager(download1Port, false);
-        peer2 = new TaskManager(download2Port, false);
+        peer1 = new TaskManager(download1Port, TaskManagerConfig.defaultConfig().setEnableDht(false));
+        peer2 = new TaskManager(download2Port, TaskManagerConfig.defaultConfig().setEnableDht(false));
         TorrentHandle peer1Torrent = peer1.download(new File(TORRENT_PATH), downloadDir);
         TorrentHandle peer2Torrent = peer2.download(new File(TORRENT_PATH), downloadDir2);
 

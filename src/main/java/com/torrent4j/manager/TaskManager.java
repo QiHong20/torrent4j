@@ -19,7 +19,6 @@ import io.netty.channel.Channel;
 import io.netty.channel.MultiThreadIoEventLoopGroup;
 import io.netty.channel.nio.NioIoHandler;
 import lombok.Getter;
-import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
 
 import java.io.File;
@@ -93,8 +92,7 @@ public class TaskManager {
 
 
     @Getter
-    @Setter
-    private TaskManagerConfig taskManagerConfig = TaskManagerConfig.defaultConfig();
+    private final TaskManagerConfig taskManagerConfig;
 
 
     private final AtomicLong lastFlushPieceTime = new AtomicLong(0);
@@ -126,11 +124,12 @@ public class TaskManager {
     });
 
     public TaskManager(int port) {
-        this(port, true);
+        this(port, TaskManagerConfig.defaultConfig());
     }
 
-    public TaskManager(int port, boolean startDhtNetwork) {
+    public TaskManager(int port, TaskManagerConfig taskManagerConfig) {
         this.port = port;
+        this.taskManagerConfig = taskManagerConfig;
         this.dhtManager = new DhtManager(this);
         this.trackerManager = new TrackerManager(this);
         globalTrafficShapingHandler = new UdpTcpGlobalTrafficShapingHandler(
@@ -145,9 +144,10 @@ public class TaskManager {
         this.tcpServer.start();
 
         this.udpServer.start();
-        if (startDhtNetwork) {
+        if (taskManagerConfig.isEnableDht()) {
             this.startDhtNetwork();
         }
+
         scheduler.scheduleAtFixedRate(() -> {
             for (Task task : tasks.values()) {
                 if (!task.isRunning()) {
@@ -162,8 +162,8 @@ public class TaskManager {
                 }
             }
         }, 0, 1000, TimeUnit.MILLISECONDS);
-    }
 
+    }
 
     public PendingPeer getPendingPeer(String ip, int port) {
         return this.pendingPeers.get(PendingPeer.getMapKey(ip, port));
@@ -225,13 +225,15 @@ public class TaskManager {
     }
 
     public void setConnectionMode(ConnectionMode connectionMode) {
+        log.debug("setConnectionMode: {}", connectionMode);
         this.connectionMode = connectionMode;
-        //TODO 对于已连接的连接，需要重新设置连接模式
+        //已连接的peer，不做修改
     }
 
     public void setServerEncryptionMode(ServerEncryptionMode serverEncryptionMode) {
+        log.debug("setServerEncryptionMode: {}", serverEncryptionMode);
         this.serverEncryptionMode = serverEncryptionMode;
-        //TODo 对于已连接的连接，需要重新设置加密模式
+        //已连接的peer，不做修改
     }
 
     /**
@@ -488,14 +490,6 @@ public class TaskManager {
             switch (pendingPeer.getPeerMessageEncryption().getState()) {
                 //服务端才会进入该分支
                 case INIT -> {
-//                    //发送公钥
-//                    if (pendingPeer.getRole() == ConnectionRole.SERVER) {
-//                        pendingPeer.getPeerMessageEncryption().onPacket1(channel, buf, pendingPeer, getDhtManager().getNodeId());
-//
-//                    } else {
-//                        return null;
-//                    }
-//                    return null;
                     //发送公钥
                     if (pendingPeer.getRole() == ConnectionRole.SERVER) {
                         finalPendingPeer.setTempBuf(Unpooled.copiedBuffer(buf));
@@ -712,6 +706,7 @@ public class TaskManager {
             ConnectionAttempt connectionAttempt = pendingPeer.getConnectionAttempt();
             if (connectionAttempt == null) {
                 log.warn("异常情况：role is {}", pendingPeer.getRole());
+                return;
             }
             ConnectionMode thisConnectionMode = connectionAttempt.getMode();
             boolean thisIsEncrypted = pendingPeer.getConnectionAttempt().isEncrypted();
@@ -916,6 +911,10 @@ public class TaskManager {
             return false;
         }
         return true;
+    }
+
+    public boolean isEnableDht() {
+        return getTaskManagerConfig().isEnableDht();
     }
 
 

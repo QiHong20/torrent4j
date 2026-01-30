@@ -5,6 +5,7 @@ import com.torrent4j.manager.TaskManager;
 import com.torrent4j.manager.event.PeerHandshakeSuccessEvent;
 import com.torrent4j.manager.event.TorrentDownloadSpeedEvent;
 import com.torrent4j.manager.event.TorrentUploadSpeedEvent;
+import com.torrent4j.model.TaskManagerConfig;
 import com.torrent4j.model.TorrentHandle;
 import lombok.extern.slf4j.Slf4j;
 import org.junit.jupiter.api.Test;
@@ -24,7 +25,7 @@ public class ConnectionModeTests {
      */
     @Test
     public void utpDownload() throws InterruptedException {
-        TaskManager taskManager = new TaskManager(port - 1, false);
+        TaskManager taskManager = new TaskManager(port - 1, TaskManagerConfig.defaultConfig().setEnableDht(false));
 //        taskManager.setReadLimit(100 * 1024);
         taskManager.setConnectionMode(ConnectionMode.TCP);
         TorrentHandle torrentHandle = taskManager.download(new File("D://111.torrent"), new File("D://testDownloadself121901"));
@@ -50,7 +51,7 @@ public class ConnectionModeTests {
      */
     @Test
     public void seed() throws InterruptedException {
-        TaskManager taskManager = new TaskManager(port + 2, false);
+        TaskManager taskManager = new TaskManager(port + 2, TaskManagerConfig.defaultConfig().setEnableDht(false));
         taskManager.setConnectionMode(ConnectionMode.UTP);
         taskManager.uploadRateLimit(100 * 1024);
         TorrentHandle torrentHandle = taskManager.download(new File("D://111.torrent"), new File("D://testDownload"));
@@ -63,7 +64,7 @@ public class ConnectionModeTests {
      */
     @Test
     public void seedTcp() throws InterruptedException {
-        TaskManager taskManager = new TaskManager(port + 2, false);
+        TaskManager taskManager = new TaskManager(port + 2, TaskManagerConfig.defaultConfig().setEnableDht(false));
         taskManager.setConnectionMode(ConnectionMode.TCP);
         taskManager.uploadRateLimit(100 * 1024);
         TorrentHandle torrentHandle = taskManager.download(new File("D://111.torrent"), new File("D://testDownload"));
@@ -76,7 +77,7 @@ public class ConnectionModeTests {
      */
     @Test
     public void utpTcpDownload() throws InterruptedException {
-        TaskManager taskManager = new TaskManager(port - 1, false);
+        TaskManager taskManager = new TaskManager(port - 1, TaskManagerConfig.defaultConfig().setEnableDht(false));
 //        taskManager.setReadLimit(100 * 1024);
         taskManager.setConnectionMode(ConnectionMode.UTP_TCP);
         TorrentHandle torrentHandle = taskManager.download(new File("D://111.torrent"), new File("D://testDownloadself121901"));
