@@ -52,18 +52,6 @@ public class TaskManager {
     private final int port;
 
     /**
-     * 加密模式
-     */
-    @Getter
-    private ServerEncryptionMode serverEncryptionMode = ServerEncryptionMode.WHATEVER;
-
-
-    /**
-     * 连接模式
-     */
-    @Getter
-    private ConnectionMode connectionMode = ConnectionMode.UTP_TCP;
-    /**
      * DHT管理器
      */
     @Getter
@@ -78,13 +66,9 @@ public class TaskManager {
     @Getter
     private final UdpTcpGlobalTrafficShapingHandler globalTrafficShapingHandler;
 
-
-
     private final TaskManagerConfig taskManagerConfig;
 
-
     private final AtomicLong lastFlushPieceTime = new AtomicLong(0);
-
 
     /**
      * 监听器
@@ -214,13 +198,13 @@ public class TaskManager {
 
     public void setConnectionMode(ConnectionMode connectionMode) {
         log.debug("setConnectionMode: {}", connectionMode);
-        this.connectionMode = connectionMode;
+        this.taskManagerConfig.setConnectionMode(connectionMode);
         //已连接的peer，不做修改
     }
 
     public void setServerEncryptionMode(ServerEncryptionMode serverEncryptionMode) {
         log.debug("setServerEncryptionMode: {}", serverEncryptionMode);
-        this.serverEncryptionMode = serverEncryptionMode;
+        this.taskManagerConfig.setServerEncryptionMode(serverEncryptionMode);
         //已连接的peer，不做修改
     }
 
@@ -593,6 +577,10 @@ public class TaskManager {
 
     }
 
+    public ServerEncryptionMode getServerEncryptionMode() {
+        return taskManagerConfig.getServerEncryptionMode();
+    }
+
     private void checkPadding(ByteBuf buf, PendingPeer pendingPeer) {
         if (pendingPeer.getPeerMessageEncryption() == null) {
             return;
@@ -961,6 +949,10 @@ public class TaskManager {
 
     public long getMaxUploadLimit() {
         return taskManagerConfig.getMaxUploadLimit();
+    }
+
+    public ConnectionMode getConnectionMode() {
+        return taskManagerConfig.getConnectionMode();
     }
 
 

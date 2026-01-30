@@ -1,5 +1,7 @@
 package com.torrent4j.model;
 
+import com.torrent4j.enums.ConnectionMode;
+import com.torrent4j.enums.ServerEncryptionMode;
 import lombok.Data;
 import lombok.Getter;
 import lombok.Setter;
@@ -79,6 +81,20 @@ public class TaskManagerConfig {
     @Getter
     @Setter
     private long maxDownloadLimit = -1;
+
+    /**
+     * 加密模式
+     */
+    @Getter
+    @Setter
+    private ServerEncryptionMode serverEncryptionMode = ServerEncryptionMode.WHATEVER;
+
+    /**
+     * 连接模式
+     */
+    @Getter
+    @Setter
+    private ConnectionMode connectionMode = ConnectionMode.UTP_TCP;
 
     @Data
     public static class LogConfig {

@@ -42,10 +42,6 @@ public class PendingPeer {
     @Getter
     private final ConnectionRole role;
 
-    private byte utPexFlag;
-
-
-
     /**
      * 当前的连接模式
      */
