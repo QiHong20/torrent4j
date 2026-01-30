@@ -620,12 +620,13 @@ public class TaskManager {
         //查找 task
         Task task = getTask(decode.getInfoHashBytes());
         if (task == null) {
+            log.warn("握手消息: {}", ByteUtils.bytes2HexString(ByteUtils.copyByteBuf2Bytes(buf)));
             log.warn("未找到任务,infoHash:{}", fileInfoHash);
             NettyUtils.closeChannel(channel);
             return null;
         }
         if (!task.isRunning()) {
-            log.warn("任务未在运行,infoHash:{}", fileInfoHash);
+            log.debug("任务未在运行,infoHash:{}", fileInfoHash);
             NettyUtils.closeChannel(channel);
             return null;
         }
