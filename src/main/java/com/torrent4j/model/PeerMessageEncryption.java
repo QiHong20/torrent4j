@@ -66,6 +66,7 @@ public class PeerMessageEncryption {
      * 0x01 明文
      * 0x02 RC4
      */
+    @Getter
     private int selectedCryptoMode; // 协商后的加密模式
 
     /**

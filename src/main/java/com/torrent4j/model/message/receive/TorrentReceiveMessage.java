@@ -154,6 +154,8 @@ public abstract class TorrentReceiveMessage {
         } else if (peer.getPeerMessageEncryption().isRc4() || peer.getPeerMessageEncryption().isPlainText()) {
             return peer.getPeerMessageEncryption().decrypt(data);
         } else {
+            log.error("未知的加密模式selectedCryptoMode:{}", peer.getPeerMessageEncryption().getSelectedCryptoMode());
+
             throw new RuntimeException("未知的加密模式");
         }
     }

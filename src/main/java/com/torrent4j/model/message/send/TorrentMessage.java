@@ -6,10 +6,12 @@ import com.torrent4j.utils.ByteUtils;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
 import lombok.Getter;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * 发送的消息
  */
+@Slf4j
 public abstract class TorrentMessage {
 
     /**
@@ -32,6 +34,7 @@ public abstract class TorrentMessage {
         } else if (peer.getPeerMessageEncryption().isRc4() || peer.getPeerMessageEncryption().isPlainText()) {
             return peer.getPeerMessageEncryption().encrypt(data);
         } else {
+            log.error("未知的加密模式selectedCryptoMode:{}", peer.getPeerMessageEncryption().getSelectedCryptoMode());
             throw new RuntimeException("未知的加密模式");
         }
     }
@@ -58,6 +61,7 @@ public abstract class TorrentMessage {
             byte[] encrypt = peer.getPeerMessageEncryption().encrypt(data1);
             return Unpooled.wrappedBuffer(encrypt);
         } else {
+            log.error("未知的加密模式selectedCryptoMode:{}", peer.getPeerMessageEncryption().getSelectedCryptoMode());
             throw new RuntimeException("未知的加密模式");
         }
     }
