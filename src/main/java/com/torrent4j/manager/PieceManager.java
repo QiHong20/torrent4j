@@ -237,7 +237,7 @@ public class PieceManager {
             torrentResumeData.getCompletedPieces().forEach(v -> this.havePieces.set(v));
             this.downloadedPieces = new AtomicInteger(this.havePieces.cardinality());
             this.uploadedLength.set(torrentResumeData.getTotalUpload());
-
+            this.downloadedLength.set(0);
             torrentResumeData.getDownloadingPieces().forEach((pieceIndex, blockDataMap) -> {
                 Piece piece = pieces.get(pieceIndex);
                 if (blockDataMap != null) {
