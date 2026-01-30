@@ -395,11 +395,11 @@ public class Task {
 
     public File getResumeFile() {
         String resumeFileName = infoHash + "_" + DigestUtils.md5Hex(pieceManager.getSavePath() != null ? pieceManager.getSavePath().getPath() : "");
-        return new File(taskManager.getTaskManagerConfig().getTaskCachePath(), resumeFileName + ".resume");
+        return new File(taskManager.getTaskCachePath(), resumeFileName + ".resume");
     }
 
     public File getCachePath() {
-        return taskManager.getTaskManagerConfig().getTaskCachePath();
+        return taskManager.getTaskCachePath();
     }
 
     /**

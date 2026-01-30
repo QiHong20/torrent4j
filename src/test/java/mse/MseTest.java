@@ -63,7 +63,7 @@ public class MseTest {
 
         seed = new TaskManager(port1, TaskManagerConfig.defaultConfig().setEnableDht(false));
         configure(seed);
-        seed.getTaskManagerConfig().getLogConfig().setEnableMse(true);
+        seed.getLogConfig().setEnableMse(true);
 
         seed.addListener(event -> {
             if (event instanceof TorrentCheckedEvent checkedEvent) {
@@ -157,9 +157,9 @@ public class MseTest {
         taskManager.setConnectionMode(ConnectionMode.TCP);
         taskManager.uploadRateLimit(200 * 1024);
         taskManager.setServerEncryptionMode(ServerEncryptionMode.ENCRYPTION_ONLY);
-        taskManager.getTaskManagerConfig().setEnableUtPex(false);
-        taskManager.getTaskManagerConfig().setEnableLsd(false);
-//        taskManager.getTaskManagerConfig().getLogConfig().setEnableUtp(true);
+        taskManager.setEnableUtPex(false);
+        taskManager.setEnableLsd(false);
+//        taskManager.getLogConfig().setEnableUtp(true);
 
     }
 }

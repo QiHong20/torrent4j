@@ -118,7 +118,7 @@ public class UdpServer {
     }
 
     public void sendLsdMessage(String infoHashHex) {
-        if (!taskManager.getTaskManagerConfig().isEnableLsd()) {
+        if (!taskManager.isEnableLsd()) {
             return;
         }
         // 1. 构建符合BEP-14的消息

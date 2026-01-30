@@ -90,8 +90,6 @@ public class TaskManager {
     @Getter
     private long maxDownloadLimit = -1;
 
-
-    @Getter
     private final TaskManagerConfig taskManagerConfig;
 
 
@@ -413,10 +411,10 @@ public class TaskManager {
     }
 
     private MetadataInfo getTorrentCache(String infoHash) {
-        if (getTaskManagerConfig().getTaskCachePath() == null) {
+        if (taskManagerConfig.getTaskCachePath() == null) {
             return null;
         }
-        File file = new File(getTaskManagerConfig().getTaskCachePath(), infoHash + ".torrent");
+        File file = new File(taskManagerConfig.getTaskCachePath(), infoHash + ".torrent");
         if (!file.exists()) {
             return null;
         }
@@ -429,10 +427,10 @@ public class TaskManager {
         }
 
 
-        if (getTaskManagerConfig().getTaskCachePath() == null) {
+        if (taskManagerConfig.getTaskCachePath() == null) {
             return false;
         }
-        File file = new File(getTaskManagerConfig().getTaskCachePath(), infoHash + ".torrent");
+        File file = new File(taskManagerConfig.getTaskCachePath(), infoHash + ".torrent");
         return file.exists();
     }
 
@@ -718,7 +716,7 @@ public class TaskManager {
             if (task == null) {
                 return;
             }
-            if (task.getTaskManager().getTaskManagerConfig().isEnableSavePeerInteractionLog()) {
+            if (task.getTaskManager().taskManagerConfig.isEnableSavePeerInteractionLog()) {
                 Peer peer = task.getPeer(pendingPeer.getIp(), pendingPeer.getPort());
                 if (peer != null) {
                     peer.addInteractionLog(new InteractionLogItem(
@@ -749,7 +747,7 @@ public class TaskManager {
      */
     public void cacheMetadataFile(MetadataInfo metadataInfo) {
 
-        File torrentFile = new File(getTaskManagerConfig().getTaskCachePath(), metadataInfo.getInfoHashHex() + ".torrent");
+        File torrentFile = new File(taskManagerConfig.getTaskCachePath(), metadataInfo.getInfoHashHex() + ".torrent");
 
         if (!torrentFile.getAbsoluteFile().getParentFile().exists()) {
             torrentFile.getAbsoluteFile().getParentFile().mkdirs();
@@ -769,90 +767,90 @@ public class TaskManager {
 
 
     public boolean printMseLog() {
-        if (getTaskManagerConfig() == null) {
+        if (taskManagerConfig == null) {
             return true;
         }
-        if (getTaskManagerConfig().getLogConfig() == null) {
+        if (taskManagerConfig.getLogConfig() == null) {
 
             return true;
         }
-        if (!getTaskManagerConfig().getLogConfig().isEnable()) {
+        if (!taskManagerConfig.getLogConfig().isEnable()) {
             return false;
         }
-        return getTaskManagerConfig().getLogConfig().isEnableMse();
+        return taskManagerConfig.getLogConfig().isEnableMse();
     }
 
     public boolean printPeerMessageLog() {
-        if (getTaskManagerConfig() == null) {
+        if (taskManagerConfig == null) {
             return true;
         }
-        if (getTaskManagerConfig().getLogConfig() == null) {
+        if (taskManagerConfig.getLogConfig() == null) {
 
             return true;
         }
-        if (!getTaskManagerConfig().getLogConfig().isEnable()) {
+        if (!taskManagerConfig.getLogConfig().isEnable()) {
             return false;
         }
-        return getTaskManagerConfig().getLogConfig().isEnablePeerMessage();
+        return taskManagerConfig.getLogConfig().isEnablePeerMessage();
     }
 
 
     public boolean printUtpLog() {
-        if (getTaskManagerConfig() == null) {
+        if (taskManagerConfig == null) {
             return true;
         }
-        if (getTaskManagerConfig().getLogConfig() == null) {
+        if (taskManagerConfig.getLogConfig() == null) {
 
             return true;
         }
-        if (!getTaskManagerConfig().getLogConfig().isEnable()) {
+        if (!taskManagerConfig.getLogConfig().isEnable()) {
             return false;
         }
-        return getTaskManagerConfig().getLogConfig().isEnableUtp();
+        return taskManagerConfig.getLogConfig().isEnableUtp();
     }
 
     public boolean printTrackerLog() {
-        if (getTaskManagerConfig() == null) {
+        if (taskManagerConfig == null) {
             return true;
         }
-        if (getTaskManagerConfig().getLogConfig() == null) {
+        if (taskManagerConfig.getLogConfig() == null) {
 
             return true;
         }
-        if (!getTaskManagerConfig().getLogConfig().isEnable()) {
+        if (!taskManagerConfig.getLogConfig().isEnable()) {
             return false;
         }
-        return getTaskManagerConfig().getLogConfig().isEnableTracker();
+        return taskManagerConfig.getLogConfig().isEnableTracker();
 
     }
 
 
     public boolean printDhtLog() {
-        if (getTaskManagerConfig() == null) {
+        if (taskManagerConfig == null) {
             return true;
         }
-        if (getTaskManagerConfig().getLogConfig() == null) {
+        if (taskManagerConfig.getLogConfig() == null) {
 
             return true;
         }
-        if (!getTaskManagerConfig().getLogConfig().isEnable()) {
+        if (!taskManagerConfig.getLogConfig().isEnable()) {
             return false;
         }
-        return getTaskManagerConfig().getLogConfig().isEnableUtp();
+        return taskManagerConfig.getLogConfig().isEnableUtp();
     }
 
     public boolean printLsdLog() {
-        if (getTaskManagerConfig() == null) {
+        if (taskManagerConfig == null) {
             return true;
         }
-        if (getTaskManagerConfig().getLogConfig() == null) {
+        if (taskManagerConfig.getLogConfig() == null) {
 
             return true;
         }
-        if (!getTaskManagerConfig().getLogConfig().isEnable()) {
+        if (!taskManagerConfig.getLogConfig().isEnable()) {
             return false;
         }
-        return getTaskManagerConfig().getLogConfig().isEnableLsd();
+        return taskManagerConfig.getLogConfig().isEnableLsd();
     }
 
     protected boolean canFlushPiece() {
@@ -914,7 +912,47 @@ public class TaskManager {
     }
 
     public boolean isEnableDht() {
-        return getTaskManagerConfig().isEnableDht();
+        return taskManagerConfig.isEnableDht();
+    }
+
+    public boolean isEnableLsd() {
+        return taskManagerConfig.isEnableLsd();
+    }
+
+    public File getTaskCachePath() {
+        return taskManagerConfig.getTaskCachePath();
+    }
+
+    public File getDhtRouteTableCache() {
+        return taskManagerConfig.getDhtRouteTableCache();
+    }
+
+    public boolean isEnableTracker() {
+        return taskManagerConfig.isEnableTracker();
+    }
+
+    public int getPeerBaseConcurrentBlockRequests() {
+        return taskManagerConfig.getPeerBaseConcurrentBlockRequests();
+    }
+
+    public boolean isEnableSavePeerInteractionLog() {
+        return taskManagerConfig.isEnableSavePeerInteractionLog();
+    }
+
+    public void setEnableUtPex(boolean enableUtPex) {
+        taskManagerConfig.setEnableUtPex(enableUtPex);
+    }
+
+    public void setEnableLsd(boolean enableLsd) {
+        taskManagerConfig.setEnableLsd(enableLsd);
+    }
+
+    public TaskManagerConfig.LogConfig getLogConfig() {
+        return taskManagerConfig.getLogConfig();
+    }
+
+    public void setEnableTracker(boolean enableTracker) {
+        taskManagerConfig.setEnableTracker(enableTracker);
     }
 
 

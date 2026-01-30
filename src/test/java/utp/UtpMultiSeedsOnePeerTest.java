@@ -129,7 +129,7 @@ public class UtpMultiSeedsOnePeerTest {
     private void configureSeed(TaskManager taskManager) {
         taskManager.setConnectionMode(ConnectionMode.UTP);
         taskManager.uploadRateLimit(100 * 1024);
-        taskManager.getTaskManagerConfig().setEnableUtPex(false);
-        taskManager.getTaskManagerConfig().setEnableLsd(false);
+        taskManager.setEnableUtPex(false);
+        taskManager.setEnableLsd(false);
     }
 }

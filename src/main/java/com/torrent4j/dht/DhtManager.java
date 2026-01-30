@@ -197,7 +197,7 @@ public class DhtManager {
 
     private List<DhtNode> loadLocalDhtNode() {
         try {
-            File dhtRouteTableCache = taskManager.getTaskManagerConfig().getDhtRouteTableCache();
+            File dhtRouteTableCache = taskManager.getDhtRouteTableCache();
 
             if (dhtRouteTableCache.exists()) {
                 try (FileInputStream fis = new FileInputStream(dhtRouteTableCache)) {
@@ -334,7 +334,7 @@ public class DhtManager {
 
         byte[] encode = BEncodeParser.encode(map);
 
-        File dhtRouteTableCache = taskManager.getTaskManagerConfig().getDhtRouteTableCache();
+        File dhtRouteTableCache = taskManager.getDhtRouteTableCache();
         if (!dhtRouteTableCache.getAbsoluteFile().getParentFile().exists()) {
             dhtRouteTableCache.getAbsoluteFile().getParentFile().mkdirs();
         }

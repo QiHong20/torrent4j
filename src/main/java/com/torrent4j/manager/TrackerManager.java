@@ -63,7 +63,7 @@ public class TrackerManager {
     public TrackerManager(TaskManager taskManager) {
         this.taskManager = taskManager;
         scheduler.scheduleAtFixedRate(() -> {
-            if (!taskManager.getTaskManagerConfig().isEnableTracker()) {
+            if (!taskManager.isEnableTracker()) {
                 return;
             }
             taskManager.getRunningTasks()

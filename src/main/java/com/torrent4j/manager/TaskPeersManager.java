@@ -163,7 +163,7 @@ public class TaskPeersManager {
             return;
         }
         log.debug("准备连接{},来源:{},连接模式：{}，是否加密:{}", pendingPeer.getIpPort(), pendingPeer.getSource(), pendingPeer.getConnectionAttempt().getMode(), pendingPeer.getConnectionAttempt().isEncrypted());
-        if (task.getTaskManager().getTaskManagerConfig().isEnableSavePeerInteractionLog()) {
+        if (task.getTaskManager().isEnableSavePeerInteractionLog()) {
             peer.addInteractionLog(new InteractionLogItem(
                     PeerMessageTypeEnum.CONNECT,
                     false,

@@ -194,11 +194,11 @@ public class UtpOnePeersOneSeedTest {
         taskManager.setConnectionMode(ConnectionMode.UTP);
         taskManager.setServerEncryptionMode(ServerEncryptionMode.ENCRYPTION_ONLY);
 //        taskManager.uploadRateLimit(200 * 1024);
-        taskManager.getTaskManagerConfig().setEnableUtPex(false);
-        taskManager.getTaskManagerConfig().setEnableLsd(false);
-//        taskManager.getTaskManagerConfig().getLogConfig().setEnableUtp(true);
-        taskManager.getTaskManagerConfig().getLogConfig().setEnableMse(true);
-        taskManager.getTaskManagerConfig().getLogConfig().setEnablePeerMessage(true);
+        taskManager.setEnableUtPex(false);
+        taskManager.setEnableLsd(false);
+//        taskManager.getLogConfig().setEnableUtp(true);
+        taskManager.getLogConfig().setEnableMse(true);
+        taskManager.getLogConfig().setEnablePeerMessage(true);
 
     }
 }

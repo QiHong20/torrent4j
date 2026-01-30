@@ -126,7 +126,7 @@ public class UtPexTest {
 
     private void configureSeed(TaskManager taskManager) {
         taskManager.uploadRateLimit(1024 * 1024);
-        taskManager.getTaskManagerConfig().setEnableUtPex(true);
-        taskManager.getTaskManagerConfig().setEnableLsd(false);
+        taskManager.setEnableUtPex(true);
+        taskManager.setEnableLsd(false);
     }
 }

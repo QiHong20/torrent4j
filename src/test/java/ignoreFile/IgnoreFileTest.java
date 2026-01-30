@@ -153,7 +153,7 @@ public class IgnoreFileTest {
     private void configure(TaskManager taskManager) {
 //        taskManager.setConnectionMode(ConnectionMode.UTP);
 //        taskManager.uploadRateLimit(1024 * 1024);
-        taskManager.getTaskManagerConfig().setEnableUtPex(false);
-        taskManager.getTaskManagerConfig().setEnableLsd(false);
+        taskManager.setEnableUtPex(false);
+        taskManager.setEnableLsd(false);
     }
 }

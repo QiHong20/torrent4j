@@ -37,7 +37,7 @@ public class LsdMessageHandler extends SimpleChannelInboundHandler<DatagramPacke
             String msg = packet.content().toString(CharsetUtil.UTF_8);
             InetAddress senderIp = packet.sender().getAddress();
             int senderPort = packet.sender().getPort();
-            if (!taskManager.getTaskManagerConfig().isEnableLsd()) {
+            if (!taskManager.isEnableLsd()) {
                 return;
             }
 

@@ -310,7 +310,7 @@ public class Peer {
      * //TODO 考虑动态扩容
      */
     public int getRestPieceBlockRequestCount() {
-        int size = getTask().getTaskManager().getTaskManagerConfig().getPeerBaseConcurrentBlockRequests() - session.pieceBlockRequestTimestampMap.size();
+        int size = getTask().getTaskManager().getPeerBaseConcurrentBlockRequests() - session.pieceBlockRequestTimestampMap.size();
         return Math.max(size, 0);
     }
 
@@ -706,7 +706,7 @@ public class Peer {
             log.debug("channel is not active");
             return;
         }
-        if (getTask().getTaskManager().getTaskManagerConfig().isEnableSavePeerInteractionLog()) {
+        if (getTask().getTaskManager().isEnableSavePeerInteractionLog()) {
             this.addInteractionLog(new InteractionLogItem(torrentMessage));
         }
         session.getChannel().writeAndFlush(new PeerMessage(this, torrentMessage, session.getChannel()));
@@ -771,7 +771,7 @@ public class Peer {
             log.error("channel is not active");
             return;
         }
-        if (getTask().getTaskManager().getTaskManagerConfig().isEnableSavePeerInteractionLog()) {
+        if (getTask().getTaskManager().isEnableSavePeerInteractionLog()) {
             this.addInteractionLog(new InteractionLogItem(torrentMessage));
         }
         session.getChannel().write(new PeerMessage(this, torrentMessage, session.getChannel()));
@@ -795,7 +795,7 @@ public class Peer {
             }
             PeerMessageTypeEnum messageTypeEnum = torrentReceiveMessage.getType();
             peerHandler.updateActiveTime();
-            if (getTask().getTaskManager().getTaskManagerConfig().isEnableSavePeerInteractionLog()) {
+            if (getTask().getTaskManager().isEnableSavePeerInteractionLog()) {
                 this.addInteractionLog(new InteractionLogItem(torrentReceiveMessage));
             }
             switch (messageTypeEnum) {

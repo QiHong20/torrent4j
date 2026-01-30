@@ -32,7 +32,7 @@ public class TrackerTests {
         TaskManager taskManager = new TaskManager(6881, TaskManagerConfig.defaultConfig().setEnableDht(false));
         taskManager.addTracker("https://tr.nyacat.pw:443/announce");
 
-        taskManager.getTaskManagerConfig().setEnableTracker(false);
+        taskManager.setEnableTracker(false);
 
         TorrentHandle download = taskManager.download("magnet:?xt=urn:btih:e2467cbf021192c241367b892230dc1e05c0580e&dn=ubuntu-19.10-desktop-amd64.iso&tr=https%3A%2F%2Ftorrent.ubuntu.com%2Fannounce&tr=https%3A%2F%2Fipv6.torrent.ubuntu.com%2Fannounce", new File("D://torrent4j"));
 
@@ -48,7 +48,7 @@ public class TrackerTests {
     @Test
     public void udpConnect() throws InterruptedException {
         TaskManager taskManager = new TaskManager(6881, TaskManagerConfig.defaultConfig().setEnableDht(false));
-        taskManager.getTaskManagerConfig().getLogConfig().setEnableTracker(true);
+        taskManager.getLogConfig().setEnableTracker(true);
         Tracker tracker = taskManager.addTracker("udp://tracker.opentrackr.org:1337/announce");
         TrackerManager trackerManager = taskManager.getTrackerManager();
         trackerManager.connect(tracker);
@@ -59,7 +59,7 @@ public class TrackerTests {
     @Test
     public void udpScaper() throws InterruptedException {
         TaskManager taskManager = new TaskManager(6881, TaskManagerConfig.defaultConfig().setEnableDht(false));
-        taskManager.getTaskManagerConfig().getLogConfig().setEnableTracker(true);
+        taskManager.getLogConfig().setEnableTracker(true);
 //        Tracker tracker = taskManager.addTracker("udp://tracker.opentrackr.org:1337/announce");
         Tracker tracker = taskManager.addTracker("udp://open.stealth.si:80/announce");
 //        Tracker tracker = taskManager.addTracker("udp://tracker.torrent.eu.org:451/announce");
@@ -80,7 +80,7 @@ public class TrackerTests {
     @Test
     public void udpAnnounce() throws InterruptedException {
         TaskManager taskManager = new TaskManager(6881, TaskManagerConfig.defaultConfig().setEnableDht(false));
-        taskManager.getTaskManagerConfig().getLogConfig().setEnableTracker(true);
+        taskManager.getLogConfig().setEnableTracker(true);
 
         TorrentHandle download = taskManager.download("magnet:?xt=urn:btih:e2467cbf021192c241367b892230dc1e05c0580e&dn=ubuntu-19.10-desktop-amd64.iso&tr=https%3A%2F%2Ftorrent.ubuntu.com%2Fannounce&tr=https%3A%2F%2Fipv6.torrent.ubuntu.com%2Fannounce", new File("D://torrent4j"));
 
