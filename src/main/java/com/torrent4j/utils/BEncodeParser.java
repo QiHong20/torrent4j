@@ -97,7 +97,9 @@ public class BEncodeParser {
         while (totalRead < length) {
             int read = input.read(bytes, totalRead, length - totalRead);
             if (read == -1) {
-                throw new EOFException("Unexpected end of string");
+//                throw new EOFException("Unexpected end of string");
+                //TODO 处理剩余字节
+                break;
             }
             totalRead += read;
         }

@@ -79,17 +79,14 @@ public class PieceManager {
      */
     @Getter
     private final File savePath;
-
     /**
      * 单线程池 用于文件的写入/校验文件 (文件相关的所有操作)
      */
     private final ExecutorService fileOperationSingleThreadPool = Executors.newSingleThreadExecutor();
-
-
     /**
      * 已完成的分片
      */
-    private final LinkedBlockingQueue<Piece> waitFlushPieces = new LinkedBlockingQueue<>(100);
+    private final LinkedBlockingQueue<Piece> waitFlushPieces = new LinkedBlockingQueue<>(200);
     /**
      * 是否校验完成
      */

@@ -82,8 +82,11 @@ public class UtpBtFrameMessageDispatcher {
         });
     }
 
-    private void _dispatcherData() {
+    private synchronized void _dispatcherData() {
         if (utpConnection.isFinished()) {
+            return;
+        }
+        if (isRelease) {
             return;
         }
 
