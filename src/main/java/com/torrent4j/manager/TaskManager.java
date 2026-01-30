@@ -955,6 +955,20 @@ public class TaskManager {
         taskManagerConfig.setEnableTracker(enableTracker);
     }
 
+    public void setEnableSavePeerInteractionLog(boolean enableSavePeerInteractionLog) {
+        taskManagerConfig.setEnableSavePeerInteractionLog(enableSavePeerInteractionLog);
+    }
+
+    public void setEnableDht(boolean enableDht) {
+        // dht暂停
+        if (enableDht) {
+            dhtManager.start();
+        } else {
+            dhtManager.stop();
+        }
+        taskManagerConfig.setEnableDht(enableDht);
+    }
+
 
 //    public void removeTorrent(TorrentHandle handle);
 //    public void pause(TorrentHandle handle);

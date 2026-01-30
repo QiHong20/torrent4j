@@ -242,6 +242,14 @@ public class DhtManager {
      * @param infoHashHex 种子infohash的16进制字符串
      */
     public void queryPeers(String infoHashHex) {
+        if (shutdown.get()) {
+            log.warn("DHT 节点已关闭，无需查询");
+            return;
+        }
+        if (!running) {
+            log.warn("DHT 节点未启动，无需查询");
+            return;
+        }
 
         NodeId target = new NodeId(ByteUtils.hex2Bytes(infoHashHex));
         List<DhtNode> closestNodes = this.routingTable.findClosestNodes(target, 20);
@@ -276,7 +284,6 @@ public class DhtManager {
      */
 
     public void stop() {
-        //TODO 停止DHT
         running = false;
     }
 
@@ -294,6 +301,14 @@ public class DhtManager {
      */
 
     public void announcePeer(InetSocketAddress sender, byte[] infoHash, int port, byte[] token) {
+        if (shutdown.get()) {
+            log.warn("DHT 节点已关闭，无需查询");
+            return;
+        }
+        if (!running) {
+            log.warn("DHT 节点未启动，无需查询");
+            return;
+        }
         try {
             byte[] transactionId = DhtMessageEncoder.getTransactionId();
             byte[] msg = DhtMessageEncoder.buildAnnouncePeerQuery(transactionId, this.getNodeId(), infoHash, port, token);
@@ -351,6 +366,14 @@ public class DhtManager {
 
 
     public void findNode(DhtNode dhtNode, byte[] targetId) {
+        if (shutdown.get()) {
+            log.warn("DHT 节点已关闭，无需查询");
+            return;
+        }
+        if (!running) {
+            log.warn("DHT 节点未启动，无需查询");
+            return;
+        }
         try {
             byte[] transactionId = DhtMessageEncoder.getTransactionId();
             byte[] findNodeQuery = DhtMessageEncoder.buildFindNodeQuery(transactionId, this.getNodeId(), targetId);
@@ -370,6 +393,14 @@ public class DhtManager {
 
 
     public void startFindNode(byte[] targetId) {
+        if (shutdown.get()) {
+            log.warn("DHT 节点已关闭，无需查询");
+            return;
+        }
+        if (!running) {
+            log.warn("DHT 节点未启动，无需查询");
+            return;
+        }
         if (taskManager.printDhtLog()) {
             log.debug("[DHT]开始查询节点: {}", ByteUtils.bytes2HexString(targetId));
         }
@@ -420,6 +451,10 @@ public class DhtManager {
 
     public void asyncPing(String ip, int port) {
         if (shutdown.get()) {
+            return;
+        }
+        if (!running) {
+            log.warn("DHT 节点未启动，无需查询");
             return;
         }
         sendThreadPool.submit(() -> {
