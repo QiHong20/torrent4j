@@ -309,7 +309,9 @@ public class PieceManager {
             //初始化文件
             this.initFileCompleted(metadataInfo);
 
-            this.saveResumeDataNow();
+            if (!task.getTaskConfig().isOnlyFetchMagnet()) {
+                this.saveResumeDataNow();
+            }
             //校验完成
             this.verified.set(true);
             this.task.emitEvent(new TorrentCheckedEvent(this.task));

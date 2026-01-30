@@ -117,8 +117,9 @@ public class Piece {
     }
 
     public void reInit() {
+        this.blockDataMap.clear();
         this.receivedBlocks.clear();
-        this.blockDataMap = new ConcurrentHashMap<>(this.blockAmount);
+        this.setData(null);
     }
 
     public long blockCacheBytes() {

@@ -326,7 +326,9 @@ public class Task {
      * 同时resumeData
      */
     public void stop() {
-        pieceManager.saveResumeDataNow();
+        if (!getTaskConfig().isOnlyFetchMagnet()) {
+            pieceManager.saveResumeDataNow();
+        }
         this.state = TaskState.STOP;
         taskPeersManager.stop();
         if (metadataInfo != null) {
@@ -351,7 +353,9 @@ public class Task {
         if (this.state == TaskState.PAUSE) {
             return;
         }
-        pieceManager.saveResumeDataNow();
+        if (!getTaskConfig().isOnlyFetchMagnet()) {
+            pieceManager.saveResumeDataNow();
+        }
 
         this.state = TaskState.PAUSE;
         taskPeersManager.pause();

@@ -108,7 +108,7 @@ public class MetadataPieceManager {
      * 获取几个（按照metadata扩展握手协商reqq来确定）请求metadata piece 分片数组 <br>
      * 内部维护缺少哪些piece 没有则返回空数组，表示已经全部获取
      *
-     * @param peer 当前需要获取的peer
+     * @param peer 当前需要获取的分片
      */
     public List<TorrentMetadataRequestPieceMessage> getRequestMetadataPieceMessages(Peer peer) {
 
@@ -120,7 +120,7 @@ public class MetadataPieceManager {
             }
         }
         //目前先简单的顺序获取
-        List<MetadataPieceInfo> list = new java.util.ArrayList<>(pieceIndex2Info.values().stream().filter(v -> !v.isComplete()).toList());
+        List<MetadataPieceInfo> list = new ArrayList<>(pieceIndex2Info.values().stream().filter(v -> !v.isComplete()).toList());
         list.sort(Comparator.comparingInt(a -> a.getDownloadCount().intValue()));
         List<TorrentMetadataRequestPieceMessage> byteBufList = new ArrayList<>();
         if (peer.getMetadataExtendInfo().getUtMetadata() <= 0) {
@@ -129,10 +129,9 @@ public class MetadataPieceManager {
         for (int i = 0; i < Math.min(peer.getMetadataExtendInfo().getReqq(), list.size()); i++) {
             MetadataPieceInfo metadataPieceInfo = list.get(i);
             metadataPieceInfo.getDownloadCount().incrementAndGet();
-//            ByteBuf metadataPieceRequestMessage = PeerMessageEncode.createMetadataPieceRequestMessage(peer.getMetadataExtendInfo().getUtMetadata(), metadataPieceInfo.getPieceIndex());
             byteBufList.add(new TorrentMetadataRequestPieceMessage(peer, peer.getMetadataExtendInfo().getUtMetadata(), metadataPieceInfo.getPieceIndex()));
         }
-        log.info("请求 Metadata piece 数量: {}", byteBufList.size());
+        log.debug("请求 Metadata piece 数量: {}", byteBufList.size());
         return byteBufList;
     }
 
@@ -159,7 +158,7 @@ public class MetadataPieceManager {
                 //保存数据
                 this.haveMetadata.set(true);
 
-                ByteBuf buf = Unpooled.buffer(5);
+                ByteBuf buf = Unpooled.buffer();
                 metadataPieceInfos.forEach(v -> buf.writeBytes(v.getPieceData()));
 
                 byte[] bytes = ByteUtils.copyByteBuf2Bytes(buf);
