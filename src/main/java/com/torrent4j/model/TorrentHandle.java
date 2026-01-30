@@ -69,7 +69,9 @@ public class TorrentHandle {
     public TorrentStatus getStatus() {
         if (task.isVerifying()) {
             return TorrentStatus.CHECKING_FILES;
-        } else if (task.isRunning()) {
+        } else if (task.isRunning() && progress() >= 1.0) {
+            return TorrentStatus.SEEDING;
+        } else if (task.isRunning() && progress() < 1.0d) {
             return TorrentStatus.DOWNLOADING;
         } else if (task.isStopped()) {
             return TorrentStatus.STOPPED;
@@ -157,7 +159,7 @@ public class TorrentHandle {
      * 取消该任务
      */
     public void cancel() {
-        task.stop();
+        task.shutdown();
         if (!task.getTaskConfig().isOnlyFetchMagnet()) {
             //删除resume文件
             File resumeDataFile = task.getResumeFile();

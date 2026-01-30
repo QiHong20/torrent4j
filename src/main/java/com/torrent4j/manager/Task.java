@@ -335,7 +335,10 @@ public class Task {
             }
         }
         this.emitEvent(new TorrentStoppedEvent(this));
+    }
 
+    public void shutdown() {
+        stop();
         foundPeerExecutor.shutdown();
         queryPeerExecutor.shutdown();
     }
