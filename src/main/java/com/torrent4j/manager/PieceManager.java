@@ -943,20 +943,20 @@ public class PieceManager {
                 .filter(Piece::isComplete)
                 .filter(v -> {
                     long pieceStart = (long) v.getIndex() * metadataInfo.getPieceLength();
-                    long pieceEnd = pieceStart + metadataInfo.getPieceLength();
+                    long pieceEnd = pieceStart + v.getLength();
                     return (pieceStart >= beginOfTorrent && pieceStart <= endOfTorrent) || (pieceEnd >= beginOfTorrent && pieceEnd <= endOfTorrent);
                 })
                 .mapToLong(v -> {
                     long pieceStart = (long) v.getIndex() * metadataInfo.getPieceLength();
-                    long pieceEnd = pieceStart + metadataInfo.getPieceLength();
-                    if ((pieceStart >= beginOfTorrent && pieceStart <= endOfTorrent) && (pieceEnd >= beginOfTorrent && pieceEnd <= endOfTorrent)) {
+                    long pieceEnd = pieceStart + v.getLength();
+                    if (pieceStart >= beginOfTorrent && pieceEnd <= endOfTorrent) {
                         return v.getLength();
-                    } else if (pieceStart >= beginOfTorrent && pieceStart <= endOfTorrent) {
-                        return pieceEnd - beginOfTorrent;
-                    } else if (pieceEnd >= beginOfTorrent && pieceEnd <= endOfTorrent) {
+                    } else if (pieceStart >= beginOfTorrent) {
                         return endOfTorrent - pieceStart;
+                    } else if (pieceEnd <= endOfTorrent) {
+                        return pieceEnd - beginOfTorrent;
                     } else {
-                        return 0;
+                        return endOfTorrent - beginOfTorrent;
                     }
                 })
                 .sum();
