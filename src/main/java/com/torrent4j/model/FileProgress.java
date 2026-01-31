@@ -14,5 +14,12 @@ public class FileProgress {
         this.downloaded = downloaded;
     }
 
+    public double getProgress() {
+        if (fileSize == 0) {
+            return 0;
+        }
+        return (double) downloaded / fileSize;
+    }
+
 
 }
