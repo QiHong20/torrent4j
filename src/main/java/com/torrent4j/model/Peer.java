@@ -411,7 +411,7 @@ public class Peer {
         }
 
         //本地初始化未完成则直接返回
-        if (!pieceManager.getVerified().get()) {
+        if (!pieceManager.isVerified()) {
             return;
         }
 
@@ -607,9 +607,7 @@ public class Peer {
 
     /**
      *
-     * 请求更多的piece
-     *
-     * @return 是否push（flush
+     * 请求更多的分片
      */
     public void requestMorePiece() {
 

@@ -132,7 +132,7 @@ public class PendingPeer {
      * 进行初始化
      */
     public boolean canToNextConnect(TaskManager taskManager) {
-        // 对比当前已经进行过得尝试，按照taskmanager配置 切换下一种尝试
+        // 对比当前已经进行过得尝试，按照配置 切换下一种尝试
         //UTP,TCP,加密，非加密
         this.peerMessageEncryption = null;
 

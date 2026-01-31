@@ -90,7 +90,6 @@ public class PieceManager {
     /**
      * 是否校验完成
      */
-    @Getter
     private final AtomicBoolean verified = new AtomicBoolean(false);
 
     /**
@@ -156,6 +155,10 @@ public class PieceManager {
 
     protected PieceManager(Task task, String infoHash, String savePath) {
         this(task, infoHash, new File(savePath));
+    }
+
+    public boolean isVerified() {
+        return verified.get();
     }
 
     /**
@@ -365,10 +368,7 @@ public class PieceManager {
             }
         }
         //分片优先级
-        Piece piece = new Piece(i, pieceActualLength, fileIndexArr, piecePriority, metadataInfo);
-
-
-        return piece;
+        return new Piece(i, pieceActualLength, fileIndexArr, piecePriority, metadataInfo);
     }
 
 
@@ -644,10 +644,6 @@ public class PieceManager {
         return havePieces.isEmpty();
     }
 
-    public boolean isVerified() {
-        return getVerified().get();
-    }
-
     /**
      * 当向某个节点请求了某个分片的某个分块 本地记录
      */
@@ -658,7 +654,7 @@ public class PieceManager {
     }
 
     /**
-     * 当从某个peer返回了某个piece的某个block
+     * 当从某个peer 返回了某个分片的某个分块
      */
     public void onResponsePeerBlock(Peer peer, int pieceIndex, int blockIndex) {
         Map<Integer, Set<Integer>> requestingPieceBlock = peer2RequestingPieceBlocks.computeIfAbsent(peer.getIpPort(), (v) -> new HashMap<>());
@@ -975,22 +971,5 @@ public class PieceManager {
                 .filter(v -> !v.isComplete())
                 .mapToLong(Piece::getLength)
                 .sum();
-    }
-
-    /**
-     * 获取需要下载的分片数量
-     */
-    public int getNeedDownloadPieceCount() {
-        return Math.toIntExact(pieces.values().stream().filter(v -> v.getPriority() != PiecePriority.IGNORE).count());
-    }
-
-    public void pushPieceToWaitWritten(Integer pieceIndex) {
-        try {
-            Piece piece = pieces.get(pieceIndex);
-            piece.setIsDownloadDone();
-            this.waitFlushPieces.put(piece);
-        } catch (Exception e) {
-            log.error("pushPieceToWaitWritten error: {}", e.getMessage(), e);
-        }
     }
 }

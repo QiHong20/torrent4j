@@ -161,7 +161,7 @@ public class TorrentHandle {
     public void cancel() {
         task.shutdown();
         if (!task.getTaskConfig().isOnlyFetchMagnet()) {
-            //删除resume文件
+            //删除恢复文件
             File resumeDataFile = task.getResumeFile();
             if (resumeDataFile.exists()) {
                 resumeDataFile.delete();

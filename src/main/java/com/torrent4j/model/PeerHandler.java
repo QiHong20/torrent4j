@@ -79,7 +79,7 @@ public class PeerHandler {
             return;
         }
 
-        // peer的metadata信息保存
+        // peer 端的metadata信息保存
         if (decode instanceof DictBEncodeElement dictBEncodeElement) {
             Integer e = BEncodeParser.getInt(dictBEncodeElement, "e");
             peer.getMetadataExtendInfo().setE(e);
@@ -108,6 +108,7 @@ public class PeerHandler {
             }
             this.peer.emitEvent(new PeerMetadataHandshakeSuccessEvent(peer, peer.getTask()));
         }
+        // 检查元信息是否完整
         this.checkMetadataInfoAndSetStatus();
     }
 
@@ -138,19 +139,13 @@ public class PeerHandler {
             return;
         }
         peer.sendInitMessage();
-
-
         if (peer.getMetadataInfo() == null) {
-
             List<TorrentMetadataRequestPieceMessage> requestMetadataPieceMessages = peer.getMetadataPieceManager().getRequestMetadataPieceMessages(peer);
-
             for (TorrentMetadataRequestPieceMessage byteBuf : requestMetadataPieceMessages) {
                 this.write(byteBuf);
             }
             this.flush();
         }
-
-
     }
 
     private void writeAndFlush(TorrentMessage data) {

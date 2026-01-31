@@ -24,43 +24,41 @@ import java.util.concurrent.atomic.AtomicBoolean;
 @Slf4j
 public class MetadataPieceManager {
     /**
-     * metadata文件保存位置
+     * 元数据文件保存位置
      */
     @Getter
     private final File savePath;
     /**
-     * metainfo大小
+     * 元数据大小
      */
     @Getter
     private int metadataSize = -1;
     /**
-     * piece大小 规定只有16KB，最后一片可能小于
+     * 分片大小 规定只有16KB，最后一片可能小于
      */
     @Getter
     private final int pieceSize = 16 * 1024;
     @Getter
     private final Task task;
 
-//    /**
-//     * piece索引和peerId => 尝试次数
-//     */
-//    @Getter
-//    private ConcurrentHashMap<Integer, Map<String, Integer>> pieceIndex2PeerIdTryCount = new ConcurrentHashMap<>();
     /**
-     * piece索引和peerId => 尝试次数
+     * 分片索引和peerId => 尝试次数
      */
     @Getter
-    private ConcurrentHashMap<Integer, MetadataPieceInfo> pieceIndex2Info = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<Integer, MetadataPieceInfo> pieceIndex2Info = new ConcurrentHashMap<>();
 
     /**
-     * 当前已经有的piece
+     * 当前已经有的分片
      */
     @Getter
     @Setter
     private BitSet havePieces;
 
 
-    private AtomicBoolean haveMetadata = new AtomicBoolean(false);
+    /**
+     * 是否已经获取到完整的元数据
+     */
+    private final AtomicBoolean haveMetadata = new AtomicBoolean(false);
 
 
     @Getter
@@ -87,7 +85,7 @@ public class MetadataPieceManager {
         this.metadataSize = metadataSize;
 
         //初始化pieces bitset
-        int pieceAmount = ((int) (metadataSize / pieceSize)) + (metadataSize % pieceSize == 0 ? 0 : 1);
+        int pieceAmount = (metadataSize / pieceSize) + (metadataSize % pieceSize == 0 ? 0 : 1);
         havePieces = new BitSet(pieceAmount);
 
         for (int i = 0; i < pieceAmount; i++) {

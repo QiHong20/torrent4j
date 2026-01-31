@@ -7,10 +7,14 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 @Data
 public class MetadataPieceInfo {
+    /**
+     * 分片索引
+     */
     private final int pieceIndex;
+    /**
+     * 分片数据
+     */
     private byte[] pieceData;
-    //        private List<String> downloadPeers;
-//        private List<String> uploadPeers;
     private ConcurrentHashMap<String, Integer> downloadPeers = new ConcurrentHashMap<>();
     //总请求下载次数
     private AtomicInteger downloadCount = new AtomicInteger(0);
