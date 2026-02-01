@@ -546,6 +546,9 @@ public class PeerMessageEncryption {
         // 5. 解密 Packet 3 加密段
         byte[] encryptedData = new byte[data.readableBytes()];
         data.readBytes(encryptedData);
+        if (inboundCipher == null) {
+            log.warn("{} inboundCipher is null, 无法解密Packet3,", pendingPeer.getIpPort());
+        }
         byte[] decryptedData = inboundCipher.encrypt(encryptedData);
         ByteBuf decryptedBuf = Unpooled.wrappedBuffer(decryptedData);
 
