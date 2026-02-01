@@ -216,6 +216,13 @@ public class TorrentHandle {
         return task.getUpload();
     }
 
+    public double shareRatio() {
+        if (totalDownload() <= 0) {
+            return 0;
+        }
+        return (double) totalUpload() / totalDownload();
+    }
+
     /**
      * 总下载字节数（下载的piece总和）
      */
