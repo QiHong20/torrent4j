@@ -208,6 +208,9 @@ public class PieceManager {
                     if (metadataInfoFile.getPriority() == FilePriority.IGNORE) {
                         continue;
                     }
+                    if (metadataInfoFile.isPaddingFile()) {
+                        continue;
+                    }
                     File fullPath = metadataInfoFile.getFullPath(getSavePath(), metadataInfo.getName());
                     if (!fullPath.exists()) {
                         fileOperationSingleThreadPool.submit(this::verifyFile);
@@ -285,7 +288,7 @@ public class PieceManager {
     public void verifyFile() {
         try {
             this.verified.set(false);
-
+            this.downloadedLength.set(0L);
             MetadataInfo metadataInfo = getTask().getMetadataInfo();
             this.task.emitEvent(new TorrentCheckingEvent(this.task, 0D));
 
