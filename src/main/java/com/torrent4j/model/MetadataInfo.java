@@ -69,6 +69,7 @@ public class MetadataInfo {
         return files.size();
     }
 
+
     public Integer numPieces() {
         return getPieceCount();
     }
@@ -97,6 +98,7 @@ public class MetadataInfo {
     public Long getFileSize(int fileIndex) {
         return getFiles().get(fileIndex).getLength();
     }
+
 
     public MetadataInfo(byte[] metadataBytes) {
 
@@ -175,6 +177,9 @@ public class MetadataInfo {
     }
 
 
+    public Boolean isPaddingFile(Integer fileIndex) {
+        return files.get(fileIndex).isPaddingFile();
+    }
     private List<TorrentFile> parseFiles(DictBEncodeElement info) {
         List<TorrentFile> fileList = new ArrayList<>();
 

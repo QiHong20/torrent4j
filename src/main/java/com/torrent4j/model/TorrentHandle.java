@@ -230,6 +230,12 @@ public class TorrentHandle {
         return task.getDownload();
     }
 
+    public Boolean isPaddingFile(Integer index) {
+        if (task.getMetadataInfo() == null) {
+            return false;
+        }
+        return task.getMetadataInfo().isPaddingFile(index);
+    }
 
 
     /**
