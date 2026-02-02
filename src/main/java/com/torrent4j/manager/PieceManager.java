@@ -826,12 +826,12 @@ public class PieceManager {
      * @param blockLength 块的长度
      */
     public void uploadPieceBlockData(Peer peer, int pieceIndex, int blockOffset, int blockLength) {
-//        uploadThreadPool.submit(() -> {
         if (!peer.isConnecting()) {
             return;
         }
         try {
             byte[] bytes = pieceCache.get(pieceIndex);
+
             byte[] blockData = Arrays.copyOfRange(bytes, blockOffset, blockOffset + blockLength);
             peer.writeAndFlush(new TorrentPieceMessage(peer, pieceIndex, blockOffset, blockData));
             peer.addUploaded(blockData.length);
@@ -840,11 +840,8 @@ public class PieceManager {
         } catch (Exception e) {
             Piece piece = peer.getTask().getPieceManager().getPiece(pieceIndex);
             log.error("torrent:{},{}获取piece:{},{}失败:", getMetadataInfo().getName(), peer.getIpPort(), pieceIndex, piece.isStore(), e);
+            peer.sendRejectMessage(pieceIndex, blockOffset, blockLength);
         }
-
-
-//        });
-
     }
 
     /**
