@@ -395,8 +395,12 @@ public class PieceManager {
             if (file.getPriority() == FilePriority.IGNORE) {
                 continue;
             }
-            if (pieces.values().stream().noneMatch(v -> v.isWaitWriteThisFile(file.getIndex()))) {
-                if (!file.isCompleted()) {
+            if (file.isPaddingFile()) {
+                file.completeWrite();
+            }
+            if (pieces.values().stream()
+                    .noneMatch(v -> v.isWaitWriteThisFile(file.getIndex()))) {
+                if (!file.isCompleted() && !file.isPaddingFile()) {
                     task.emitEvent(new TorrentFileCompletedEvent(task, file));
                 }
                 file.completeWrite();

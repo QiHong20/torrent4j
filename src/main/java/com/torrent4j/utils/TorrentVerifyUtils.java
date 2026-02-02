@@ -75,7 +75,7 @@ public class TorrentVerifyUtils {
             List<Integer> haveDataPieceList = new ArrayList<>();
             haveDataPiece.drainTo(haveDataPieceList, Integer.MAX_VALUE);
 
-            log.debug("校验成功的piece有{}/{}个，downloaded：{}", haveDataPieceList.size(), metadataInfo.getPieceCount(), haveDataPieceList.size());
+            log.debug("校验成功的piece有{}/{}个，downloaded：{},total:{}", haveDataPieceList.size(), metadataInfo.getPieceCount(), haveDataPieceList.size(), haveDataPieceList.stream().sorted().toList());
             FileVerifyResult result = new FileVerifyResult();
             BitSet havePieces = new BitSet(metadataInfo.getPieceCount());
             for (Integer i : haveDataPieceList) {
@@ -140,8 +140,6 @@ public class TorrentVerifyUtils {
         Map<Integer, RandomAccessFile> fileMap = new HashMap<>();
         try {
             Set<Integer> notExistFile = new HashSet<>();
-
-
             for (int pieceIndex = 0; pieceIndex < metadataInfo.getPieceCount(); pieceIndex++) {
                 Piece piece = pieceMap.get(pieceIndex);
                 byte[] cachePieceData = getPieceCache.apply(pieceIndex);
@@ -154,13 +152,23 @@ public class TorrentVerifyUtils {
                 List<TorrentFile> list = metadataInfo.getFiles().stream().filter(file -> {
                     long fileBeginOfTorrent = file.getBeginOfTorrent();
                     long fileEndOfTorrent = file.getEndOfTorrent();
-                    return pieceStartOfTorrent <= fileEndOfTorrent && pieceEndOfTorrent >= fileBeginOfTorrent;
+                    return pieceStartOfTorrent < fileEndOfTorrent && pieceEndOfTorrent > fileBeginOfTorrent;
                 }).toList();
                 ByteArrayOutputStream bos = new ByteArrayOutputStream(metadataInfo.getPieceLength());
                 boolean isFail = false;
                 for (TorrentFile torrentFile : list) {
+                    if (bos.size() >= pieceLength) {
+                        break;
+                    }
                     long fileBeginOfTorrent = torrentFile.getBeginOfTorrent();
                     long fileEndOfTorrent = torrentFile.getEndOfTorrent();
+                    //添加padding文件逻辑
+                    if (torrentFile.isPaddingFile()) {
+                        //填充全零数据
+//                        long seek = Math.max(pieceStartOfTorrent - fileBeginOfTorrent, 0);
+                        bos.write(new byte[pieceLength - bos.size()]);
+                        continue;
+                    }
 
 
                     if (notExistFile.contains(torrentFile.getIndex())) {
