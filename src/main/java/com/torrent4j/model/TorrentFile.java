@@ -59,6 +59,7 @@ public class TorrentFile {
     private BitSet pieces;
 
     private boolean isSingleFile = false;
+
     public TorrentFile(int index, String name, long length, long beginOfTorrent) {
         this(index, List.of(name), length, beginOfTorrent);
         this.isSingleFile = true;
@@ -110,48 +111,49 @@ public class TorrentFile {
             return;
         }
 
+        if (!this.isPaddingFile) {
+            MetadataInfo metadataInfo = pieceManager.getMetadataInfo();
 
-        MetadataInfo metadataInfo = pieceManager.getMetadataInfo();
+            long pieceLength = metadataInfo.getPieceLength();
 
-        long pieceLength = metadataInfo.getPieceLength();
+            // piece在整个 torrent中的开始字节
+            long pieceBeginInTotal = piece.getIndex() * pieceLength;
+            // piece在整个 torrent中的结束字节
+            long pieceEndInTotal = pieceBeginInTotal + piece.getLength();
+            // 判断是否超出文件范围
+            if (pieceBeginInTotal > this.endOfTorrent || pieceEndInTotal < this.beginOfTorrent) {
+                return;
+            }
 
-        // piece在整个 torrent中的开始字节
-        long pieceBeginInTotal = piece.getIndex() * pieceLength;
-        // piece在整个 torrent中的结束字节
-        long pieceEndInTotal = pieceBeginInTotal + piece.getLength();
-        // 判断是否超出文件范围
-        if (pieceBeginInTotal > this.endOfTorrent || pieceEndInTotal < this.beginOfTorrent) {
-            return;
+
+            //判断是否是该文件的piece
+
+            //写入文件
+            // 保存路径
+            File savePath = pieceManager.getSavePath();
+
+            File fullPath = this.getFullPath(savePath, metadataInfo.getName());
+            //创建父级文件夹
+            fullPath.getParentFile().mkdirs();
+
+
+            //判断文件是否初始化
+            if (raf == null) {
+                raf = new RandomAccessFile(fullPath, "rw");
+                //初始化文件
+                raf.setLength(length);
+            }
+
+            // 定位
+
+            long fileSeek = this.beginOfTorrent > pieceBeginInTotal ? 0 : (pieceBeginInTotal - this.beginOfTorrent);
+
+            //可能一部分是该文件。另一部分是下一个文件
+            int pieceOffset = Math.toIntExact(this.beginOfTorrent > pieceBeginInTotal ? (this.beginOfTorrent - pieceBeginInTotal) : 0);
+            int len = (int) (Math.min(this.endOfTorrent, pieceEndInTotal) - Math.max(pieceBeginInTotal, this.beginOfTorrent));
+            raf.seek(fileSeek);
+            raf.write(piece.getData(), pieceOffset, len);
         }
-
-
-        //判断是否是该文件的piece
-
-        //写入文件
-        // 保存路径
-        File savePath = pieceManager.getSavePath();
-
-        File fullPath = this.getFullPath(savePath, metadataInfo.getName());
-        //创建父级文件夹
-        fullPath.getParentFile().mkdirs();
-
-
-        //判断文件是否初始化
-        if (raf == null) {
-            raf = new RandomAccessFile(fullPath, "rw");
-            //初始化文件
-            raf.setLength(length);
-        }
-
-        // 定位
-
-        long fileSeek = this.beginOfTorrent > pieceBeginInTotal ? 0 : (pieceBeginInTotal - this.beginOfTorrent);
-
-        //可能一部分是该文件。另一部分是下一个文件
-        int pieceOffset = Math.toIntExact(this.beginOfTorrent > pieceBeginInTotal ? (this.beginOfTorrent - pieceBeginInTotal) : 0);
-        int len = (int) (Math.min(this.endOfTorrent, pieceEndInTotal) - Math.max(pieceBeginInTotal, this.beginOfTorrent));
-        raf.seek(fileSeek);
-        raf.write(piece.getData(), pieceOffset, len);
         // 记录已写入的字节数
         piece.writtenThisFile(this.index);
 
