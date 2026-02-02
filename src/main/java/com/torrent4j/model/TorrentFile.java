@@ -40,6 +40,9 @@ public class TorrentFile {
      */
     @Getter
     private final long endOfTorrent;
+
+    @Getter
+    private final boolean isPaddingFile;
     /**
      * 下载优先级
      */
@@ -56,9 +59,7 @@ public class TorrentFile {
     private BitSet pieces;
 
     private boolean isSingleFile = false;
-
     public TorrentFile(int index, String name, long length, long beginOfTorrent) {
-
         this(index, List.of(name), length, beginOfTorrent);
         this.isSingleFile = true;
     }
@@ -68,10 +69,15 @@ public class TorrentFile {
         this.path = path;
         this.length = length;
         this.name = path.isEmpty() ? "" : path.get(path.size() - 1);
+        if (name.contains("____padding_file_")
+                || (path.size() > 1 && path.get(0).contains(".pad"))) {
+            this.isPaddingFile = true;
+        } else {
+            this.isPaddingFile = false;
+        }
         this.beginOfTorrent = beginOfTorrent;
         this.endOfTorrent = beginOfTorrent + length;
         this.isSingleFile = false;
-
     }
 
 
