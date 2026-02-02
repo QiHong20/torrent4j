@@ -50,7 +50,7 @@ public class PeerHandler {
      */
     protected void onMetadataPieceRequestMessage(Integer pieceIndex) {
 
-        log.info("peer:{} 请求metadata piece data，pieceIndex is {}", peer.getIpPort(), pieceIndex);
+        log.info("peer:{} 请求task:{},metadata piece data，pieceIndex is {}", peer.getIpPort(), peer.getTask().name(), pieceIndex);
         if (peer.getMetadataInfo() == null) {
 //            this.writeAndFlush(PeerMessageEncode.createMetadataRejectMessage(peer, pieceIndex));
             this.writeAndFlush(new TorrentMetadataRejectMessage(peer, pieceIndex));
