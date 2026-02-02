@@ -448,6 +448,9 @@ public class Peer {
 
     }
 
+    public void sendRejectMessage(int pieceIndex, int blockOffset, int blockLength) {
+        writeAndFlush(new TorrentRejectMessage(this, pieceIndex, blockOffset, blockLength));
+    }
     /**
      * 检测choke 状态P
      */
