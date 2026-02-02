@@ -5,6 +5,7 @@ import com.torrent4j.dht.model.DhtNode;
 import com.torrent4j.kad.NodeId;
 import com.torrent4j.manager.TaskManager;
 import com.torrent4j.manager.event.DhtAnnounceEvent;
+import com.torrent4j.manager.event.DhtOnAnnounceRequestEvent;
 import com.torrent4j.server.message.DhtReceivedMessage;
 import com.torrent4j.utils.BEncodeParser;
 import com.torrent4j.utils.ByteUtils;
@@ -21,10 +22,7 @@ import lombok.extern.slf4j.Slf4j;
 import java.io.ByteArrayOutputStream;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
-import java.util.Arrays;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 
 @Slf4j
 public class DhtMessageHandler extends SimpleChannelInboundHandler<DhtReceivedMessage> {
@@ -249,14 +247,22 @@ public class DhtMessageHandler extends SimpleChannelInboundHandler<DhtReceivedMe
         }
     }
 
-    private Map<String, Object> createErrorResponse(String tid, int i, String methodUnknown) {
-        //TODO
+    private Map<String, Object> createErrorResponse(String tid, int code, String reason) {
+
+//        Map<String, Object> map = new HashMap<>();
+//        map.put("t", tid);
+//        map.put("y", "e");
+//        map.put("e", Maps.newHashMap(code, reason));
+//        return map;
         return null;
     }
 
     private Map<String, Object> onAnnouncePeerRequest(DictBEncodeElement message, InetSocketAddress sender) {
         // TODO 校验token
         //TODO 将该node添加至peer表
+        DictBEncodeElement a = message.getDict("a");
+        byte[] infoHash = a.getBytes("info_hash");
+        taskManager.emitEvent(new DhtOnAnnounceRequestEvent(infoHash, sender.getAddress().getHostAddress(), sender.getPort()));
         return null;
     }
 
@@ -266,11 +272,16 @@ public class DhtMessageHandler extends SimpleChannelInboundHandler<DhtReceivedMe
             byte[] queryingNodeId = BEncodeParser.getBytes(a, "id");
             this.addNode(queryingNodeId, sender);
             byte[] queryId = BEncodeParser.getBytes(a, "info_hash");
-            //TODO 生成一个token
+            // 生成一个token
+            byte[] token = new byte[4];
+            Random random = new Random();
+            random.nextBytes(token);
+
             //TODO 先查询peer表没有则查询节点表
             List<DhtNode> closestNodes = this.dhtManager.getRoutingTable().findClosestNodes(new NodeId(queryId), 8);
             Map<String, Object> map = new HashMap<>();
             map.put("id", dhtManager.getNodeId());
+            map.put("token", token);
             ByteArrayOutputStream buf = new ByteArrayOutputStream();
             closestNodes.stream().filter(DhtNode::isIpv4).forEach(node -> buf.writeBytes(node.toNodeData()));
             byte[] byteArray4 = buf.toByteArray();
