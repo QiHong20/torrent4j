@@ -114,36 +114,38 @@ public class TorrentUtils {
             if (fileAbsEnd <= pieceAbsStart || fileAbsStart >= pieceAbsEnd) {
                 continue;
             }
+            // 4. 计算文件内需要读取的片段范围
+            // 重叠区域在文件内的起始偏移（相对于文件本身）
+            long readOffsetInFile = Math.max(pieceAbsStart, fileAbsStart) - fileAbsStart;
+            // 重叠区域的结束偏移（相对于文件本身）
+            long readEndInFile = Math.min(pieceAbsEnd, fileAbsEnd) - fileAbsStart;
+            // 本次读取的字节长度
+            int readLen = (int) (readEndInFile - readOffsetInFile);
+            byte[] fileSegment;
+            if (file.isPaddingFile()) {
+                fileSegment = new byte[readLen];
+            } else {
 
-            File fullFile = file.getFullPath(savePath, metadataInfo.getName());
-            // 跳过：文件不存在 或
-            if (!fullFile.exists()) {
-                return null;
-            }
-            try {
-                // 4. 计算文件内需要读取的片段范围
-                // 重叠区域在文件内的起始偏移（相对于文件本身）
-                long readOffsetInFile = Math.max(pieceAbsStart, fileAbsStart) - fileAbsStart;
-                // 重叠区域的结束偏移（相对于文件本身）
-                long readEndInFile = Math.min(pieceAbsEnd, fileAbsEnd) - fileAbsStart;
-                // 本次读取的字节长度
-                int readLen = (int) (readEndInFile - readOffsetInFile);
-
-                // 5. 读取文件指定片段
-                byte[] fileSegment = readFileBytes(file, fullFile, readOffsetInFile, readLen);
-                if (fileSegment != null) {
-                    pieceBuffer.put(fileSegment); // 写入 Piece 缓冲区
+                File fullFile = file.getFullPath(savePath, metadataInfo.getName());
+                // 跳过：文件不存在 或
+                if (!fullFile.exists()) {
+                    return null;
                 }
-
-                // 提前终止：Piece 数据已读取完整
-                if (pieceBuffer.position() >= pieceActualLen) {
-                    break;
+                try {
+                    // 5. 读取文件指定片段
+                    fileSegment = readFileBytes(file, fullFile, readOffsetInFile, readLen);
+                } catch (Exception e) {
+                    log.error("error is", e);
+                    return null;
                 }
-            } catch (Exception e) {
-                log.error("error is", e);
-                return null;
             }
-
+            if (fileSegment != null) {
+                pieceBuffer.put(fileSegment); // 写入 Piece 缓冲区
+            }
+            // 提前终止：Piece 数据已读取完整
+            if (pieceBuffer.position() >= pieceActualLen) {
+                break;
+            }
         }
         return pieceBuffer.array();
 
