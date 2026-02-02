@@ -619,9 +619,9 @@ public class Peer {
             if (!isConnecting() || getTask().isPaused() || getTask().isStopped()) {
                 return;
             }
-            if (getRequestingPieceCount() > 1) {
-                return;
-            }
+//            if (getRequestingPieceCount() > 1) {
+//                return;
+//            }
             //获取请求 piece的消息
             List<TorrentRequestMessage> requestPieceMessages = this.getPieceManager().getRequestPieceMessages(this);
             requestPieceMessages.forEach(this::write);

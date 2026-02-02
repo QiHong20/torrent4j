@@ -172,8 +172,11 @@ public class PeerSession {
         this.lastActiveTime = System.currentTimeMillis();
     }
 
-    public void write(TorrentMessage data) {
-        channel.write(new PeerMessage(peer, data, channel));
+    public void write(TorrentMessage torrentMessage) {
+        if (peer.getTask().getTaskManager().isEnableSavePeerInteractionLog()) {
+            peer.addInteractionLog(new InteractionLogItem(torrentMessage));
+        }
+        channel.write(new PeerMessage(peer, torrentMessage, channel));
     }
 
     /**

@@ -7,7 +7,6 @@ import lombok.extern.slf4j.Slf4j;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Random;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
@@ -63,11 +62,6 @@ public class TaskUploadScheduler {
             return;
         }
         try {
-
-            Random random = new Random();
-            int id = random.nextInt();
-
-
             List<Peer> activeUnChokedPeers = new ArrayList<>(task.getTaskPeersManager()
                     .getActivePeers()
                     .stream()
@@ -138,7 +132,6 @@ public class TaskUploadScheduler {
 
     private boolean isTryAcquire() {
         return uploadLimiter.tryAcquire(16 * 1024);
-//        return true;
     }
 
 

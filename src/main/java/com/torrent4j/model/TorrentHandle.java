@@ -230,14 +230,7 @@ public class TorrentHandle {
         return task.getDownload();
     }
 
-    /**
-     * 总文件下载数（下载的文件总和）<br>
-     * totalFileDownload<=totalDownload(当一个piece在两个文件中时)
-     */
-    public long totalFileDownload() {
-        return task.getDownloadByFile();
 
-    }
 
     /**
      * 下载速度，单位B/s

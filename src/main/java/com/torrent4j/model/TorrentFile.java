@@ -11,7 +11,6 @@ import java.io.IOException;
 import java.io.RandomAccessFile;
 import java.util.BitSet;
 import java.util.List;
-import java.util.concurrent.atomic.AtomicLong;
 
 @Slf4j
 public class TorrentFile {
@@ -57,11 +56,6 @@ public class TorrentFile {
     private BitSet pieces;
 
     private boolean isSingleFile = false;
-    /**
-     * //TODO 初始化
-     * 已写入的字节数
-     */
-    private AtomicLong writtenBytes = new AtomicLong(0);
 
     public TorrentFile(int index, String name, long length, long beginOfTorrent) {
 
@@ -80,12 +74,6 @@ public class TorrentFile {
 
     }
 
-    /**
-     * 返回已写入的字节数
-     */
-    public long getWrittenBytes() {
-        return writtenBytes.get();
-    }
 
     @Override
     public String toString() {
@@ -159,7 +147,6 @@ public class TorrentFile {
         raf.seek(fileSeek);
         raf.write(piece.getData(), pieceOffset, len);
         // 记录已写入的字节数
-        writtenBytes.addAndGet(len);
         piece.writtenThisFile(this.index);
 
     }

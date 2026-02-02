@@ -173,7 +173,7 @@ public class PeerHandler {
 //        log.debug("收到peer:{} Choke消息,节点阻塞", peer.getIpPort());
         peer.getPeerSessionInfo().setIsChoked(true);
         // 清除当前peer正在请求的
-//        peer.clearPieceBlockRequest();
+        peer.clearPieceBlockRequest();
         peer.emitEvent(new TorrentPeerStatusEvent(peer, peer.getTask()));
     }
 
@@ -182,6 +182,7 @@ public class PeerHandler {
 
         peer.getPeerSessionInfo().setIsChoked(false);
         peer.emitEvent(new TorrentPeerStatusEvent(peer, peer.getTask()));
+        peer.clearPieceBlockRequest();
         //尝试请求更多的 piece
         peer.requestMorePiece();
         this.flush();
