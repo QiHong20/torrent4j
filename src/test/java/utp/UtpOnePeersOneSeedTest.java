@@ -51,9 +51,41 @@ public class UtpOnePeersOneSeedTest {
     }
 
     @Test
-    public void seed() throws InterruptedException {
+    public void onlySeed() throws InterruptedException {
         _seed();
         Thread.sleep(500000000L);
+    }
+
+    @Test
+    void onlyPeer() throws InterruptedException {
+        // === 等待关键事件 ===
+        CountDownLatch handshakeLatch = new CountDownLatch(1); // 期望连上两个 seed
+        CountDownLatch download1Latch = new CountDownLatch(1);  // 期望有下载进度
+        AtomicInteger connectedPeers = new AtomicInteger(0);
+        // === 启动 两个Peer 并连接一个 Seed ===
+        peer = new TaskManager(peerPort, TaskManagerConfig.defaultConfig().setEnableDht(false));
+        configure(peer);
+        peer.addListener(event -> {
+            if (event instanceof PeerHandshakeSuccessEvent peerHandshakeSuccessEvent) {
+                log.info("Connected to peer: {}", peerHandshakeSuccessEvent.getPeer().getIpPort());
+                connectedPeers.incrementAndGet();
+                handshakeLatch.countDown();
+            } else if (event instanceof TorrentCompletedEvent completedEvent) {
+                List<PeerInfo> peers = completedEvent.getPeers();
+                for (PeerInfo peerInfo : peers) {
+                    log.info("Completed download from peer: {},download:{},upload:{}", peerInfo.getIpPort(), peerInfo.getDownload(), peerInfo.getUpload());
+                }
+                download1Latch.countDown();
+            } else if (event instanceof TorrentCheckedEvent checkedEvent) {
+                log.info("TorrentCheckedEvent,{}:{}", checkedEvent.handle().progress(), checkedEvent.finishedFiles());
+            }
+        });
+        TorrentHandle peerTorrent1 = peer.download(new File(TORRENT_PATH), downloadDir);
+
+        peerTorrent1.addAndConnectPeer("127.0.0.1", port1);
+
+
+        Thread.sleep(5000000L);
     }
 
     public void _seed() throws InterruptedException {
@@ -158,37 +190,7 @@ public class UtpOnePeersOneSeedTest {
     }
 
 
-    @Test
-    void onlyPeer() throws InterruptedException {
-        // === 等待关键事件 ===
-        CountDownLatch handshakeLatch = new CountDownLatch(1); // 期望连上两个 seed
-        CountDownLatch download1Latch = new CountDownLatch(1);  // 期望有下载进度
-        AtomicInteger connectedPeers = new AtomicInteger(0);
-        // === 启动 两个Peer 并连接一个 Seed ===
-        peer = new TaskManager(peerPort, TaskManagerConfig.defaultConfig().setEnableDht(false));
-        configure(peer);
-        peer.addListener(event -> {
-            if (event instanceof PeerHandshakeSuccessEvent peerHandshakeSuccessEvent) {
-                log.info("Connected to peer: {}", peerHandshakeSuccessEvent.getPeer().getIpPort());
-                connectedPeers.incrementAndGet();
-                handshakeLatch.countDown();
-            } else if (event instanceof TorrentCompletedEvent completedEvent) {
-                List<PeerInfo> peers = completedEvent.getPeers();
-                for (PeerInfo peerInfo : peers) {
-                    log.info("Completed download from peer: {},download:{},upload:{}", peerInfo.getIpPort(), peerInfo.getDownload(), peerInfo.getUpload());
-                }
-                download1Latch.countDown();
-            } else if (event instanceof TorrentCheckedEvent checkedEvent) {
-                log.info("TorrentCheckedEvent,{}:{}", checkedEvent.handle().progress(), checkedEvent.finishedFiles());
-            }
-        });
-        TorrentHandle peerTorrent1 = peer.download(new File(TORRENT_PATH), downloadDir);
 
-        peerTorrent1.addAndConnectPeer("127.0.0.1", port1);
-
-
-        Thread.sleep(5000000L);
-    }
 
     private void configure(TaskManager taskManager) {
         taskManager.setConnectionMode(ConnectionMode.UTP);
